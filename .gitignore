@@ -55,3 +55,4 @@ Thumbs.db
 .streamlit/
 playwright-report/
 test-results/
+data/*.db*
