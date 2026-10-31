@@ -50,3 +50,14 @@ This document records the architectural and design decisions made throughout the
 - **Context**: In threat intelligence, collapsing duplicate indicators into a single count loses critical investigative evidence (e.g. which feed reported it first, who corroborated it, and differing context payloads).
 - **Decision**: Ingest duplicate indicators by updating the single canonical indicator entity while appending distinct `Observation` records. The indicator's `first_seen` expands to the earliest timestamp and `last_seen` advances to the latest.
 - **Consequences**: Zero loss of provenance while maintaining clean deduplication in the indicator registry.
+
+
+---
+
+## ADR 005: Parameterized SQLite Storage with Relational Provenance
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: Threat intelligence feeds generate rapid streams of indicators with various observation points. Raw string queries are prone to injection and file handle leaks.
+- **Decision**: Use SQLite with WAL mode (`PRAGMA journal_mode = WAL`) and strict foreign keys (`PRAGMA foreign_keys = ON`). Structure `indicators` as 1-to-N with `observations` using `ON DELETE CASCADE`. Encapsulate connection lifecycles within context managers to prevent Windows lock conflicts.
+- **Consequences**: Fast local relational persistence, zero risk of SQL injection, and zero file handle leaks across test and production executions.

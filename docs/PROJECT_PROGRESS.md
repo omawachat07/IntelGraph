@@ -9,8 +9,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 | Milestone | Title | Status | Tests Executed | Test Result | Commit SHA | Completed Deliverables |
 |---|---|---|---|---|---|---|
 | **M1** | Foundation & Architecture | **COMPLETED** | 4 unit tests | **PASS (4/4)** | `372a034` | Core structure, configs, logging, health check, CLI entrypoint, CI |
-| **M2** | IOC Ingestion Engine | **COMPLETED** | 9 unit tests | **PASS (9/9)** | Milestone 2 commit | Multi-type normalization, defanging, CSV/JSON parsers, synthetic datasets |
-| **M3** | Intelligence DB & Provenance | Pending | - | - | - | SQLite persistence, schema, provenance tracking, relationships |
+| **M2** | IOC Ingestion Engine | **COMPLETED** | 9 unit tests | **PASS (9/9)** | `cef3f10` | Multi-type normalization, defanging, CSV/JSON parsers, synthetic datasets |
+| **M3** | Intelligence DB & Provenance | **COMPLETED** | 5 integration tests | **PASS (5/5)** | Milestone 3 commit | SQLite persistence, schema, provenance tracking, relationships, cascades |
 | **M4** | Correlation Graph | Pending | - | - | - | NetworkX intelligence graph, PyVis rendering, evidence-backed edges |
 | **M5** | Scoring & Indicator Aging | Pending | - | - | - | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
 | **M6** | STIX 2.1 Export | Pending | - | - | - | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
@@ -47,4 +47,14 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `tests/unit/test_ingestion.py`: Comprehensive test suite for all IOC types, edge cases, defanging, and batch parsing.
 - **Tests Executed**: `tests/unit/test_ingestion.py` (9 tests passed; total 13 passed).
 - **Known Limitations**: Database persistence is implemented in Milestone 3.
+- **Status**: Completed.
+
+### Milestone 3: Intelligence Database and Provenance
+- **Objectives**: Design and implement persistent relational intelligence schema in SQLite with strict foreign key constraints, observation provenance preservation, parameterized queries, and batch audit tracking.
+- **Files Created/Updated**:
+  - `intelgraph/database/schema.py`: Relational SQLite DDL for indicators, sources, observations, relationships, and import audit history.
+  - `intelgraph/database/repository.py`: DatabaseManager featuring context-managed connections, atomic batch transactions, search and filter queries, and cascade deletions.
+  - `tests/integration/test_database.py`: 5 integration tests verifying persistence, multi-source deduplication, filter queries, relationship cascades, and audit logs.
+- **Tests Executed**: `tests/integration/test_database.py` (5 tests passed; total 18 passed).
+- **Known Limitations**: Graph correlation and path analysis will be layered on top of this in Milestone 4.
 - **Status**: Completed.
