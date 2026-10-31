@@ -61,3 +61,14 @@ This document records the architectural and design decisions made throughout the
 - **Context**: Threat intelligence feeds generate rapid streams of indicators with various observation points. Raw string queries are prone to injection and file handle leaks.
 - **Decision**: Use SQLite with WAL mode (`PRAGMA journal_mode = WAL`) and strict foreign keys (`PRAGMA foreign_keys = ON`). Structure `indicators` as 1-to-N with `observations` using `ON DELETE CASCADE`. Encapsulate connection lifecycles within context managers to prevent Windows lock conflicts.
 - **Consequences**: Fast local relational persistence, zero risk of SQL injection, and zero file handle leaks across test and production executions.
+
+
+---
+
+## ADR 006: Strict Evidence-Backed Graph Modeling (No Speculative Edges)
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: Graph algorithms can easily fabricate relationships (e.g., assuming an IP belongs to a domain without DNS resolution proof, or linking hashes based purely on temporal proximity).
+- **Decision**: All graph edges in `IntelligenceGraph` must carry a documented `evidence_description` and an explicit `association_class` ("direct-evidence" vs "analytical-association"). Unverified connections are strictly prohibited from forming edges. Visual styling distinguishes verified direct evidence (solid green edges) from analytical hypotheses (dashed neutral edges).
+- **Consequences**: Guarantees evidence integrity during investigations; prevents false positive correlations in analyst graph exploration.

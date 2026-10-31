@@ -1,0 +1,108 @@
+"""
+Interactive PyVis Visualizer for Threat Intelligence Graph.
+Renders responsive, dark-mode force-directed network graphs with glassmorphic accents.
+"""
+
+from pathlib import Path
+from typing import Optional, Union
+from pyvis.network import Network
+from intelgraph.correlation.graph import IntelligenceGraph
+
+
+class PyVisVisualizer:
+    """Renders NetworkX IntelligenceGraph instances as interactive HTML networks."""
+
+    def __init__(
+        self,
+        height: str = "600px",
+        width: str = "100%",
+        bgcolor: str = "#0b0f19",
+        font_color: str = "#f8fafc",
+    ):
+        self.height = height
+        self.width = width
+        self.bgcolor = bgcolor
+        self.font_color = font_color
+
+    def generate_network(self, intel_graph: IntelligenceGraph) -> Network:
+        """Create and configure a PyVis Network from an IntelligenceGraph."""
+        net = Network(
+            height=self.height,
+            width=self.width,
+            bgcolor=self.bgcolor,
+            font_color=self.font_color,
+            directed=True,
+            notebook=False,
+        )
+
+        # Physics and layout options for fluid interaction
+        net.set_options("""
+        {
+          "physics": {
+            "forceAtlas2Based": {
+              "gravitationalConstant": -60,
+              "centralGravity": 0.01,
+              "springLength": 120,
+              "springConstant": 0.08,
+              "damping": 0.4
+            },
+            "solver": "forceAtlas2Based",
+            "stabilization": { "iterations": 150 }
+          },
+          "interaction": {
+            "hover": true,
+            "tooltipDelay": 150,
+            "navigationButtons": true,
+            "keyboard": true
+          },
+          "edges": {
+            "smooth": { "type": "continuous", "roundness": 0.2 },
+            "arrows": { "to": { "enabled": true, "scaleFactor": 0.7 } }
+          }
+        }
+        """)
+
+        # Add nodes
+        for node_id, data in intel_graph.graph.nodes(data=True):
+            net.add_node(
+                n_id=node_id,
+                label=data.get("label", node_id),
+                title=data.get("title", ""),
+                color=data.get("color", "#38bdf8"),
+                shape=data.get("shape", "dot"),
+                size=22,
+                font={"size": 13, "color": "#f8fafc", "face": "Inter, sans-serif"},
+            )
+
+        # Add edges
+        for u, v, key, edge_data in intel_graph.graph.edges(keys=True, data=True):
+            net.add_edge(
+                source=u,
+                to=v,
+                label=edge_data.get("relationship_type", ""),
+                title=edge_data.get("title", ""),
+                color=edge_data.get("color", "#22c55e"),
+                dashes=edge_data.get("dashes", False),
+                font={"size": 11, "color": "#94a3b8", "align": "horizontal"},
+                width=2,
+            )
+
+        return net
+
+    def render_to_html(
+        self,
+        intel_graph: IntelligenceGraph,
+        output_file: Optional[Union[str, Path]] = None,
+    ) -> str:
+        """
+        Generate standalone HTML.
+        If output_file is provided, saves to disk. Returns HTML string.
+        """
+        net = self.generate_network(intel_graph)
+        if output_file:
+            path = Path(output_file)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            net.write_html(str(path))
+            return path.read_text(encoding="utf-8")
+        else:
+            return net.generate_html()
