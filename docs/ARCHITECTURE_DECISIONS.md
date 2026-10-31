@@ -1,0 +1,41 @@
+# Architecture Decision Records (ADRs) — IntelGraph
+
+This document records the architectural and design decisions made throughout the engineering lifecycle of IntelGraph.
+
+---
+
+## ADR 001: Modular Architecture & Separation of Concerns
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: Threat intelligence platforms easily become monolithic when data ingestion, normalization, graph correlation, scoring heuristics, and UI are combined in a single script.
+- **Decision**: Decouple domain logic completely into the `intelgraph/` package:
+  - `intelgraph/ingestion`: Parses and normalizes incoming raw records.
+  - `intelgraph/indicators`: Core indicator data models, type detection, and validation logic.
+  - `intelgraph/database`: Database access layer (SQLite) with strict parameterized queries.
+  - `intelgraph/correlation`: NetworkX intelligence graph construction and querying.
+  - `intelgraph/scoring`: Heuristic transparent scoring models with breakdown explanations.
+  - `intelgraph/aging`: Indicator freshness classification and lifecycle state transitions.
+  - `intelgraph/stix`: STIX 2.1 serialization and validation.
+  - `app/`: Pure presentation layer built on Streamlit with custom CSS and PyVis visualization.
+- **Consequences**: Enables 100% headless testing of all domain logic without launching Streamlit or GUI components.
+
+---
+
+## ADR 002: Configuration Management using Pydantic Settings
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: Configuration needs to support environment variable overrides, default thresholds (aging days, scoring weights), and type validation.
+- **Decision**: Adopt `pydantic-settings` to define `IntelGraphConfig` with validated fields, constraints (e.g. weights summing to 1.0), and path generation.
+- **Consequences**: Fail-fast configuration on invalid inputs; seamless `.env` integration.
+
+---
+
+## ADR 003: Structured and Dual-Mode Logging
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: Analysts need readable console logs during local runs, while enterprise SIEM/data lakes require structured JSON logs.
+- **Decision**: Implement `StructuredJsonFormatter` and `ConsoleColorFormatter` in `intelgraph/logging_config.py` with configurable level and output modes.
+- **Consequences**: Clean developer experience in terminal and production-grade structured telemetry.
