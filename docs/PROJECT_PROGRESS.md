@@ -8,8 +8,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 
 | Milestone | Title | Status | Tests Executed | Test Result | Commit SHA | Completed Deliverables |
 |---|---|---|---|---|---|---|
-| **M1** | Foundation & Architecture | **COMPLETED** | 4 unit tests | **PASS (4/4)** | Initial M1 commit | Core structure, configs, logging, health check, CLI entrypoint, CI |
-| **M2** | IOC Ingestion Engine | Pending | - | - | - | Ingestion, normalization, validation, deduplication, synthetic datasets |
+| **M1** | Foundation & Architecture | **COMPLETED** | 4 unit tests | **PASS (4/4)** | `372a034` | Core structure, configs, logging, health check, CLI entrypoint, CI |
+| **M2** | IOC Ingestion Engine | **COMPLETED** | 9 unit tests | **PASS (9/9)** | Milestone 2 commit | Multi-type normalization, defanging, CSV/JSON parsers, synthetic datasets |
 | **M3** | Intelligence DB & Provenance | Pending | - | - | - | SQLite persistence, schema, provenance tracking, relationships |
 | **M4** | Correlation Graph | Pending | - | - | - | NetworkX intelligence graph, PyVis rendering, evidence-backed edges |
 | **M5** | Scoring & Indicator Aging | Pending | - | - | - | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
@@ -34,4 +34,17 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `.gitignore`, `.env.example`, `requirements.txt`, `pyproject.toml`.
 - **Tests Executed**: `tests/unit/test_foundation.py` (4 tests passed).
 - **Known Limitations**: Storage is initialized in-memory/file check; full schema management begins in Milestone 3.
+- **Status**: Completed.
+
+### Milestone 2: IOC Ingestion Engine
+- **Objectives**: Build RFC-compliant normalization and validation for Domains, IPv4, IPv6, MD5, SHA-1, and SHA-256 with defanging, deduplication, rejection tracking, and synthetic datasets.
+- **Files Created/Updated**:
+  - `intelgraph/indicators/types.py`: Validation rules, defanging (`[.]`, `hxxp://`), and auto-detection.
+  - `intelgraph/indicators/models.py`: Pydantic models for Indicators, Observations, IngestionSummary, and RejectedRecord.
+  - `intelgraph/ingestion/parser.py`: IngestionEngine supporting JSON/CSV file paths and byte streams.
+  - `data/samples/threat_intel_sample.json`: Realistic synthetic dataset (RFC documentation IPs & domains, test hashes).
+  - `data/samples/threat_intel_sample.csv`: CSV equivalent synthetic dataset.
+  - `tests/unit/test_ingestion.py`: Comprehensive test suite for all IOC types, edge cases, defanging, and batch parsing.
+- **Tests Executed**: `tests/unit/test_ingestion.py` (9 tests passed; total 13 passed).
+- **Known Limitations**: Database persistence is implemented in Milestone 3.
 - **Status**: Completed.

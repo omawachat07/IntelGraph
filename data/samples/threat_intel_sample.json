@@ -1,0 +1,175 @@
+{
+  "feed_metadata": {
+    "feed_name": "IntelGraph Synthetic OSINT & Threat Intelligence Dataset",
+    "version": "1.0.0",
+    "is_synthetic": true,
+    "description": "Realistic synthetic indicators strictly adhering to RFC 2606/6761 documentation domains, RFC 5737/3849 documentation IP prefixes, and test hashes. Never routes to production assets."
+  },
+  "indicators": [
+    {
+      "indicator": "c2-listener.example.org",
+      "type": "domain",
+      "source_name": "CERT-National",
+      "source_ref": "INC-2026-8812",
+      "source_reliability": "A",
+      "observed_time": "2026-10-28T14:30:00Z",
+      "evidence_description": "Verified C2 beacon endpoint observed during controlled sandbox analysis",
+      "tags": ["c2", "cobalt-strike", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "c2-listener.example.org",
+      "type": "domain",
+      "source_name": "OSINT-HoneyNet",
+      "source_ref": "FEED-HONEY-04",
+      "source_reliability": "B",
+      "observed_time": "2026-10-30T09:15:00Z",
+      "evidence_description": "Corroborated heartbeat connection attempt from research sensor network",
+      "tags": ["c2", "corroborated", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "192.0.2.45",
+      "type": "ipv4",
+      "source_name": "Firewall-Telemetry",
+      "source_ref": "FW-LOG-9921",
+      "source_reliability": 0.85,
+      "observed_time": "2026-10-29T18:22:00Z",
+      "evidence_description": "Inbound egress connection destination resolved from c2-listener.example.org",
+      "tags": ["c2-ip", "infrastructure", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "198.51.100.14",
+      "type": "ipv4",
+      "source_name": "ThreatFeed-Commercial",
+      "source_ref": "REPORT-APT-99",
+      "source_reliability": "B",
+      "observed_time": "2026-10-15T11:00:00Z",
+      "evidence_description": "Associated staging IP hosting secondary stage payload delivery",
+      "tags": ["payload-host", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "203.0.113.88",
+      "type": "ipv4",
+      "source_name": "OSINT-Community",
+      "source_ref": "FORUM-OSINT-302",
+      "source_reliability": 0.45,
+      "observed_time": "2026-08-10T08:00:00Z",
+      "evidence_description": "Unverified OSINT forum claim attributing IP to historical scanning activity",
+      "tags": ["scanner", "stale-candidate", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "2001:db8:85a3::8a2e:370:7334",
+      "type": "ipv6",
+      "source_name": "IPv6-BGP-Monitor",
+      "source_ref": "BGP-ROUTE-440",
+      "source_reliability": 0.90,
+      "observed_time": "2026-10-25T16:45:00Z",
+      "evidence_description": "Observed routing announcement for threat actor auxiliary C2 network",
+      "tags": ["ipv6", "bgp", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "malware-drop[.]example[.]com",
+      "type": "domain",
+      "source_name": "PhishHunter-Platform",
+      "source_ref": "PHISH-CASE-104",
+      "source_reliability": "A",
+      "observed_time": "2026-10-27T10:10:00Z",
+      "evidence_description": "Defanged spearphishing lure landing page distributing dropper binary",
+      "tags": ["spearphish", "delivery", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "hxxps://telemetry-exfil.example.net/gate",
+      "type": "domain",
+      "source_name": "EDR-Alerts",
+      "source_ref": "EDR-HOST-012",
+      "source_reliability": 0.95,
+      "observed_time": "2026-10-31T06:00:00Z",
+      "evidence_description": "Data exfiltration HTTP POST target extracted from memory string buffer",
+      "tags": ["exfiltration", "active", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "44d88612fea8a8f36de82e1278abb02f",
+      "type": "md5",
+      "source_name": "Sandbox-Automated",
+      "source_ref": "DETONATION-882",
+      "source_reliability": 0.95,
+      "observed_time": "2026-10-27T10:15:00Z",
+      "evidence_description": "MD5 checksum of secondary stage beacon loader extracted from malware-drop.example.com",
+      "tags": ["loader", "malware-hash", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "3395856ce81f2b7382dee72602f798b642f14140",
+      "type": "sha1",
+      "source_name": "Sandbox-Automated",
+      "source_ref": "DETONATION-882",
+      "source_reliability": 0.95,
+      "observed_time": "2026-10-27T10:15:00Z",
+      "evidence_description": "SHA-1 hash of secondary stage beacon loader",
+      "tags": ["loader", "malware-hash", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "type": "sha256",
+      "source_name": "CERT-National",
+      "source_ref": "INC-2026-8812",
+      "source_reliability": "A",
+      "observed_time": "2026-10-27T10:15:00Z",
+      "evidence_description": "Primary SHA-256 cryptographic signature of malicious loader payload",
+      "tags": ["loader", "sha256", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "type": "sha256",
+      "source_name": "MalwareBazaar-Synthetic",
+      "source_ref": "MBZ-TEST-77",
+      "source_reliability": 0.80,
+      "observed_time": "2026-09-01T12:00:00Z",
+      "evidence_description": "Ransomware payload binary observed in historic Q3 campaign",
+      "tags": ["ransomware", "aging-candidate", "synthetic"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "999.999.999.999",
+      "type": "ipv4",
+      "source_name": "CorruptFeed-Test",
+      "source_ref": "TEST-INVALID-01",
+      "source_reliability": 0.10,
+      "observed_time": "2026-10-31T00:00:00Z",
+      "evidence_description": "Malformed IPv4 intentionally included for parser validation rejection",
+      "tags": ["invalid", "test"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "bad_hex_hash_not_valid_length_or_characters_123xyz",
+      "type": "sha256",
+      "source_name": "CorruptFeed-Test",
+      "source_ref": "TEST-INVALID-02",
+      "source_reliability": 0.10,
+      "observed_time": "2026-10-31T00:00:00Z",
+      "evidence_description": "Malformed hash intentionally included for rejection testing",
+      "tags": ["invalid", "test"],
+      "is_synthetic": true
+    },
+    {
+      "indicator": "invalid_domain_missing_tld",
+      "type": "domain",
+      "source_name": "CorruptFeed-Test",
+      "source_ref": "TEST-INVALID-03",
+      "source_reliability": 0.10,
+      "observed_time": "2026-10-31T00:00:00Z",
+      "evidence_description": "Malformed domain name without valid TLD",
+      "tags": ["invalid", "test"],
+      "is_synthetic": true
+    }
+  ]
+}

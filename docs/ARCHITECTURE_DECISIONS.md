@@ -39,3 +39,14 @@ This document records the architectural and design decisions made throughout the
 - **Context**: Analysts need readable console logs during local runs, while enterprise SIEM/data lakes require structured JSON logs.
 - **Decision**: Implement `StructuredJsonFormatter` and `ConsoleColorFormatter` in `intelgraph/logging_config.py` with configurable level and output modes.
 - **Consequences**: Clean developer experience in terminal and production-grade structured telemetry.
+
+
+---
+
+## ADR 004: Deduplication with Multi-Source Observation Preservation
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: In threat intelligence, collapsing duplicate indicators into a single count loses critical investigative evidence (e.g. which feed reported it first, who corroborated it, and differing context payloads).
+- **Decision**: Ingest duplicate indicators by updating the single canonical indicator entity while appending distinct `Observation` records. The indicator's `first_seen` expands to the earliest timestamp and `last_seen` advances to the latest.
+- **Consequences**: Zero loss of provenance while maintaining clean deduplication in the indicator registry.

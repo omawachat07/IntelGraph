@@ -1,0 +1,16 @@
+indicator,type,source_name,source_ref,source_reliability,observed_time,evidence_description,tags,is_synthetic
+c2-listener.example.org,domain,CERT-National,INC-2026-8812,0.95,2026-10-28 14:30:00,Verified C2 beacon endpoint observed in controlled sandbox,c2;cobalt-strike;synthetic,true
+c2-listener.example.org,domain,OSINT-HoneyNet,FEED-HONEY-04,0.80,2026-10-30 09:15:00,Corroborated heartbeat connection attempt,c2;corroborated;synthetic,true
+192.0.2.45,ipv4,Firewall-Telemetry,FW-LOG-9921,0.85,2026-10-29 18:22:00,Inbound egress connection destination resolved from c2-listener.example.org,c2-ip;infrastructure;synthetic,true
+198.51.100.14,ipv4,ThreatFeed-Commercial,REPORT-APT-99,0.80,2026-10-15 11:00:00,Associated staging IP hosting secondary stage payload delivery,payload-host;synthetic,true
+203.0.113.88,ipv4,OSINT-Community,FORUM-OSINT-302,0.45,2026-08-10 08:00:00,Unverified OSINT forum claim attributing IP to historical scanning activity,scanner;stale-candidate;synthetic,true
+2001:db8:85a3::8a2e:370:7334,ipv6,IPv6-BGP-Monitor,BGP-ROUTE-440,0.90,2026-10-25 16:45:00,Observed routing announcement for threat actor auxiliary network,ipv6;bgp;synthetic,true
+malware-drop[.]example[.]com,domain,PhishHunter-Platform,PHISH-CASE-104,0.95,2026-10-27 10:10:00,Defanged spearphishing lure landing page,spearphish;delivery;synthetic,true
+hxxps://telemetry-exfil.example.net/gate,domain,EDR-Alerts,EDR-HOST-012,0.95,2026-10-31 06:00:00,Data exfiltration HTTP POST target from memory string buffer,exfiltration;active;synthetic,true
+44d88612fea8a8f36de82e1278abb02f,md5,Sandbox-Automated,DETONATION-882,0.95,2026-10-27 10:15:00,MD5 checksum of secondary stage beacon loader,loader;malware-hash;synthetic,true
+3395856ce81f2b7382dee72602f798b642f14140,sha1,Sandbox-Automated,DETONATION-882,0.95,2026-10-27 10:15:00,SHA-1 hash of secondary stage beacon loader,loader;malware-hash;synthetic,true
+275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f,sha256,CERT-National,INC-2026-8812,0.95,2026-10-27 10:15:00,Primary SHA-256 signature of loader payload,loader;sha256;synthetic,true
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad,sha256,MalwareBazaar-Synthetic,MBZ-TEST-77,0.80,2026-09-01 12:00:00,Ransomware payload binary from historic Q3 campaign,ransomware;aging-candidate;synthetic,true
+999.999.999.999,ipv4,CorruptFeed-Test,TEST-INVALID-01,0.10,2026-10-31 00:00:00,Malformed IPv4 for rejection testing,invalid;test,true
+bad_hex_hash_not_valid_length_or_characters_123xyz,sha256,CorruptFeed-Test,TEST-INVALID-02,0.10,2026-10-31 00:00:00,Malformed hash for rejection testing,invalid;test,true
+invalid_domain_missing_tld,domain,CorruptFeed-Test,TEST-INVALID-03,0.10,2026-10-31 00:00:00,Malformed domain without valid TLD,invalid;test,true
