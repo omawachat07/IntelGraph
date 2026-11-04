@@ -72,3 +72,19 @@ This document records the architectural and design decisions made throughout the
 - **Context**: Graph algorithms can easily fabricate relationships (e.g., assuming an IP belongs to a domain without DNS resolution proof, or linking hashes based purely on temporal proximity).
 - **Decision**: All graph edges in `IntelligenceGraph` must carry a documented `evidence_description` and an explicit `association_class` ("direct-evidence" vs "analytical-association"). Unverified connections are strictly prohibited from forming edges. Visual styling distinguishes verified direct evidence (solid green edges) from analytical hypotheses (dashed neutral edges).
 - **Consequences**: Guarantees evidence integrity during investigations; prevents false positive correlations in analyst graph exploration.
+
+
+---
+
+## ADR 007: Transparent Heuristic Scoring vs. Non-Conflation with Maliciousness
+
+- **Date**: 2026-10-31
+- **Status**: Accepted
+- **Context**: Cyber intelligence tools often display "risk scores" or "confidence scores" as black-box numbers that analysts mistake for mathematical probabilities of attack or maliciousness.
+- **Decision**: Define confidence strictly as a heuristic quality metric ($0 - 100$) assessing analytical evidence sufficiency across 4 documented pillars:
+  1. Source Reliability (35%)
+  2. Independent Source Corroboration (25%)
+  3. Observation Recency (25%)
+  4. Evidence Completeness (15%)
+  The platform explicitly disclaims that confidence measures evidence sufficiency, not maliciousness. Furthermore, indicator aging (`Active`, `Aging`, `Stale`) explicitly notes that freshness does not imply current malicious operational state.
+- **Consequences**: Complete explainability for auditors and analysts; zero ambiguity regarding what the score represents.

@@ -11,8 +11,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 | **M1** | Foundation & Architecture | **COMPLETED** | 4 unit tests | **PASS (4/4)** | `372a034` | Core structure, configs, logging, health check, CLI entrypoint, CI |
 | **M2** | IOC Ingestion Engine | **COMPLETED** | 9 unit tests | **PASS (9/9)** | `cef3f10` | Multi-type normalization, defanging, CSV/JSON parsers, synthetic datasets |
 | **M3** | Intelligence DB & Provenance | **COMPLETED** | 5 integration tests | **PASS (5/5)** | `45ef393` | SQLite persistence, schema, provenance tracking, relationships, cascades |
-| **M4** | Correlation Graph | **COMPLETED** | 6 unit tests | **PASS (6/6)** | Milestone 4 commit | NetworkX graph, PyVis interactive rendering, evidence-backed edges, traversal |
-| **M5** | Scoring & Indicator Aging | Pending | - | - | - | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
+| **M4** | Correlation Graph | **COMPLETED** | 6 unit tests | **PASS (6/6)** | `d0c80af` | NetworkX graph, PyVis interactive rendering, evidence-backed edges, traversal |
+| **M5** | Scoring & Indicator Aging | **COMPLETED** | 5 unit tests | **PASS (5/5)** | Milestone 5 commit | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
 | **M6** | STIX 2.1 Export | Pending | - | - | - | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
 | **M7** | Floating UI & Dashboard | Pending | - | - | - | Streamlit modern dark UI, 7 analyst pages, responsive layout, screenshots |
 | **M8** | Testing, Docs & GitHub Release | Pending | - | - | - | End-to-end test suite, documentation, security review, GitHub publication |
@@ -68,4 +68,14 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `tests/unit/test_graph.py`: 6 unit tests covering node/edge integrity, neighbor inspection, connected components, shortest path, filtering, and PyVis HTML output.
 - **Tests Executed**: `tests/unit/test_graph.py` (6 tests passed; total 24 passed).
 - **Known Limitations**: Confidence scores currently use initial values; Milestone 5 implements dynamic multi-factor confidence scoring and aging.
+- **Status**: Completed.
+
+### Milestone 5: Confidence Scoring and Indicator Aging
+- **Objectives**: Implement transparent, explainable 0–100 heuristic scoring based on source reliability, multi-source corroboration, temporal recency, and evidence completeness; implement temporal lifecycle decay into Active, Aging, and Stale tiers with configurable boundaries.
+- **Files Created/Updated**:
+  - `intelgraph/scoring/model.py`: ConfidenceScorer and ConfidenceAssessment delivering mathematical point breakdowns, narratives, and explicit disclaimers separating confidence from maliciousness.
+  - `intelgraph/aging/lifecycle.py`: IndicatorAgingEngine evaluating days elapsed against configurable Active and Stale thresholds.
+  - `tests/unit/test_scoring_aging.py`: 5 unit tests covering factor weights, corroboration boost, recency decay, threshold boundary conditions, and custom configurations.
+- **Tests Executed**: `tests/unit/test_scoring_aging.py` (5 tests passed; total 29 passed).
+- **Known Limitations**: STIX 2.1 serialization of indicators and relationships is implemented in Milestone 6.
 - **Status**: Completed.
