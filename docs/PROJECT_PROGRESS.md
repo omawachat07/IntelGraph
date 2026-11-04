@@ -12,8 +12,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 | **M2** | IOC Ingestion Engine | **COMPLETED** | 9 unit tests | **PASS (9/9)** | `cef3f10` | Multi-type normalization, defanging, CSV/JSON parsers, synthetic datasets |
 | **M3** | Intelligence DB & Provenance | **COMPLETED** | 5 integration tests | **PASS (5/5)** | `45ef393` | SQLite persistence, schema, provenance tracking, relationships, cascades |
 | **M4** | Correlation Graph | **COMPLETED** | 6 unit tests | **PASS (6/6)** | `d0c80af` | NetworkX graph, PyVis interactive rendering, evidence-backed edges, traversal |
-| **M5** | Scoring & Indicator Aging | **COMPLETED** | 5 unit tests | **PASS (5/5)** | Milestone 5 commit | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
-| **M6** | STIX 2.1 Export | Pending | - | - | - | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
+| **M5** | Scoring & Indicator Aging | **COMPLETED** | 5 unit tests | **PASS (5/5)** | `81d179a` | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
+| **M6** | STIX 2.1 Export | **COMPLETED** | 3 unit tests | **PASS (3/3)** | Milestone 6 commit | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
 | **M7** | Floating UI & Dashboard | Pending | - | - | - | Streamlit modern dark UI, 7 analyst pages, responsive layout, screenshots |
 | **M8** | Testing, Docs & GitHub Release | Pending | - | - | - | End-to-end test suite, documentation, security review, GitHub publication |
 
@@ -78,4 +78,14 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `tests/unit/test_scoring_aging.py`: 5 unit tests covering factor weights, corroboration boost, recency decay, threshold boundary conditions, and custom configurations.
 - **Tests Executed**: `tests/unit/test_scoring_aging.py` (5 tests passed; total 29 passed).
 - **Known Limitations**: STIX 2.1 serialization of indicators and relationships is implemented in Milestone 6.
+- **Status**: Completed.
+
+### Milestone 6: STIX 2.1 Export
+- **Objectives**: Implement standards-compliant OASIS STIX 2.1 JSON bundle exports representing Domains, IPv4, IPv6, MD5, SHA-1, SHA-256 with observable patterns, identity attribution, explicit relationship edges, and bidirectional re-parse validation.
+- **Files Created/Updated**:
+  - `intelgraph/stix/exporter.py`: STIXExporter producing validated STIX 2.1 bundles, observable patterns (`[domain-name:value = '...']`, `[ipv4-addr:value = '...']`, `[file:hashes.'...' = '...']`), external references, and identity provenance objects.
+  - `intelgraph/stix/validator.py`: STIXValidator providing re-parse validation, schema checking, and referential integrity verification.
+  - `tests/unit/test_stix.py`: 3 unit tests verifying pattern generation, bundle export roundtrip, and malformed bundle detection.
+- **Tests Executed**: `tests/unit/test_stix.py` (3 tests passed; total 32 passed).
+- **Known Limitations**: Visual export UI will be integrated into the Streamlit analyst dashboard in Milestone 7.
 - **Status**: Completed.

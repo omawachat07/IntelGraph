@@ -88,3 +88,18 @@ This document records the architectural and design decisions made throughout the
   4. Evidence Completeness (15%)
   The platform explicitly disclaims that confidence measures evidence sufficiency, not maliciousness. Furthermore, indicator aging (`Active`, `Aging`, `Stale`) explicitly notes that freshness does not imply current malicious operational state.
 - **Consequences**: Complete explainability for auditors and analysts; zero ambiguity regarding what the score represents.
+
+
+---
+
+## ADR 008: Standards-Compliant STIX 2.1 Serialization and Bidirectional Validation
+
+- **Date**: 2026-11-04
+- **Status**: Accepted
+- **Context**: Cyber threat intelligence sharing requires compliance with OASIS STIX 2.1. Hand-crafted JSON exports often violate pattern schemas, UUID constraints, or referential integrity.
+- **Decision**: Adopt the official `stix2` Python library to construct strongly-typed STIX 2.1 objects:
+  - `stix2.Indicator` with exact observable patterns for all 6 supported IOC types.
+  - `stix2.Relationship` mapping explicit graph edges with valid source and target references.
+  - `stix2.Identity` representing telemetry sensors and reporting organizations.
+  - `STIXValidator` to re-parse every generated bundle against the STIX 2.1 specification prior to analyst download.
+- **Consequences**: Guaranteed standards compliance, seamless interoperability with TAXII servers and commercial TIPs (e.g., OpenCTI, MISP).
