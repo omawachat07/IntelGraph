@@ -13,8 +13,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 | **M3** | Intelligence DB & Provenance | **COMPLETED** | 5 integration tests | **PASS (5/5)** | `45ef393` | SQLite persistence, schema, provenance tracking, relationships, cascades |
 | **M4** | Correlation Graph | **COMPLETED** | 6 unit tests | **PASS (6/6)** | `d0c80af` | NetworkX graph, PyVis interactive rendering, evidence-backed edges, traversal |
 | **M5** | Scoring & Indicator Aging | **COMPLETED** | 5 unit tests | **PASS (5/5)** | `81d179a` | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
-| **M6** | STIX 2.1 Export | **COMPLETED** | 3 unit tests | **PASS (3/3)** | Milestone 6 commit | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
-| **M7** | Floating UI & Dashboard | Pending | - | - | - | Streamlit modern dark UI, 7 analyst pages, responsive layout, screenshots |
+| **M6** | STIX 2.1 Export | **COMPLETED** | 3 unit tests | **PASS (3/3)** | `52544bf` | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
+| **M7** | Floating UI & Dashboard | **COMPLETED** | Full suite & UI automation | **PASS (32/32)** | Milestone 7 commit | Streamlit dark floating UI, 7 analyst pages, Playwright genuine screenshots |
 | **M8** | Testing, Docs & GitHub Release | Pending | - | - | - | End-to-end test suite, documentation, security review, GitHub publication |
 
 ---
@@ -88,4 +88,23 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `tests/unit/test_stix.py`: 3 unit tests verifying pattern generation, bundle export roundtrip, and malformed bundle detection.
 - **Tests Executed**: `tests/unit/test_stix.py` (3 tests passed; total 32 passed).
 - **Known Limitations**: Visual export UI will be integrated into the Streamlit analyst dashboard in Milestone 7.
+- **Status**: Completed.
+
+### Milestone 7: Humanized Floating UI and Analyst Dashboard
+- **Objectives**: Engineer a commercial-grade, modern dark glassmorphic cybersecurity dashboard with floating navigation, contextual indicator detail drawers, interactive PyVis graph rendering, humanized explanations, and automated capture of genuine screenshots across all 6 core views.
+- **Files Created/Updated**:
+  - `app/components/styles.py`: Floating dark glassmorphic CSS styling, responsive layout, custom badges, metric cards, hover effects.
+  - `app/components/ui_cards.py`: Reusable floating cards, type badges, aging indicators, confidence pills, and observation provenance cards.
+  - `app/pages/overview.py`: Executive intelligence metrics, observational freshness breakdown, source distribution, and audit history.
+  - `app/pages/explorer.py`: Global search, multi-factor filtering, and contextual indicator detail inspector.
+  - `app/pages/graph_view.py`: Interactive PyVis graph network, neighbor explorer, and shortest path tracer.
+  - `app/pages/sources_view.py`: Source registry, Admiralty scale ratings, and observation chronology.
+  - `app/pages/assessment_view.py`: 4-factor scoring mathematical breakdown, operational guidance, and intelligence safeguards.
+  - `app/pages/stix_export_view.py`: STIX 2.1 bundle generator, validation report, and instant download.
+  - `app/pages/import_view.py`: External feed file uploader, dry-run validation diagnostics, and one-click synthetic dataset bootstrapping.
+  - `app/main.py`: Main Streamlit entry point coordinating sidebar navigation, quick stats, and auto-seeding.
+  - `scripts/capture_screenshots.py`: Playwright automated genuine screenshot capturing script.
+  - `screenshots/`: 6 genuine PNG screenshots (Overview, Explorer, Detail, Graph, Source & Evidence, STIX Export).
+- **Tests Executed**: Full pytest suite (32 tests passed) and live headless Playwright screenshot verification.
+- **Known Limitations**: End-to-end regression workflows and final deployment docs are formalized in Milestone 8.
 - **Status**: Completed.

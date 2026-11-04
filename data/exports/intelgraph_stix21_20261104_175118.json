@@ -1,0 +1,463 @@
+{
+    "type": "bundle",
+    "id": "bundle--fb6fa462-cad2-4474-a464-9564d6b3eafd",
+    "objects": [
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--01d82433-be59-46a6-a108-ad35410d09da",
+            "created": "2026-11-04T17:51:17.971615Z",
+            "modified": "2026-11-04T17:51:17.971615Z",
+            "name": "EDR-Alerts",
+            "description": "Intelligence source or telemetry sensor: EDR-Alerts",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--b26a7e2d-2cb4-4f2b-bcc6-49f289cae245",
+            "created": "2026-11-04T17:51:17.971944Z",
+            "modified": "2026-11-04T17:51:17.971944Z",
+            "name": "OSINT-HoneyNet",
+            "description": "Intelligence source or telemetry sensor: OSINT-HoneyNet",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--ba7903c6-1fdf-41ca-9007-03e11fb17120",
+            "created": "2026-11-04T17:51:17.972056Z",
+            "modified": "2026-11-04T17:51:17.972056Z",
+            "name": "CERT-National",
+            "description": "Intelligence source or telemetry sensor: CERT-National",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--08ca2d91-98dd-4b99-844a-f16c955d3a7c",
+            "created": "2026-11-04T17:51:17.972155Z",
+            "modified": "2026-11-04T17:51:17.972155Z",
+            "name": "Firewall-Telemetry",
+            "description": "Intelligence source or telemetry sensor: Firewall-Telemetry",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--2962045e-4b6d-461f-8d6c-f5cb49f5adb8",
+            "created": "2026-11-04T17:51:17.972252Z",
+            "modified": "2026-11-04T17:51:17.972252Z",
+            "name": "Sandbox-Automated",
+            "description": "Intelligence source or telemetry sensor: Sandbox-Automated",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--8ddb82c9-4231-4c53-8038-5548b40d3e66",
+            "created": "2026-11-04T17:51:17.972353Z",
+            "modified": "2026-11-04T17:51:17.972353Z",
+            "name": "PhishHunter-Platform",
+            "description": "Intelligence source or telemetry sensor: PhishHunter-Platform",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--8870bac9-e72d-4e35-9a21-89856cb8636d",
+            "created": "2026-11-04T17:51:17.972445Z",
+            "modified": "2026-11-04T17:51:17.972445Z",
+            "name": "IPv6-BGP-Monitor",
+            "description": "Intelligence source or telemetry sensor: IPv6-BGP-Monitor",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--c5d748cf-1f6b-4039-a78c-e87afae8a8b0",
+            "created": "2026-11-04T17:51:17.972534Z",
+            "modified": "2026-11-04T17:51:17.972534Z",
+            "name": "ThreatFeed-Commercial",
+            "description": "Intelligence source or telemetry sensor: ThreatFeed-Commercial",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--6c7e53ce-9659-4666-82b2-5cbea81f8f0c",
+            "created": "2026-11-04T17:51:17.972626Z",
+            "modified": "2026-11-04T17:51:17.972626Z",
+            "name": "MalwareBazaar-Synthetic",
+            "description": "Intelligence source or telemetry sensor: MalwareBazaar-Synthetic",
+            "identity_class": "organization"
+        },
+        {
+            "type": "identity",
+            "spec_version": "2.1",
+            "id": "identity--d76a7848-7174-45b8-abed-cd0366a92ea8",
+            "created": "2026-11-04T17:51:17.972718Z",
+            "modified": "2026-11-04T17:51:17.972718Z",
+            "name": "OSINT-Community",
+            "description": "Intelligence source or telemetry sensor: OSINT-Community",
+            "identity_class": "organization"
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--17403da6-85c4-4098-84f6-0c8150fda824",
+            "created_by_ref": "identity--01d82433-be59-46a6-a108-ad35410d09da",
+            "created": "2026-11-04T17:51:17.972982Z",
+            "modified": "2026-11-04T17:51:17.972982Z",
+            "name": "DOMAIN - telemetry-exfil.example.net",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[domain-name:value = 'telemetry-exfil.example.net']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-31T06:00:00Z",
+            "labels": [
+                "exfiltration",
+                "active",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "EDR-Alerts",
+                    "description": "Data exfiltration HTTP POST target extracted from memory string buffer",
+                    "external_id": "EDR-HOST-012"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--1c97855d-0752-464d-af0c-5dc293419fd0",
+            "created_by_ref": "identity--b26a7e2d-2cb4-4f2b-bcc6-49f289cae245",
+            "created": "2026-11-04T17:51:17.984666Z",
+            "modified": "2026-11-04T17:51:17.984666Z",
+            "name": "DOMAIN - c2-listener.example.org",
+            "description": "IntelGraph indicator record with 2 observation(s).",
+            "pattern": "[domain-name:value = 'c2-listener.example.org']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-28T14:30:00Z",
+            "labels": [
+                "c2",
+                "cobalt-strike",
+                "synthetic",
+                "corroborated"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "OSINT-HoneyNet",
+                    "description": "Corroborated heartbeat connection attempt from research sensor network",
+                    "external_id": "FEED-HONEY-04"
+                },
+                {
+                    "source_name": "CERT-National",
+                    "description": "Verified C2 beacon endpoint observed during controlled sandbox analysis",
+                    "external_id": "INC-2026-8812"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--71670cf3-8390-47eb-a37a-4cfdfae892b1",
+            "created_by_ref": "identity--08ca2d91-98dd-4b99-844a-f16c955d3a7c",
+            "created": "2026-11-04T17:51:17.986269Z",
+            "modified": "2026-11-04T17:51:17.986269Z",
+            "name": "IPV4 - 192.0.2.45",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[ipv4-addr:value = '192.0.2.45']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-29T18:22:00Z",
+            "labels": [
+                "c2-ip",
+                "infrastructure",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "Firewall-Telemetry",
+                    "description": "Inbound egress connection destination resolved from c2-listener.example.org",
+                    "external_id": "FW-LOG-9921"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--a391058b-4bfc-4730-9a22-c5991214a3d2",
+            "created_by_ref": "identity--ba7903c6-1fdf-41ca-9007-03e11fb17120",
+            "created": "2026-11-04T17:51:17.988616Z",
+            "modified": "2026-11-04T17:51:17.988616Z",
+            "name": "SHA256 - 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[file:hashes.'SHA-256' = '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-27T10:15:00Z",
+            "labels": [
+                "loader",
+                "sha256",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "CERT-National",
+                    "description": "Primary SHA-256 cryptographic signature of malicious loader payload",
+                    "external_id": "INC-2026-8812"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--f9c0d6c6-f76f-4c9a-8bc7-56fb5e317c55",
+            "created_by_ref": "identity--2962045e-4b6d-461f-8d6c-f5cb49f5adb8",
+            "created": "2026-11-04T17:51:17.992602Z",
+            "modified": "2026-11-04T17:51:17.992602Z",
+            "name": "SHA1 - 3395856ce81f2b7382dee72602f798b642f14140",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[file:hashes.'SHA-1' = '3395856ce81f2b7382dee72602f798b642f14140']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-27T10:15:00Z",
+            "labels": [
+                "loader",
+                "malware-hash",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "Sandbox-Automated",
+                    "description": "SHA-1 hash of secondary stage beacon loader",
+                    "external_id": "DETONATION-882"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--e6bff47b-92d7-492d-aabe-15e4496ee705",
+            "created_by_ref": "identity--2962045e-4b6d-461f-8d6c-f5cb49f5adb8",
+            "created": "2026-11-04T17:51:17.993924Z",
+            "modified": "2026-11-04T17:51:17.993924Z",
+            "name": "MD5 - 44d88612fea8a8f36de82e1278abb02f",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[file:hashes.'MD5' = '44d88612fea8a8f36de82e1278abb02f']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-27T10:15:00Z",
+            "labels": [
+                "loader",
+                "malware-hash",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "Sandbox-Automated",
+                    "description": "MD5 checksum of secondary stage beacon loader extracted from malware-drop.example.com",
+                    "external_id": "DETONATION-882"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--b2c74791-22f8-4783-bbad-b038b7a0c411",
+            "created_by_ref": "identity--8ddb82c9-4231-4c53-8038-5548b40d3e66",
+            "created": "2026-11-04T17:51:17.995307Z",
+            "modified": "2026-11-04T17:51:17.995307Z",
+            "name": "DOMAIN - malware-drop.example.com",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[domain-name:value = 'malware-drop.example.com']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-27T10:10:00Z",
+            "labels": [
+                "spearphish",
+                "delivery",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "PhishHunter-Platform",
+                    "description": "Defanged spearphishing lure landing page distributing dropper binary",
+                    "external_id": "PHISH-CASE-104"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--d63f6e2f-55d6-4563-8012-bd3a312dbed0",
+            "created_by_ref": "identity--8870bac9-e72d-4e35-9a21-89856cb8636d",
+            "created": "2026-11-04T17:51:17.99626Z",
+            "modified": "2026-11-04T17:51:17.99626Z",
+            "name": "IPV6 - 2001:db8:85a3::8a2e:370:7334",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[ipv6-addr:value = '2001:db8:85a3::8a2e:370:7334']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-25T16:45:00Z",
+            "labels": [
+                "ipv6",
+                "bgp",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "IPv6-BGP-Monitor",
+                    "description": "Observed routing announcement for threat actor auxiliary C2 network",
+                    "external_id": "BGP-ROUTE-440"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--1bed89a0-c2de-4b76-a372-a57e6a616832",
+            "created_by_ref": "identity--c5d748cf-1f6b-4039-a78c-e87afae8a8b0",
+            "created": "2026-11-04T17:51:17.997361Z",
+            "modified": "2026-11-04T17:51:17.997361Z",
+            "name": "IPV4 - 198.51.100.14",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[ipv4-addr:value = '198.51.100.14']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-10-15T11:00:00Z",
+            "labels": [
+                "payload-host",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "ThreatFeed-Commercial",
+                    "description": "Associated staging IP hosting secondary stage payload delivery",
+                    "external_id": "REPORT-APT-99"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--040b6d31-d939-4d33-ab4c-3a7e5a767442",
+            "created_by_ref": "identity--6c7e53ce-9659-4666-82b2-5cbea81f8f0c",
+            "created": "2026-11-04T17:51:17.998476Z",
+            "modified": "2026-11-04T17:51:17.998476Z",
+            "name": "SHA256 - ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[file:hashes.'SHA-256' = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-09-01T12:00:00Z",
+            "labels": [
+                "ransomware",
+                "aging-candidate",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "MalwareBazaar-Synthetic",
+                    "description": "Ransomware payload binary observed in historic Q3 campaign",
+                    "external_id": "MBZ-TEST-77"
+                }
+            ]
+        },
+        {
+            "type": "indicator",
+            "spec_version": "2.1",
+            "id": "indicator--79b6fea4-8481-4efb-8280-85fa846179c0",
+            "created_by_ref": "identity--d76a7848-7174-45b8-abed-cd0366a92ea8",
+            "created": "2026-11-04T17:51:17.999782Z",
+            "modified": "2026-11-04T17:51:17.999782Z",
+            "name": "IPV4 - 203.0.113.88",
+            "description": "IntelGraph indicator record with 1 observation(s).",
+            "pattern": "[ipv4-addr:value = '203.0.113.88']",
+            "pattern_type": "stix",
+            "pattern_version": "2.1",
+            "valid_from": "2026-08-10T08:00:00Z",
+            "labels": [
+                "scanner",
+                "stale-candidate",
+                "synthetic"
+            ],
+            "confidence": 50,
+            "external_references": [
+                {
+                    "source_name": "OSINT-Community",
+                    "description": "Unverified OSINT forum claim attributing IP to historical scanning activity",
+                    "external_id": "FORUM-OSINT-302"
+                }
+            ]
+        },
+        {
+            "type": "relationship",
+            "spec_version": "2.1",
+            "id": "relationship--6d82356f-46b8-40de-a138-77f31b1468f2",
+            "created": "2026-11-04T17:51:18.000609Z",
+            "modified": "2026-11-04T17:51:18.000609Z",
+            "relationship_type": "related-to",
+            "description": "Shared ASN routing block and identical TLS certificate subject observed by analyst",
+            "source_ref": "indicator--1bed89a0-c2de-4b76-a372-a57e6a616832",
+            "target_ref": "indicator--1c97855d-0752-464d-af0c-5dc293419fd0"
+        },
+        {
+            "type": "relationship",
+            "spec_version": "2.1",
+            "id": "relationship--33cf25c0-f3b6-44a0-b355-ea1fb0622f07",
+            "created": "2026-11-04T17:51:18.000865Z",
+            "modified": "2026-11-04T17:51:18.000865Z",
+            "relationship_type": "communicates-with",
+            "description": "Hardcoded beacon callback destination extracted from binary configuration",
+            "source_ref": "indicator--e6bff47b-92d7-492d-aabe-15e4496ee705",
+            "target_ref": "indicator--1c97855d-0752-464d-af0c-5dc293419fd0"
+        },
+        {
+            "type": "relationship",
+            "spec_version": "2.1",
+            "id": "relationship--862f5a8f-b0e5-400e-b9c6-781942e64727",
+            "created": "2026-11-04T17:51:18.000989Z",
+            "modified": "2026-11-04T17:51:18.000989Z",
+            "relationship_type": "drops",
+            "description": "SHA-256 cryptographic signature of malicious loader payload",
+            "source_ref": "indicator--b2c74791-22f8-4783-bbad-b038b7a0c411",
+            "target_ref": "indicator--a391058b-4bfc-4730-9a22-c5991214a3d2"
+        },
+        {
+            "type": "relationship",
+            "spec_version": "2.1",
+            "id": "relationship--ee946ecc-6d55-41b8-9677-55c8d188b4fb",
+            "created": "2026-11-04T17:51:18.001102Z",
+            "modified": "2026-11-04T17:51:18.001102Z",
+            "relationship_type": "drops",
+            "description": "Dropper payload HTTP download captured by perimeter honeypot",
+            "source_ref": "indicator--b2c74791-22f8-4783-bbad-b038b7a0c411",
+            "target_ref": "indicator--e6bff47b-92d7-492d-aabe-15e4496ee705"
+        },
+        {
+            "type": "relationship",
+            "spec_version": "2.1",
+            "id": "relationship--b818426a-9f7e-427b-889b-ddd01b287fda",
+            "created": "2026-11-04T17:51:18.001215Z",
+            "modified": "2026-11-04T17:51:18.001215Z",
+            "relationship_type": "resolves-to",
+            "description": "DNS A record resolution observed during sandbox network execution",
+            "source_ref": "indicator--1c97855d-0752-464d-af0c-5dc293419fd0",
+            "target_ref": "indicator--71670cf3-8390-47eb-a37a-4cfdfae892b1"
+        }
+    ]
+}

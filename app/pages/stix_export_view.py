@@ -1,0 +1,144 @@
+"""
+STIX Export Center Page for IntelGraph.
+Provides standards-based OASIS STIX 2.1 export, live validation reporting,
+and instant bundle downloads.
+"""
+
+from pathlib import Path
+from datetime import datetime, timezone
+import streamlit as st
+
+from intelgraph.config import config
+from intelgraph.database.repository import db_manager
+from intelgraph.stix.exporter import stix_exporter
+from intelgraph.stix.validator import stix_validator
+from app.components.ui_cards import render_empty_state
+
+
+def render_stix_export_page():
+    st.markdown("""
+    <div style="margin-bottom: 20px;">
+        <h2 style="margin: 0; color: #f8fafc; font-weight: 700;">STIX 2.1 Export & Sharing Center</h2>
+        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.95rem;">
+            Generate OASIS STIX 2.1 compliant bundles with observable patterns, identity attribution, and bidirectional validation.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    indicators = db_manager.list_indicators(limit=1000)
+    relationships = db_manager.get_relationships()
+
+    if not indicators:
+        render_empty_state(
+            title="No indicators available for STIX export",
+            description="Import threat data or load the synthetic dataset to generate standard STIX 2.1 bundles."
+        )
+        return
+
+    # Export Configuration Panel
+    st.markdown('<div class="ig-card">', unsafe_allow_html=True)
+    st.subheader("Bundle Generation Settings")
+
+    c1, c2, c3 = st.columns([1.5, 1.2, 1.2])
+    with c1:
+        type_options = ["All Types"] + ["domain", "ipv4", "ipv6", "md5", "sha1", "sha256"]
+        chosen_type = st.selectbox("Filter Indicator Type", type_options)
+
+    with c2:
+        inc_relationships = st.checkbox("Include Graph Relationships", value=True)
+
+    with c3:
+        inc_identities = st.checkbox("Include Source Identities", value=True)
+
+    # Filter indicators
+    export_indicators = indicators
+    if chosen_type != "All Types":
+        export_indicators = [i for i in indicators if i.type.value == chosen_type]
+
+    export_relationships = relationships if inc_relationships else []
+
+    st.markdown(
+        f"<p style='color: #94a3b8; font-size: 0.88rem;'>"
+        f"Ready to export: <b>{len(export_indicators)}</b> indicator(s) and <b>{len(export_relationships)}</b> relationship(s)."
+        f"</p>",
+        unsafe_allow_html=True
+    )
+
+    if st.button("🚀 Generate & Validate STIX 2.1 Bundle", type="primary"):
+        with st.spinner("Serializing STIX 2.1 objects and performing validation..."):
+            bundle, serialized_json, file_path = stix_exporter.export_indicators(
+                indicators=export_indicators,
+                relationships=export_relationships,
+                include_identities=inc_identities,
+            )
+            # Re-validate bundle
+            val_report = stix_validator.validate_bundle(serialized_json)
+
+            # Store in session state for downloading and inspection
+            st.session_state["latest_stix_bundle"] = serialized_json
+            st.session_state["latest_stix_filename"] = file_path.name
+            st.session_state["latest_stix_report"] = val_report
+
+            st.toast("STIX 2.1 Bundle successfully generated and validated!", icon="🛡️")
+
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    # Display Validation Results and Download Button if generated
+    if "latest_stix_report" in st.session_state:
+        report = st.session_state["latest_stix_report"]
+        bundle_text = st.session_state["latest_stix_bundle"]
+        filename = st.session_state["latest_stix_filename"]
+
+        st.markdown('<div class="ig-card">', unsafe_allow_html=True)
+        st.subheader("Validation Report & Artifact Download")
+
+        if report.is_valid:
+            st.success(f"✅ STIX 2.1 Bundle is 100% Valid! Bundle ID: {report.bundle_id}")
+        else:
+            st.error(f"❌ STIX 2.1 Validation Warnings: {', '.join(report.errors)}")
+
+        v1, v2, v3, v4 = st.columns(4)
+        with v1:
+            st.metric("Total Objects", report.total_objects)
+        with v2:
+            st.metric("Indicators", report.object_breakdown.get("indicator", 0))
+        with v3:
+            st.metric("Relationships", report.object_breakdown.get("relationship", 0))
+        with v4:
+            st.metric("Valid Patterns", report.valid_patterns)
+
+        # Download button
+        st.download_button(
+            label=f"⬇️ Download {filename}",
+            data=bundle_text,
+            file_name=filename,
+            mime="application/json",
+            type="primary",
+        )
+
+        # JSON Preview Expander
+        with st.expander("Inspect Raw STIX 2.1 JSON"):
+            st.code(bundle_text[:2500] + ("\n... [truncated for display]" if len(bundle_text) > 2500 else ""), language="json")
+
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    # Saved Exports in data/exports/
+    exports_dir = config.exports_dir
+    if exports_dir.exists():
+        export_files = list(exports_dir.glob("*.json"))
+        if export_files:
+            st.markdown('<div class="ig-card">', unsafe_allow_html=True)
+            st.subheader("Previous Generated STIX Exports")
+            for f in sorted(export_files, key=lambda x: x.stat().st_mtime, reverse=True)[:5]:
+                col_name, col_btn = st.columns([3, 1])
+                with col_name:
+                    st.write(f"📁 `{f.name}` ({f.stat().st_size / 1024:.1f} KB)")
+                with col_btn:
+                    st.download_button(
+                        label="Download",
+                        data=f.read_text(encoding="utf-8"),
+                        file_name=f.name,
+                        mime="application/json",
+                        key=f"dl_{f.name}"
+                    )
+            st.markdown('</div>', unsafe_allow_html=True)

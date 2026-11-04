@@ -103,3 +103,14 @@ This document records the architectural and design decisions made throughout the
   - `stix2.Identity` representing telemetry sensors and reporting organizations.
   - `STIXValidator` to re-parse every generated bundle against the STIX 2.1 specification prior to analyst download.
 - **Consequences**: Guaranteed standards compliance, seamless interoperability with TAXII servers and commercial TIPs (e.g., OpenCTI, MISP).
+
+
+---
+
+## ADR 009: Humanized Dark Glassmorphic UI with Fail-Safe Component Degradation
+
+- **Date**: 2026-11-04
+- **Status**: Accepted
+- **Context**: Cyber analyst dashboards typically either suffer from plain generic Streamlit forms or over-engineered brittle custom widgets that fail to render on different screen resolutions.
+- **Decision**: Develop custom CSS (`app/components/styles.py`) utilizing standard HTML5/CSS3 glassmorphism (`backdrop-filter: blur`, subtle border lines `rgba(255,255,255,0.08)`, responsive grid layouts) embedded cleanly within native Streamlit containers. Graph visualization utilizes PyVis embedded via `st.components.v1.html`. All interface metrics use humanized natural language (e.g., "120 indicators currently available for investigation" instead of "IOC_COUNT: 120").
+- **Consequences**: Exceptional visual presentation with zero fragility; fully functional even if a browser restricts custom styling.
