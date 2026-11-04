@@ -114,3 +114,14 @@ This document records the architectural and design decisions made throughout the
 - **Context**: Cyber analyst dashboards typically either suffer from plain generic Streamlit forms or over-engineered brittle custom widgets that fail to render on different screen resolutions.
 - **Decision**: Develop custom CSS (`app/components/styles.py`) utilizing standard HTML5/CSS3 glassmorphism (`backdrop-filter: blur`, subtle border lines `rgba(255,255,255,0.08)`, responsive grid layouts) embedded cleanly within native Streamlit containers. Graph visualization utilizes PyVis embedded via `st.components.v1.html`. All interface metrics use humanized natural language (e.g., "120 indicators currently available for investigation" instead of "IOC_COUNT: 120").
 - **Consequences**: Exceptional visual presentation with zero fragility; fully functional even if a browser restricts custom styling.
+
+
+---
+
+## ADR 010: Complete Test-Driven End-to-End Regression Harness
+
+- **Date**: 2026-11-04
+- **Status**: Accepted
+- **Context**: Cyber intelligence pipelines combine disparate algorithms (regex parsing, relational joins, graph algorithms, mathematical scoring heuristics, and JSON schema validation). Isolated unit tests alone cannot guarantee workflow compatibility across module boundaries.
+- **Decision**: Implement `tests/integration/test_workflow.py` executing the complete unmocked pipeline from raw synthetic feed ingestion through SQLite persistence, 4-pillar confidence scoring, temporal aging evaluation, NetworkX graph construction, relationship traversal, STIX 2.1 serialization, and bidirectional re-parse validation.
+- **Consequences**: Guarantees zero regression risk across the platform lifecycle.

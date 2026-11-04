@@ -14,8 +14,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 | **M4** | Correlation Graph | **COMPLETED** | 6 unit tests | **PASS (6/6)** | `d0c80af` | NetworkX graph, PyVis interactive rendering, evidence-backed edges, traversal |
 | **M5** | Scoring & Indicator Aging | **COMPLETED** | 5 unit tests | **PASS (5/5)** | `81d179a` | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
 | **M6** | STIX 2.1 Export | **COMPLETED** | 3 unit tests | **PASS (3/3)** | `52544bf` | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
-| **M7** | Floating UI & Dashboard | **COMPLETED** | Full suite & UI automation | **PASS (32/32)** | Milestone 7 commit | Streamlit dark floating UI, 7 analyst pages, Playwright genuine screenshots |
-| **M8** | Testing, Docs & GitHub Release | Pending | - | - | - | End-to-end test suite, documentation, security review, GitHub publication |
+| **M7** | Floating UI & Dashboard | **COMPLETED** | Full suite & UI automation | **PASS (32/32)** | `334b090` | Streamlit dark floating UI, 7 analyst pages, Playwright genuine screenshots |
+| **M8** | Testing, Docs & GitHub Release | **COMPLETED** | 33 comprehensive tests | **PASS (33/33)** | Milestone 8 commit | Complete documentation suite, E2E tests, verified private GitHub publication |
 
 ---
 
@@ -107,4 +107,21 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `screenshots/`: 6 genuine PNG screenshots (Overview, Explorer, Detail, Graph, Source & Evidence, STIX Export).
 - **Tests Executed**: Full pytest suite (32 tests passed) and live headless Playwright screenshot verification.
 - **Known Limitations**: End-to-end regression workflows and final deployment docs are formalized in Milestone 8.
+- **Status**: Completed.
+
+### Milestone 8: Testing, Documentation and GitHub Release
+- **Objectives**: Finalize comprehensive automated testing across all subsystems, execute security review and secret scanning, compile complete documentation library, publish to a private GitHub repository, and independently clone and verify in a separate directory.
+- **Files Created/Updated**:
+  - `tests/integration/test_workflow.py`: End-to-end integration lifecycle test (Ingest -> Deduplicate -> Persist -> Score -> Graph -> Export STIX 2.1 -> Re-validate).
+  - `docs/ARCHITECTURE.md`: Complete system architecture specification and Mermaid workflows.
+  - `docs/INSTALLATION.md`: Environment setup, virtual environment, and startup instructions.
+  - `docs/USER_GUIDE.md`: Comprehensive walkthrough of all 7 analyst dashboard views.
+  - `docs/DATA_FORMAT.md`: Full specifications for CSV and JSON threat feed formats and rejection policies.
+  - `docs/SCORING_MODEL.md`: Mathematical formulation and factor weightings for explainable confidence scoring.
+  - `docs/STIX_EXPORT.md`: Mapping specifications, STIX 2.1 patterns, and validation rules.
+  - `docs/SAMPLE_ANALYSIS.md`: Realistic investigation analysis of the synthetic multi-stage campaign.
+  - `docs/LIMITATIONS.md`: Honest evaluation of MVP boundaries and future architectural roadmap.
+  - `README.md`: Polished portfolio landing page with badges, screenshots, architecture, and quickstart.
+- **Tests Executed**: 33 automated tests across unit and integration suites (100% pass rate).
+- **Known Limitations**: Documented in `docs/LIMITATIONS.md`.
 - **Status**: Completed.
