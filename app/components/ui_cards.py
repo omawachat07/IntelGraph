@@ -1,6 +1,11 @@
 """
-Reusable Floating UI Cards, Badges, and Visual Components for IntelGraph.
-Provides humanized descriptions and clean HTML/markdown components.
+IntelGraph Design System - UI Components & Cards.
+Provides clean, accessible, non-emojified intelligence presentation components:
+- Metric cards with explicit reporting context
+- Type badges and freshness indicators
+- Monospace copyable indicator formatters
+- Observation provenance cards
+- Empty states with actionable guidance
 """
 
 from typing import Optional, List
@@ -14,16 +19,15 @@ def render_metric_card(
     title: str,
     value: str,
     subtitle: str,
-    icon: str = "📊",
     badge_text: Optional[str] = None,
     badge_class: str = "ig-badge-domain"
 ) -> None:
-    """Render a floating glassmorphic metric card with subtle glow."""
+    """Render an analytical metric card with clean typography and explicit context."""
     badge_html = f'<span class="ig-badge {badge_class}">{badge_text}</span>' if badge_text else ""
     html = f"""
     <div class="ig-metric-card">
         <div class="ig-metric-title">
-            <span>{icon} {title}</span>
+            <span>{title}</span>
             {badge_html}
         </div>
         <div class="ig-metric-value">{value}</div>
@@ -34,20 +38,26 @@ def render_metric_card(
 
 
 def get_type_badge(ioc_type: IOCType) -> str:
-    """Generate HTML badge for indicator type."""
-    val = ioc_type.value if hasattr(ioc_type, "value") else str(ioc_type)
+    """Generate restrained text badge for indicator type without emojis."""
+    val = ioc_type.value if hasattr(ioc_type, "value") else str(ioc_type).lower()
     if "domain" in val:
-        return f'<span class="ig-badge ig-badge-domain">🌐 Domain</span>'
+        return '<span class="ig-badge ig-badge-domain">Domain</span>'
     elif "ipv4" in val:
-        return f'<span class="ig-badge ig-badge-ipv4">📍 IPv4</span>'
+        return '<span class="ig-badge ig-badge-ipv4">IPv4</span>'
     elif "ipv6" in val:
-        return f'<span class="ig-badge ig-badge-ipv6">📡 IPv6</span>'
+        return '<span class="ig-badge ig-badge-ipv6">IPv6</span>'
+    elif "md5" in val:
+        return '<span class="ig-badge ig-badge-hash">MD5</span>'
+    elif "sha1" in val:
+        return '<span class="ig-badge ig-badge-hash">SHA-1</span>'
+    elif "sha256" in val:
+        return '<span class="ig-badge ig-badge-hash">SHA-256</span>'
     else:
-        return f'<span class="ig-badge ig-badge-hash">📦 {val.upper()}</span>'
+        return f'<span class="ig-badge ig-badge-hash">{val.upper()}</span>'
 
 
 def get_confidence_pill(score: float) -> str:
-    """Generate HTML pill for confidence score."""
+    """Generate restrained rating pill for evidence confidence score."""
     if score >= 75.0:
         cls = "ig-conf-high"
         label = "High"
@@ -57,30 +67,29 @@ def get_confidence_pill(score: float) -> str:
     else:
         cls = "ig-conf-low"
         label = "Limited"
-    return f'<span class="ig-conf-pill {cls}">{score:.0f}/100 ({label})</span>'
+    return f'<span class="ig-conf-pill {cls}">{score:.0f}/100 - {label}</span>'
 
 
 def get_aging_badge(status: AgingStatus, days: int) -> str:
-    """Generate HTML badge for indicator freshness."""
+    """Generate restrained lifecycle badge for indicator freshness."""
     if status == AgingStatus.ACTIVE:
-        return f'<span class="ig-badge ig-aging-active">🟢 Active ({days}d)</span>'
+        return f'<span class="ig-badge ig-badge-active">Active ({days}d)</span>'
     elif status == AgingStatus.AGING:
-        return f'<span class="ig-badge ig-aging-aging">🟡 Aging ({days}d)</span>'
+        return f'<span class="ig-badge ig-badge-aging">Aging ({days}d)</span>'
     else:
-        return f'<span class="ig-badge ig-aging-stale">⚪ Stale ({days}d)</span>'
+        return f'<span class="ig-badge ig-badge-stale">Stale ({days}d)</span>'
 
 
 def render_empty_state(
-    title: str = "No indicators found",
-    description: str = "No records match your selected criteria. Try adjusting filters or import a dataset.",
+    title: str = "No records located",
+    description: str = "No indicators match the selected criteria. Adjust filters or import a dataset.",
     action_button: Optional[str] = None
 ) -> bool:
-    """Render an informative, friendly empty state card."""
+    """Render a clean, restrained empty state notification."""
     html = f"""
-    <div class="ig-card" style="text-align: center; padding: 40px 20px;">
-        <div style="font-size: 2.5rem; margin-bottom: 12px;">🛡️</div>
-        <h3 style="color: #f8fafc; margin-bottom: 8px;">{title}</h3>
-        <p style="color: #94a3b8; max-width: 480px; margin: 0 auto 16px auto; font-size: 0.92rem;">
+    <div class="ig-card" style="text-align: center; padding: 36px 20px;">
+        <h3 style="margin-bottom: 6px; color: #282C3D;">{title}</h3>
+        <p style="color: #666B7C; max-width: 500px; margin: 0 auto 16px auto; font-size: 0.88rem;">
             {description}
         </p>
     </div>
@@ -92,28 +101,31 @@ def render_empty_state(
 
 
 def render_observation_provenance_card(obs: Observation, index: int = 1) -> None:
-    """Render an individual observation card detailing provenance and reliability."""
+    """Render an individual observation record with explicit collection time and source provenance."""
     admiralty_grade = "A" if obs.source_reliability >= 0.9 else (
         "B" if obs.source_reliability >= 0.75 else (
-            "C" if obs.source_reliability >= 0.55 else "D"
+            "C" if obs.source_reliability >= 0.55 else (
+                "D" if obs.source_reliability >= 0.35 else "E"
+            )
         )
     )
     st.markdown(f"""
-    <div class="ig-card" style="padding: 14px 18px; margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 600; color: #38bdf8; font-size: 0.92rem;">
+    <div class="ig-card-secondary" style="margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 600; color: #282C3D; font-size: 0.88rem;">
                 Observation #{index}: {obs.source_name}
             </span>
             <span class="ig-badge ig-badge-domain">
                 Reliability: {obs.source_reliability * 100:.0f}% (Grade {admiralty_grade})
             </span>
         </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; margin-bottom: 6px;">
-            <b>Reference</b>: {obs.source_ref or 'None provided'} &nbsp;|&nbsp; 
-            <b>Timestamp</b>: {obs.observed_time.strftime('%Y-%m-%d %H:%M UTC')}
+        <div style="font-size: 0.78rem; color: #666B7C; margin-bottom: 6px;">
+            <span>Reference: <code class="ig-mono">{obs.source_ref or 'None'}</code></span>
+            <span style="margin: 0 8px;">|</span>
+            <span>Observed: <span class="ig-mono">{obs.observed_time.strftime('%Y-%m-%d %H:%M:%S UTC')}</span></span>
         </div>
-        <div style="font-size: 0.88rem; color: #e2e8f0; background: rgba(15, 23, 42, 0.5); padding: 8px 12px; border-radius: 6px;">
-            {obs.evidence_description or 'No contextual description provided.'}
+        <div style="font-size: 0.84rem; color: #282C3D; background-color: #FFFFFF; border: 1px solid #DCDDE7; padding: 8px 12px; border-radius: 4px;">
+            {obs.evidence_description or 'No contextual description provided with observation.'}
         </div>
     </div>
     """, unsafe_allow_html=True)

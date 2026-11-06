@@ -1,7 +1,7 @@
 """
 STIX Export Center Page for IntelGraph.
 Provides standards-based OASIS STIX 2.1 export, live validation reporting,
-and instant bundle downloads.
+and bundle downloads within a research workbench aesthetic.
 """
 
 from pathlib import Path
@@ -18,9 +18,9 @@ from app.components.ui_cards import render_empty_state
 def render_stix_export_page():
     st.markdown("""
     <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #f8fafc; font-weight: 700;">STIX 2.1 Export & Sharing Center</h2>
-        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.95rem;">
-            Generate OASIS STIX 2.1 compliant bundles with observable patterns, identity attribution, and bidirectional validation.
+        <h2 style="margin: 0; color: #282C3D; font-weight: 700; font-size: 1.5rem;">STIX 2.1 Export & Sharing Center</h2>
+        <p style="color: #666B7C; margin: 4px 0 0 0; font-size: 0.92rem;">
+            Generate OASIS STIX 2.1 compliant bundles with observable patterns, identity attribution, and automated schema validation.
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -58,13 +58,13 @@ def render_stix_export_page():
     export_relationships = relationships if inc_relationships else []
 
     st.markdown(
-        f"<p style='color: #94a3b8; font-size: 0.88rem;'>"
-        f"Ready to export: <b>{len(export_indicators)}</b> indicator(s) and <b>{len(export_relationships)}</b> relationship(s)."
+        f"<p style='color: #666B7C; font-size: 0.88rem; margin: 8px 0 16px 0;'>"
+        f"Export candidate scope: <b>{len(export_indicators)}</b> indicator(s) and <b>{len(export_relationships)}</b> relationship(s)."
         f"</p>",
         unsafe_allow_html=True
     )
 
-    if st.button("🚀 Generate & Validate STIX 2.1 Bundle", type="primary"):
+    if st.button("Generate & Validate STIX 2.1 Bundle", type="primary"):
         with st.spinner("Serializing STIX 2.1 objects and performing validation..."):
             bundle, serialized_json, file_path = stix_exporter.export_indicators(
                 indicators=export_indicators,
@@ -79,7 +79,7 @@ def render_stix_export_page():
             st.session_state["latest_stix_filename"] = file_path.name
             st.session_state["latest_stix_report"] = val_report
 
-            st.toast("STIX 2.1 Bundle successfully generated and validated!", icon="🛡️")
+            st.toast("STIX 2.1 Bundle successfully generated and validated.")
 
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -93,9 +93,9 @@ def render_stix_export_page():
         st.subheader("Validation Report & Artifact Download")
 
         if report.is_valid:
-            st.success(f"✅ STIX 2.1 Bundle is 100% Valid! Bundle ID: {report.bundle_id}")
+            st.success(f"STIX 2.1 Bundle validation passed. Bundle ID: {report.bundle_id}")
         else:
-            st.error(f"❌ STIX 2.1 Validation Warnings: {', '.join(report.errors)}")
+            st.error(f"STIX 2.1 Validation Warnings: {', '.join(report.errors)}")
 
         v1, v2, v3, v4 = st.columns(4)
         with v1:
@@ -109,7 +109,7 @@ def render_stix_export_page():
 
         # Download button
         st.download_button(
-            label=f"⬇️ Download {filename}",
+            label=f"Download {filename}",
             data=bundle_text,
             file_name=filename,
             mime="application/json",
@@ -132,7 +132,7 @@ def render_stix_export_page():
             for f in sorted(export_files, key=lambda x: x.stat().st_mtime, reverse=True)[:5]:
                 col_name, col_btn = st.columns([3, 1])
                 with col_name:
-                    st.write(f"📁 `{f.name}` ({f.stat().st_size / 1024:.1f} KB)")
+                    st.markdown(f"<span style='font-size: 0.88rem;'><code class='ig-mono'>{f.name}</code> ({f.stat().st_size / 1024:.1f} KB)</span>", unsafe_allow_html=True)
                 with col_btn:
                     st.download_button(
                         label="Download",

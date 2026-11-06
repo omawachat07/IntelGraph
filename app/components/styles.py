@@ -1,195 +1,319 @@
 """
-Floating Dark Glassmorphism CSS Styles for IntelGraph.
-Provides modern, accessible, responsive design with refined shadows,
-translucent surfaces, and subtle threat intelligence color coding.
+IntelGraph Design System - Theme Stylesheet.
+Implements the intelligence research design language:
+- Palette: Canvas #F2F3F8, Surface #FFFFFF, Secondary #E9EAF2, Sidebar #272C47.
+- Accents: Brand #665F98 (hover #554F82), Review #A87935, Positive #48775E, Informational #526D98, Critical #A43E45.
+- Typography: IBM Plex Sans for interface, IBM Plex Mono for technical identifiers.
+- Principles: High analytical density, zero decorative glow, full copyability, disciplined evidence presentation.
 """
 
 CUSTOM_CSS = """
 <style>
-/* Global Dark Theme Overrides */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+/* Import IBM Plex Sans & IBM Plex Mono */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
 
-html, body, [class*="css"] {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    color: #e2e8f0;
+/* Root reset and base typography */
+html, body, [class*="css"], .stMarkdown, .stText {
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    color: #282C3D !important;
 }
 
-/* App Background */
+/* Base Canvas */
 .stApp {
-    background: radial-gradient(circle at 15% 15%, #111827 0%, #0b0f19 50%, #030712 100%);
-    background-attachment: fixed;
+    background-color: #F2F3F8 !important;
 }
 
-/* Floating Glassmorphic Container */
+/* Monospace overrides for technical tokens and code */
+code, pre, .ig-mono, span[data-testid="stCode"] {
+    font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace !important;
+    font-size: 0.84rem !important;
+    letter-spacing: -0.01em;
+}
+
+code {
+    background-color: #E9EAF2 !important;
+    color: #282C3D !important;
+    border: 1px solid #DCDDE7 !important;
+    border-radius: 3px !important;
+    padding: 2px 6px !important;
+    user-select: all !important;
+    word-break: break-all !important;
+}
+
+/* Sidebar Navigation */
+section[data-testid="stSidebar"] {
+    background-color: #272C47 !important;
+    border-right: 1px solid #3B4162 !important;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #F2F3F8 !important;
+}
+
+section[data-testid="stSidebar"] .stRadio > label {
+    display: none;
+}
+
+section[data-testid="stSidebar"] .stRadio > div {
+    gap: 4px;
+}
+
+section[data-testid="stSidebar"] .stRadio > div > label {
+    background-color: transparent !important;
+    padding: 8px 12px !important;
+    border-radius: 4px !important;
+    border-left: 3px solid transparent !important;
+    color: #DCDDE7 !important;
+    font-size: 0.88rem !important;
+    font-weight: 500 !important;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+section[data-testid="stSidebar"] .stRadio > div > label:hover {
+    background-color: rgba(59, 65, 98, 0.45) !important;
+    color: #FFFFFF !important;
+}
+
+section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"],
+section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
+    background-color: #3B4162 !important;
+    border-left: 3px solid #665F98 !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+}
+
+/* Sidebar Info Box */
+.ig-sidebar-meta {
+    background-color: #1E2338;
+    border: 1px solid #3B4162;
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+
+.ig-sidebar-title {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #898EA0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+}
+
+.ig-sidebar-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.ig-sidebar-sub {
+    font-size: 0.74rem;
+    color: #898EA0;
+    margin-top: 2px;
+}
+
+/* Intelligence Surface Cards */
 .ig-card {
-    background: rgba(17, 24, 39, 0.70);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    padding: 20px;
-    margin-bottom: 20px;
-    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), 0 0 1px 1px rgba(255, 255, 255, 0.05);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    background-color: #FFFFFF;
+    border: 1px solid #DCDDE7;
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(40, 44, 61, 0.04);
 }
 
-.ig-card:hover {
-    border-color: rgba(56, 189, 248, 0.25);
-    box-shadow: 0 14px 35px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(56, 189, 248, 0.08);
+.ig-card-secondary {
+    background-color: #E9EAF2;
+    border: 1px solid #DCDDE7;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
 }
 
-/* Metric Floating Cards */
+/* Metric Cards */
 .ig-metric-card {
-    background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 12px;
-    padding: 16px 20px;
-    position: relative;
-    overflow: hidden;
-}
-
-.ig-metric-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    background-color: #FFFFFF;
+    border: 1px solid #DCDDE7;
+    border-top: 3px solid #665F98;
+    border-radius: 6px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 2px rgba(40, 44, 61, 0.03);
+    height: 100%;
 }
 
 .ig-metric-title {
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: #94a3b8;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #666B7C;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 6px;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
 .ig-metric-value {
-    font-size: 1.85rem;
+    font-size: 1.6rem;
     font-weight: 700;
-    color: #f8fafc;
+    color: #282C3D;
     line-height: 1.2;
-    margin-bottom: 4px;
+    font-family: 'IBM Plex Mono', monospace;
 }
 
 .ig-metric-subtitle {
-    font-size: 0.80rem;
-    color: #64748b;
+    font-size: 0.78rem;
+    color: #898EA0;
+    margin-top: 4px;
 }
 
-/* Status and Type Badges */
+/* Semantic Badges */
 .ig-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: 9999px;
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
     font-size: 0.72rem;
     font-weight: 600;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    white-space: nowrap;
 }
 
-.ig-badge-domain { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
-.ig-badge-ipv4 { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
-.ig-badge-ipv6 { background: rgba(236, 72, 153, 0.15); color: #ec4899; border: 1px solid rgba(236, 72, 153, 0.3); }
-.ig-badge-hash { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+/* Type Badges */
+.ig-badge-domain { background-color: rgba(82, 109, 152, 0.12); color: #526D98; border: 1px solid rgba(82, 109, 152, 0.28); }
+.ig-badge-ipv4 { background-color: rgba(102, 95, 152, 0.12); color: #665F98; border: 1px solid rgba(102, 95, 152, 0.28); }
+.ig-badge-ipv6 { background-color: rgba(85, 79, 130, 0.12); color: #554F82; border: 1px solid rgba(85, 79, 130, 0.28); }
+.ig-badge-hash { background-color: rgba(168, 121, 53, 0.12); color: #A87935; border: 1px solid rgba(168, 121, 53, 0.28); }
 
-/* Aging Badges */
-.ig-aging-active { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
-.ig-aging-aging { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-.ig-aging-stale { background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+/* Lifecycle & Aging Badges */
+.ig-badge-active { background-color: rgba(72, 119, 94, 0.12); color: #48775E; border: 1px solid rgba(72, 119, 94, 0.28); }
+.ig-badge-aging { background-color: rgba(168, 121, 53, 0.12); color: #A87935; border: 1px solid rgba(168, 121, 53, 0.28); }
+.ig-badge-stale { background-color: rgba(137, 142, 160, 0.14); color: #666B7C; border: 1px solid rgba(137, 142, 160, 0.3); }
 
-/* Confidence Score Pills */
+/* Confidence Assessment Pills */
 .ig-conf-pill {
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-size: 0.8rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 3px;
+    display: inline-block;
 }
-.ig-conf-high { background: rgba(16, 185, 129, 0.2); color: #10b981; }
-.ig-conf-med { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
-.ig-conf-low { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+.ig-conf-high { background-color: rgba(72, 119, 94, 0.12); color: #48775E; border: 1px solid rgba(72, 119, 94, 0.28); }
+.ig-conf-med { background-color: rgba(168, 121, 53, 0.12); color: #A87935; border: 1px solid rgba(168, 121, 53, 0.28); }
+.ig-conf-low { background-color: rgba(183, 93, 76, 0.12); color: #B75D4C; border: 1px solid rgba(183, 93, 76, 0.28); }
 
-/* Custom Floating Header */
-.ig-header {
-    background: rgba(15, 23, 42, 0.85);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 16px 24px;
-    margin: -1rem -1rem 1.5rem -1rem;
-    border-radius: 0 0 16px 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-/* Sidebar Customization */
-section[data-testid="stSidebar"] {
-    background-color: #080d1a !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
+/* Notice and Guardrail Callouts */
+.ig-callout {
+    border-left: 3px solid #665F98;
+    background-color: #E9EAF2;
+    padding: 10px 14px;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.84rem;
+    color: #282C3D;
+    margin: 10px 0;
 }
 
-section[data-testid="stSidebar"] .stRadio > div {
-    gap: 6px;
+.ig-callout-warning,
+.ig-callout-review {
+    border-left-color: #A87935;
+    background-color: rgba(168, 121, 53, 0.08);
 }
 
-/* Refined Streamlit Buttons */
+.ig-callout-positive {
+    border-left-color: #48775E;
+    background-color: rgba(72, 119, 94, 0.08);
+}
+
+.ig-callout-info {
+    border-left-color: #526D98;
+    background-color: rgba(82, 109, 152, 0.08);
+}
+
+/* Streamlit Button Restyling */
 .stButton > button {
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: linear-gradient(180deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%);
-    color: #f8fafc;
-    font-weight: 500;
-    transition: all 0.2s ease;
+    background-color: #FFFFFF !important;
+    border: 1px solid #DCDDE7 !important;
+    color: #282C3D !important;
+    border-radius: 4px !important;
+    font-size: 0.84rem !important;
+    font-weight: 500 !important;
+    padding: 6px 14px !important;
+    box-shadow: 0 1px 2px rgba(40, 44, 61, 0.03) !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
 }
 
 .stButton > button:hover {
-    border-color: #38bdf8;
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
-    color: #38bdf8;
-    transform: translateY(-1px);
+    background-color: #E9EAF2 !important;
+    border-color: #665F98 !important;
+    color: #665F98 !important;
 }
 
 /* Primary Action Buttons */
 .stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%) !important;
-    border: 1px solid rgba(56, 189, 248, 0.4) !important;
-    color: #ffffff !important;
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    background-color: #665F98 !important;
+    border: 1px solid #554F82 !important;
+    color: #FFFFFF !important;
 }
 
 .stButton > button[kind="primary"]:hover {
-    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
-    transform: translateY(-1px);
+    background-color: #554F82 !important;
+    border-color: #433D6B !important;
+    color: #FFFFFF !important;
 }
 
-/* Custom Table / Dataframe styling */
+/* Form Controls & Inputs */
+input, textarea, select, [data-baseweb="select"] {
+    background-color: #FFFFFF !important;
+    color: #282C3D !important;
+    border-color: #DCDDE7 !important;
+    border-radius: 4px !important;
+}
+
+/* Streamlit DataFrames */
 div[data-testid="stDataFrame"] {
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    overflow: hidden;
+    border: 1px solid #DCDDE7;
+    border-radius: 4px;
+    background-color: #FFFFFF;
 }
 
-/* Notification & Callout boxes */
-.ig-callout {
-    border-left: 4px solid #38bdf8;
-    background: rgba(15, 23, 42, 0.6);
-    padding: 12px 16px;
-    border-radius: 0 8px 8px 0;
+/* Headers */
+h1, h2, h3, h4 {
+    color: #282C3D !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.015em !important;
+}
+
+h2 {
+    font-size: 1.35rem !important;
+    margin-bottom: 4px !important;
+}
+
+h3 {
+    font-size: 1.1rem !important;
+}
+
+/* Page subtitle */
+.ig-page-subtitle {
     font-size: 0.88rem;
-    margin: 12px 0;
+    color: #666B7C;
+    margin-bottom: 18px;
 }
 
-.ig-callout-warning {
-    border-left-color: #f59e0b;
-    background: rgba(245, 158, 11, 0.07);
+/* Table header text styling */
+th {
+    background-color: #E9EAF2 !important;
+    color: #282C3D !important;
+    font-size: 0.78rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+}
+
+/* Dividers */
+hr {
+    border: 0;
+    border-top: 1px solid #DCDDE7;
+    margin: 16px 0;
 }
 </style>
 """

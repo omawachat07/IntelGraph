@@ -40,7 +40,6 @@ This document records the architectural and design decisions made throughout the
 - **Decision**: Implement `StructuredJsonFormatter` and `ConsoleColorFormatter` in `intelgraph/logging_config.py` with configurable level and output modes.
 - **Consequences**: Clean developer experience in terminal and production-grade structured telemetry.
 
-
 ---
 
 ## ADR 004: Deduplication with Multi-Source Observation Preservation
@@ -50,7 +49,6 @@ This document records the architectural and design decisions made throughout the
 - **Context**: In threat intelligence, collapsing duplicate indicators into a single count loses critical investigative evidence (e.g. which feed reported it first, who corroborated it, and differing context payloads).
 - **Decision**: Ingest duplicate indicators by updating the single canonical indicator entity while appending distinct `Observation` records. The indicator's `first_seen` expands to the earliest timestamp and `last_seen` advances to the latest.
 - **Consequences**: Zero loss of provenance while maintaining clean deduplication in the indicator registry.
-
 
 ---
 
@@ -62,7 +60,6 @@ This document records the architectural and design decisions made throughout the
 - **Decision**: Use SQLite with WAL mode (`PRAGMA journal_mode = WAL`) and strict foreign keys (`PRAGMA foreign_keys = ON`). Structure `indicators` as 1-to-N with `observations` using `ON DELETE CASCADE`. Encapsulate connection lifecycles within context managers to prevent Windows lock conflicts.
 - **Consequences**: Fast local relational persistence, zero risk of SQL injection, and zero file handle leaks across test and production executions.
 
-
 ---
 
 ## ADR 006: Strict Evidence-Backed Graph Modeling (No Speculative Edges)
@@ -73,7 +70,6 @@ This document records the architectural and design decisions made throughout the
 - **Decision**: All graph edges in `IntelligenceGraph` must carry a documented `evidence_description` and an explicit `association_class` ("direct-evidence" vs "analytical-association"). Unverified connections are strictly prohibited from forming edges. Visual styling distinguishes verified direct evidence (solid green edges) from analytical hypotheses (dashed neutral edges).
 - **Consequences**: Guarantees evidence integrity during investigations; prevents false positive correlations in analyst graph exploration.
 
-
 ---
 
 ## ADR 007: Transparent Heuristic Scoring vs. Non-Conflation with Maliciousness
@@ -83,12 +79,11 @@ This document records the architectural and design decisions made throughout the
 - **Context**: Cyber intelligence tools often display "risk scores" or "confidence scores" as black-box numbers that analysts mistake for mathematical probabilities of attack or maliciousness.
 - **Decision**: Define confidence strictly as a heuristic quality metric ($0 - 100$) assessing analytical evidence sufficiency across 4 documented pillars:
   1. Source Reliability (35%)
-  2. Independent Source Corroboration (25%)
-  3. Observation Recency (25%)
+  2. Independent Source Corroboration (30%)
+  3. Observation Recency (20%)
   4. Evidence Completeness (15%)
   The platform explicitly disclaims that confidence measures evidence sufficiency, not maliciousness. Furthermore, indicator aging (`Active`, `Aging`, `Stale`) explicitly notes that freshness does not imply current malicious operational state.
 - **Consequences**: Complete explainability for auditors and analysts; zero ambiguity regarding what the score represents.
-
 
 ---
 
@@ -104,17 +99,15 @@ This document records the architectural and design decisions made throughout the
   - `STIXValidator` to re-parse every generated bundle against the STIX 2.1 specification prior to analyst download.
 - **Consequences**: Guaranteed standards compliance, seamless interoperability with TAXII servers and commercial TIPs (e.g., OpenCTI, MISP).
 
-
 ---
 
-## ADR 009: Humanized Dark Glassmorphic UI with Fail-Safe Component Degradation
+## ADR 009: Fail-Safe Component Degradation in Analyst UI
 
 - **Date**: 2026-11-04
 - **Status**: Accepted
 - **Context**: Cyber analyst dashboards typically either suffer from plain generic Streamlit forms or over-engineered brittle custom widgets that fail to render on different screen resolutions.
-- **Decision**: Develop custom CSS (`app/components/styles.py`) utilizing standard HTML5/CSS3 glassmorphism (`backdrop-filter: blur`, subtle border lines `rgba(255,255,255,0.08)`, responsive grid layouts) embedded cleanly within native Streamlit containers. Graph visualization utilizes PyVis embedded via `st.components.v1.html`. All interface metrics use humanized natural language (e.g., "120 indicators currently available for investigation" instead of "IOC_COUNT: 120").
+- **Decision**: Develop custom CSS (`app/components/styles.py`) utilizing standard HTML5/CSS3 embedded cleanly within native Streamlit containers. Graph visualization utilizes PyVis embedded via `st.components.v1.html`. All interface metrics use humanized natural language without decorative fragility.
 - **Consequences**: Exceptional visual presentation with zero fragility; fully functional even if a browser restricts custom styling.
-
 
 ---
 
@@ -125,3 +118,21 @@ This document records the architectural and design decisions made throughout the
 - **Context**: Cyber intelligence pipelines combine disparate algorithms (regex parsing, relational joins, graph algorithms, mathematical scoring heuristics, and JSON schema validation). Isolated unit tests alone cannot guarantee workflow compatibility across module boundaries.
 - **Decision**: Implement `tests/integration/test_workflow.py` executing the complete unmocked pipeline from raw synthetic feed ingestion through SQLite persistence, 4-pillar confidence scoring, temporal aging evaluation, NetworkX graph construction, relationship traversal, STIX 2.1 serialization, and bidirectional re-parse validation.
 - **Consequences**: Guarantees zero regression risk across the platform lifecycle.
+
+---
+
+## ADR 011: Threat Intelligence Research Design System & UNSLOP Interface Standards
+
+- **Date**: 2026-11-07
+- **Status**: Accepted
+- **Context**: The initial dashboard employed generic cyber tropes (dark glassmorphism, emoji headings, glowing borders) that undermined the platform's analytical credibility and caused visual clutter. A human-crafted design system was required to reflect rigorous open-source intelligence research standards.
+- **Decision**:
+  1. Author and enforce `DESIGN.md` in repository root as the binding visual and UX specification.
+  2. Implement an intelligence research aesthetic:
+     - Palette: Canvas (`#F2F3F8`), Surface (`#FFFFFF`), Secondary (`#E9EAF2`), Sidebar (`#272C47`), Active Navigation (`#3B4162`), Brand Primary (`#665F98`), Text (`#282C3D`), Secondary Text (`#666B7C`), Muted Text (`#898EA0`), Border (`#DCDDE7`).
+     - Semantic Accents: Critical (`#A43E45`), High (`#B75D4C`), Medium (`#A87935`), Informational (`#526D98`), Positive (`#48775E`).
+  3. Adopt IBM Plex Sans for interface typography and IBM Plex Mono for technical observables (IPs, domains, hashes, STIX UUIDs, timestamps) with full `user-select: all` copyability and non-truncating layouts.
+  4. Apply UNSLOP principles: Remove all emoji headings, robot/sparkle symbols, neon glows, fake threat maps, and AI marketing hype.
+  5. Refactor PyVis interactive graph to a clean light surface (`#FFFFFF`) with Floating UI-style HTML tooltips.
+  6. Verify responsive viewports across Desktop (1400×900), Tablet (820×1080), and Mobile (390×844) using automated Playwright capture.
+- **Consequences**: Dramatically elevates analytical clarity, source provenance transparency, and professional workbench credibility without modifying or breaking any of the 33 automated tests.

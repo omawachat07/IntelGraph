@@ -1,7 +1,7 @@
 """
 Intelligence Assessment Page for IntelGraph.
 Provides deep-dive transparent confidence evaluation, 4-pillar mathematical factor breakdown,
-and temporal aging analysis with humanized analyst explanations.
+and temporal aging analysis with humanized analyst explanations within a research workbench aesthetic.
 """
 
 from datetime import datetime, timezone
@@ -22,8 +22,8 @@ from app.components.ui_cards import (
 def render_assessment_page():
     st.markdown("""
     <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #f8fafc; font-weight: 700;">Intelligence Assessment & Explainability</h2>
-        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.95rem;">
+        <h2 style="margin: 0; color: #282C3D; font-weight: 700; font-size: 1.5rem;">Intelligence Assessment & Explainability</h2>
+        <p style="color: #666B7C; margin: 4px 0 0 0; font-size: 0.92rem;">
             Transparent 0–100 heuristic scoring based on evidence sufficiency, independent corroboration, and observation recency.
         </p>
     </div>
@@ -53,7 +53,6 @@ def render_assessment_page():
             title="Confidence Score",
             value=f"{assessment.score:.0f} / 100",
             subtitle=f"Evidence tier: {assessment.rating_tier}",
-            icon="🎯",
             badge_text=assessment.rating_tier,
             badge_class="ig-badge-domain" if assessment.score >= 70 else "ig-badge-ipv4",
         )
@@ -62,18 +61,17 @@ def render_assessment_page():
             title="Aging Status",
             value=aging.status_label,
             subtitle=f"Last observed {aging.days_since_last_seen} days ago",
-            icon="⏳",
             badge_text=f"{aging.days_since_last_seen}d",
-            badge_class="ig-aging-active" if aging.status.value == "active" else "ig-aging-stale",
+            badge_class="ig-badge-active" if aging.status.value == "active" else "ig-badge-stale",
         )
     with c3:
         st.markdown('<div class="ig-metric-card" style="height: 100%;">', unsafe_allow_html=True)
         st.markdown(f"""
-        <div class="ig-metric-title"><span>🛡️ Assessment Summary</span></div>
-        <div style="font-size: 0.95rem; color: #f1f5f9; font-weight: 500; margin-top: 6px;">
+        <div class="ig-metric-title"><span>Assessment Summary</span></div>
+        <div style="font-size: 0.88rem; color: #282C3D; font-weight: 500; margin-top: 6px; line-height: 1.4;">
             {assessment.summary_explanation}
         </div>
-        <div style="font-size: 0.80rem; color: #94a3b8; margin-top: 6px;">
+        <div style="font-size: 0.78rem; color: #666B7C; margin-top: 6px;">
             Based on {len(selected_ind.observations)} observation(s) across {len({o.source_name for o in selected_ind.observations})} source(s).
         </div>
         """, unsafe_allow_html=True)
@@ -92,17 +90,17 @@ def render_assessment_page():
     for col, (f_key, factor) in zip(f_cols, factors.items()):
         with col:
             st.markdown(f"""
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.05); min-height: 180px;">
-                <div style="font-size: 0.82rem; font-weight: 600; color: #38bdf8; text-transform: uppercase;">
+            <div style="background-color: #F8F9FC; padding: 14px; border-radius: 4px; border: 1px solid #DCDDE7; min-height: 180px;">
+                <div style="font-size: 0.80rem; font-weight: 600; color: #665F98; text-transform: uppercase;">
                     {factor.name}
                 </div>
-                <div style="font-size: 1.4rem; font-weight: 700; color: #f8fafc; margin: 4px 0;">
-                    +{factor.points_awarded:.1f} <span style="font-size: 0.8rem; color: #94a3b8; font-weight: 400;">/ {factor.max_points:.0f} pts</span>
+                <div style="font-size: 1.35rem; font-weight: 700; color: #282C3D; margin: 4px 0;">
+                    +{factor.points_awarded:.1f} <span style="font-size: 0.78rem; color: #666B7C; font-weight: 400;">/ {factor.max_points:.0f} pts</span>
                 </div>
-                <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 8px;">
-                    Weight: {factor.weight*100:.0f}% | Ratio: {factor.normalized_ratio*100:.0f}%
+                <div style="font-size: 0.76rem; color: #898EA0; margin-bottom: 8px;">
+                    Weight: {factor.weight * 100:.0f}% | Ratio: {factor.normalized_ratio * 100:.0f}%
                 </div>
-                <div style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.35;">
+                <div style="font-size: 0.82rem; color: #282C3D; line-height: 1.35;">
                     {factor.rationale}
                 </div>
             </div>
@@ -116,7 +114,7 @@ def render_assessment_page():
     </div>
     <div class="ig-callout ig-callout-warning">
         <b>Operational Guidance:</b> {aging.operational_guidance}<br>
-        <span style="font-size: 0.82rem; color: #94a3b8;">{aging.caveat}</span>
+        <span style="font-size: 0.80rem; color: #666B7C;">{aging.caveat}</span>
     </div>
     """, unsafe_allow_html=True)
 

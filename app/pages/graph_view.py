@@ -1,7 +1,7 @@
 """
 Intelligence Correlation Graph Page for IntelGraph.
 Provides interactive PyVis network exploration, node detail inspection,
-neighbor tracing, and shortest path analysis.
+neighbor tracing, and shortest path analysis within a research workbench aesthetic.
 """
 
 import streamlit as st
@@ -17,9 +17,9 @@ from app.components.ui_cards import render_empty_state, get_type_badge
 def render_graph_page():
     st.markdown("""
     <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #f8fafc; font-weight: 700;">Interactive Intelligence Graph</h2>
-        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.95rem;">
-            Evidence-backed relationship graph mapping C2 endpoints, resolved IPs, dropped binaries, and shared infrastructure.
+        <h2 style="margin: 0; color: #282C3D; font-weight: 700; font-size: 1.5rem;">Interactive Intelligence Graph</h2>
+        <p style="color: #666B7C; margin: 4px 0 0 0; font-size: 0.92rem;">
+            Evidence-backed relationship graph mapping C2 endpoints, resolved IP infrastructure, dropped binaries, and shared hosting.
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -34,11 +34,11 @@ def render_graph_page():
     if node_count == 0:
         render_empty_state(
             title="Intelligence graph is empty",
-            description="No indicators currently exist in the database. Load the synthetic dataset from the sidebar to visualize relationships."
+            description="No indicators currently exist in the database. Load the synthetic dataset from the Import page to visualize relationships."
         )
         return
 
-    # Floating Graph Control Bar
+    # Graph Control Bar
     st.markdown('<div class="ig-card" style="padding: 16px 20px; margin-bottom: 16px;">', unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1.5, 1.5, 1])
 
@@ -51,11 +51,11 @@ def render_graph_page():
         )
 
     with c2:
-        rel_types = list({
+        rel_types = sorted(list({
             d.get("relationship_type")
             for u, v, k, d in intel_graph.graph.edges(keys=True, data=True)
             if d.get("relationship_type")
-        })
+        }))
         selected_rels = st.multiselect(
             "Filter Relationship Types",
             options=rel_types,
@@ -64,9 +64,10 @@ def render_graph_page():
         )
 
     with c3:
-        if st.button("🔄 Auto-Seed Relationships", help="Populate explicit evidence relationships for synthetic dataset"):
+        st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+        if st.button("Auto-Seed Relationships", help="Populate explicit evidence relationships for the synthetic dataset"):
             seed_count = seed_synthetic_relationships(db_manager)
-            st.toast(f"Seeded {seed_count} relationships!", icon="✅")
+            st.toast(f"Seeded {seed_count} relationships.")
             st.rerun()
 
     st.markdown('</div>', unsafe_allow_html=True)
@@ -77,12 +78,12 @@ def render_graph_page():
         relationship_types=selected_rels if selected_rels else None,
     )
 
-    # Render PyVis Interactive Network
-    viz = PyVisVisualizer(height="560px", bgcolor="#0b0f19")
+    # Render PyVis Interactive Network with light canvas
+    viz = PyVisVisualizer(height="560px", bgcolor="#FFFFFF")
     html_content = viz.render_to_html(filtered_graph)
 
-    st.markdown('<div class="ig-card" style="padding: 12px; overflow: hidden;">', unsafe_allow_html=True)
-    st.caption(f"Displaying {filtered_graph.graph.number_of_nodes()} nodes and {filtered_graph.graph.number_of_edges()} evidence edges. Pan, zoom, and drag nodes to explore.")
+    st.markdown('<div class="ig-card" style="padding: 14px; overflow: hidden; margin-bottom: 16px;">', unsafe_allow_html=True)
+    st.caption(f"Displaying {filtered_graph.graph.number_of_nodes()} nodes and {filtered_graph.graph.number_of_edges()} evidence edges. Pan, zoom, and select nodes to inspect details.")
     components.html(html_content, height=580, scrolling=False)
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -90,7 +91,7 @@ def render_graph_page():
     col_inspect, col_path = st.columns([1, 1])
 
     with col_inspect:
-        st.markdown('<div class="ig-card">', unsafe_allow_html=True)
+        st.markdown('<div class="ig-card" style="height: 100%;">', unsafe_allow_html=True)
         st.subheader("Node Evidence & Neighbor Inspector")
 
         nodes = sorted(
@@ -111,21 +112,37 @@ def render_graph_page():
             node_data = intel_graph.get_node_details(target_node_id)
 
             st.markdown(f"""
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px;">
-                <b>Indicator:</b> <code>{node_data.get('value')}</code> ({node_data.get('type').upper()})<br>
-                <b>Confidence:</b> {node_data.get('confidence_score', 0):.0f}/100 &nbsp;|&nbsp; 
-                <b>Observations:</b> {node_data.get('observation_count', 1)}
+            <div style="background-color: #F2F3F8; border: 1px solid #DCDDE7; padding: 12px 14px; border-radius: 4px; font-size: 0.85rem; margin-bottom: 14px;">
+                <div style="margin-bottom: 4px;">
+                    <span style="color: #666B7C; font-size: 0.78rem;">Indicator:</span>
+                    <code class="ig-mono" style="font-weight: 600; color: #282C3D;">{node_data.get('value')}</code>
+                    <span style="color: #666B7C; font-size: 0.78rem; margin-left: 6px;">({node_data.get('type').upper()})</span>
+                </div>
+                <div style="font-size: 0.80rem; color: #666B7C;">
+                    Confidence: <b style="color: #282C3D;">{node_data.get('confidence_score', 0):.0f}/100</b> &nbsp;|&nbsp; 
+                    Observations: <b style="color: #282C3D;">{node_data.get('observation_count', 1)}</b>
+                </div>
             </div>
             """, unsafe_allow_html=True)
 
             if neighbors:
-                st.markdown("<b>Direct Evidence Connections:</b>", unsafe_allow_html=True)
+                st.markdown("<p style='font-size: 0.84rem; font-weight: 600; color: #282C3D; margin-bottom: 8px;'>Direct Evidence Connections</p>", unsafe_allow_html=True)
                 for nb in neighbors:
-                    badge_dir = "➡️ Outgoing" if nb["direction"] == "outgoing" else "⬅️ Incoming"
+                    dir_label = "Outgoing" if nb["direction"] == "outgoing" else "Incoming"
+                    dir_badge_cls = "ig-badge-domain" if nb["direction"] == "outgoing" else "ig-badge-ipv4"
                     st.markdown(f"""
-                    <div style="border-left: 3px solid #38bdf8; padding: 6px 10px; margin-bottom: 6px; background: rgba(30, 41, 59, 0.4); font-size: 0.82rem;">
-                        <b>{badge_dir}</b>: <code style="color: #38bdf8;">{nb['relationship_type']}</code> ➔ <code>{nb['neighbor_value']}</code><br>
-                        <span style="color: #94a3b8;">Evidence: {nb.get('evidence', 'Documented connection')}</span>
+                    <div style="border-left: 3px solid #665F98; padding: 8px 12px; margin-bottom: 8px; background-color: #F8F9FC; border-top: 1px solid #E9EAF2; border-right: 1px solid #E9EAF2; border-bottom: 1px solid #E9EAF2; border-radius: 0 4px 4px 0; font-size: 0.84rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <span class="ig-badge {dir_badge_cls}">{dir_label}</span>
+                            <code class="ig-mono" style="color: #665F98; font-weight: 600;">{nb['relationship_type']}</code>
+                        </div>
+                        <div style="margin-bottom: 4px;">
+                            <span style="color: #666B7C; font-size: 0.78rem;">Connected Target:</span>
+                            <code class="ig-mono" style="color: #282C3D;">{nb['neighbor_value']}</code>
+                        </div>
+                        <div style="color: #666B7C; font-size: 0.78rem;">
+                            Evidence: {nb.get('evidence', 'Documented connection')}
+                        </div>
                     </div>
                     """, unsafe_allow_html=True)
             else:
@@ -134,7 +151,7 @@ def render_graph_page():
         st.markdown('</div>', unsafe_allow_html=True)
 
     with col_path:
-        st.markdown('<div class="ig-card">', unsafe_allow_html=True)
+        st.markdown('<div class="ig-card" style="height: 100%;">', unsafe_allow_html=True)
         st.subheader("Shortest Path Analysis")
         st.caption("Identify chain of association linking two distinct indicators across graph infrastructure.")
 
@@ -151,11 +168,17 @@ def render_graph_page():
             if src_id and tgt_id:
                 path = intel_graph.find_relationship_path(src_id, tgt_id)
                 if path:
-                    st.success(f"Path discovered! Connection established across {len(path)-1} hops:")
+                    st.success(f"Relationship path discovered across {len(path)-1} hop(s):")
                     for idx, node_id in enumerate(path):
                         nd = intel_graph.get_node_details(node_id)
-                        st.markdown(f"**Step {idx+1}:** `{nd.get('value')}` ({nd.get('type').upper()})")
+                        st.markdown(f"""
+                        <div style="background-color: #F2F3F8; border: 1px solid #DCDDE7; border-radius: 4px; padding: 8px 12px; margin-bottom: 6px;">
+                            <span style="font-weight: 600; font-size: 0.78rem; color: #665F98; text-transform: uppercase;">Hop {idx + 1}</span>:
+                            <code class="ig-mono" style="color: #282C3D; font-weight: 600; margin-left: 6px;">{nd.get('value')}</code>
+                            <span style="color: #666B7C; font-size: 0.78rem; margin-left: 6px;">({nd.get('type').upper()})</span>
+                        </div>
+                        """, unsafe_allow_html=True)
                 else:
-                    st.warning("No evidence-backed path connects these two indicators in current intelligence graph.")
+                    st.info("No evidence-backed path connects these two indicators in the current intelligence graph.")
 
         st.markdown('</div>', unsafe_allow_html=True)

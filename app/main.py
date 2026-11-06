@@ -1,6 +1,6 @@
 """
 IntelGraph Threat Intelligence Platform - Main Application Entrypoint.
-Orchestrates dark glassmorphism styling, floating navigation, and page routing.
+Orchestrates intelligence research workbench styling, navigation, and page routing.
 """
 
 from pathlib import Path
@@ -23,13 +23,12 @@ from app.pages.import_view import render_import_page
 
 # Configure page setup
 st.set_page_config(
-    page_title="IntelGraph — Threat Intelligence Platform",
-    page_icon="🛡️",
+    page_title="IntelGraph — Cyber Threat Intelligence Workbench",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Inject modern dark glassmorphic styles
+# Inject design system styles
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 # Auto-seed synthetic dataset on fresh run if DB is empty
@@ -42,15 +41,15 @@ if db_manager.count_indicators() == 0:
         db_manager.log_import(summary, filename="threat_intel_sample.json")
         seed_synthetic_relationships(db_manager)
 
-# Sidebar Floating Navigation
+# Sidebar Navigation
 with st.sidebar:
     st.markdown("""
-    <div style="padding: 10px 0; text-align: left; margin-bottom: 8px;">
-        <div style="font-size: 1.4rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em;">
-            🛡️ IntelGraph
+    <div style="padding: 14px 4px 18px 4px; text-align: left;">
+        <div style="font-size: 1.25rem; font-weight: 700; color: #FFFFFF; letter-spacing: -0.01em;">
+            IntelGraph
         </div>
-        <div style="font-size: 0.8rem; color: #38bdf8; font-weight: 500;">
-            Threat Intelligence & OSINT Platform
+        <div style="font-size: 0.78rem; color: #898EA0; font-weight: 400; margin-top: 2px;">
+            Threat Intelligence & OSINT Workbench
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -66,33 +65,23 @@ with st.sidebar:
             "STIX Export Center",
             "Data Import Center",
         ],
-        format_func=lambda x: {
-            "Overview": "📊  Overview",
-            "Indicator Explorer": "🔍  Indicator Explorer",
-            "Intelligence Graph": "🕸️  Intelligence Graph",
-            "Source & Evidence": "📜  Source & Evidence",
-            "Intelligence Assessment": "🎯  Intelligence Assessment",
-            "STIX Export Center": "📦  STIX Export Center",
-            "Data Import Center": "📥  Data Import Center",
-        }[x],
         label_visibility="collapsed",
     )
 
-    st.markdown("<hr style='border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 20px 0;'>", unsafe_allow_html=True)
+    st.markdown("<hr style='border: 0; border-top: 1px solid #3B4162; margin: 20px 0;'>", unsafe_allow_html=True)
 
-    # Quick Quick Stats in Sidebar
+    # Repository Status in Sidebar
     total_iocs = db_manager.count_indicators()
     st.markdown(f"""
-    <div style="background: rgba(15, 23, 42, 0.6); padding: 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 16px;">
-        <div style="color: #94a3b8; font-size: 0.75rem; text-transform: uppercase;">Active Repository</div>
-        <div style="font-size: 1.25rem; font-weight: 700; color: #f8fafc;">{total_iocs:,} Indicators</div>
-        <div style="color: #64748b; font-size: 0.75rem; margin-top: 2px;">SQLite persistent storage</div>
+    <div class="ig-sidebar-meta">
+        <div class="ig-sidebar-title">Active Repository</div>
+        <div class="ig-sidebar-value" style="font-family: 'IBM Plex Mono', monospace;">{total_iocs:,} Indicators</div>
+        <div class="ig-sidebar-sub">SQLite persistent store</div>
     </div>
     """, unsafe_allow_html=True)
 
-    # Sidebar Action Buttons
-    if st.button("🔄 Reset Synthetic Data", use_container_width=True):
-        # Re-import synthetic dataset
+    # Sidebar Action Button
+    if st.button("Reset Synthetic Dataset", use_container_width=True):
         sample_json = config.samples_dir / "threat_intel_sample.json"
         if sample_json.exists():
             engine = IngestionEngine(default_source="Synthetic OSINT Feed")
@@ -100,16 +89,16 @@ with st.sidebar:
             db_manager.save_indicators_batch(indicators)
             db_manager.log_import(summary, filename="threat_intel_sample.json")
             seed_synthetic_relationships(db_manager)
-            st.toast("Synthetic intelligence dataset re-initialized!", icon="✅")
+            st.toast("Synthetic intelligence dataset re-initialized.", icon=None)
             st.rerun()
 
     # Diagnostics health info in sidebar footer
     health = check_health()
-    status_color = "#34d399" if health["status"] == "healthy" else "#f59e0b"
+    status_color = "#48775E" if health["status"] == "healthy" else "#A87935"
     st.markdown(f"""
-    <div style="font-size: 0.72rem; color: #64748b; margin-top: 24px; text-align: center;">
-        <span style="color: {status_color};">●</span> System {health['status'].upper()} (v{config.app_version})<br>
-        OASIS STIX 2.1 • NetworkX • SQLite
+    <div style="font-size: 0.72rem; color: #898EA0; margin-top: 24px; line-height: 1.4;">
+        <span style="color: {status_color}; font-weight: bold;">●</span> System {health['status'].upper()} (v{config.app_version})<br>
+        STIX 2.1 • NetworkX • SQLite
     </div>
     """, unsafe_allow_html=True)
 

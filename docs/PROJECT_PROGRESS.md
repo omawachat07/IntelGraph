@@ -15,7 +15,8 @@ This document tracks the progress, implementation milestones, tests, and deliver
 | **M5** | Scoring & Indicator Aging | **COMPLETED** | 5 unit tests | **PASS (5/5)** | `81d179a` | Explainable 0-100 heuristic scoring, aging tiers (Active/Aging/Stale) |
 | **M6** | STIX 2.1 Export | **COMPLETED** | 3 unit tests | **PASS (3/3)** | `52544bf` | Valid STIX 2.1 bundles, Observable patterns, re-validation parser |
 | **M7** | Floating UI & Dashboard | **COMPLETED** | Full suite & UI automation | **PASS (32/32)** | `334b090` | Streamlit dark floating UI, 7 analyst pages, Playwright genuine screenshots |
-| **M8** | Testing, Docs & GitHub Release | **COMPLETED** | 33 comprehensive tests | **PASS (33/33)** | Milestone 8 commit | Complete documentation suite, E2E tests, verified private GitHub publication |
+| **M8** | Testing, Docs & GitHub Release | **COMPLETED** | 33 comprehensive tests | **PASS (33/33)** | `6452243` | Complete documentation suite, E2E tests, verified private GitHub publication |
+| **UX-REDESIGN** | Professional CTI Design System | **COMPLETED** | 33 comprehensive tests | **PASS (33/33)** | Redesign commit | Intelligence workbench aesthetic, DESIGN.md, UNSLOP cleanup, responsive viewports |
 
 ---
 
@@ -63,7 +64,7 @@ This document tracks the progress, implementation milestones, tests, and deliver
 - **Objectives**: Build a NetworkX intelligence graph engine enforcing strict evidence-backed associations between Domains, IP addresses, and File hashes; support path analysis, connected clusters, subgraph filtering, and PyVis interactive visualization.
 - **Files Created/Updated**:
   - `intelgraph/correlation/graph.py`: IntelligenceGraph class supporting node modeling, direct vs analytical associations, path calculation, and connected components.
-  - `intelgraph/correlation/visualizer.py`: PyVisVisualizer delivering dark-mode, physics-driven interactive network visualizations.
+  - `intelgraph/correlation/visualizer.py`: PyVisVisualizer delivering physics-driven interactive network visualizations with light research styling.
   - `intelgraph/correlation/seeder.py`: Explicit evidence-backed relationship definitions for synthetic datasets.
   - `tests/unit/test_graph.py`: 6 unit tests covering node/edge integrity, neighbor inspection, connected components, shortest path, filtering, and PyVis HTML output.
 - **Tests Executed**: `tests/unit/test_graph.py` (6 tests passed; total 24 passed).
@@ -90,11 +91,11 @@ This document tracks the progress, implementation milestones, tests, and deliver
 - **Known Limitations**: Visual export UI will be integrated into the Streamlit analyst dashboard in Milestone 7.
 - **Status**: Completed.
 
-### Milestone 7: Humanized Floating UI and Analyst Dashboard
-- **Objectives**: Engineer a commercial-grade, modern dark glassmorphic cybersecurity dashboard with floating navigation, contextual indicator detail drawers, interactive PyVis graph rendering, humanized explanations, and automated capture of genuine screenshots across all 6 core views.
+### Milestone 7: Analyst Dashboard & Workflow Automation
+- **Objectives**: Engineer a commercial-grade threat intelligence dashboard with 7 dedicated analyst views, contextual indicator detail drawers, interactive PyVis graph rendering, humanized explanations, and automated capture of genuine screenshots.
 - **Files Created/Updated**:
-  - `app/components/styles.py`: Floating dark glassmorphic CSS styling, responsive layout, custom badges, metric cards, hover effects.
-  - `app/components/ui_cards.py`: Reusable floating cards, type badges, aging indicators, confidence pills, and observation provenance cards.
+  - `app/components/styles.py`: Design token stylesheet, responsive layout, custom badges, metric cards, hover effects.
+  - `app/components/ui_cards.py`: Reusable cards, type badges, aging indicators, confidence pills, and observation provenance cards.
   - `app/pages/overview.py`: Executive intelligence metrics, observational freshness breakdown, source distribution, and audit history.
   - `app/pages/explorer.py`: Global search, multi-factor filtering, and contextual indicator detail inspector.
   - `app/pages/graph_view.py`: Interactive PyVis graph network, neighbor explorer, and shortest path tracer.
@@ -104,9 +105,7 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `app/pages/import_view.py`: External feed file uploader, dry-run validation diagnostics, and one-click synthetic dataset bootstrapping.
   - `app/main.py`: Main Streamlit entry point coordinating sidebar navigation, quick stats, and auto-seeding.
   - `scripts/capture_screenshots.py`: Playwright automated genuine screenshot capturing script.
-  - `screenshots/`: 6 genuine PNG screenshots (Overview, Explorer, Detail, Graph, Source & Evidence, STIX Export).
 - **Tests Executed**: Full pytest suite (32 tests passed) and live headless Playwright screenshot verification.
-- **Known Limitations**: End-to-end regression workflows and final deployment docs are formalized in Milestone 8.
 - **Status**: Completed.
 
 ### Milestone 8: Testing, Documentation and GitHub Release
@@ -123,5 +122,28 @@ This document tracks the progress, implementation milestones, tests, and deliver
   - `docs/LIMITATIONS.md`: Honest evaluation of MVP boundaries and future architectural roadmap.
   - `README.md`: Polished portfolio landing page with badges, screenshots, architecture, and quickstart.
 - **Tests Executed**: 33 automated tests across unit and integration suites (100% pass rate).
-- **Known Limitations**: Documented in `docs/LIMITATIONS.md`.
+- **Status**: Completed.
+
+---
+
+### UX Redesign: Professional CTI Design System & Human-Crafted Research Aesthetic
+- **Objectives**: Redesign IntelGraph into an analytical threat intelligence research workbench adhering to UNSLOP principles. Eliminate emoji headings, sci-fi neon glows, fake attack maps, and generic AI slogans. Implement rigorous design tokens, IBM Plex typography, copy-friendly monospace technical identifiers, light PyVis surface rendering, and responsive multi-viewport support.
+- **Files Created/Updated**:
+  - `DESIGN.md`: Complete design system standard covering product boundaries, color tokens, typography scales, indicator presentation rules, graph semantics, confidence formulation, STIX 2.1 mappings, responsive viewports, and prohibited patterns.
+  - `app/components/styles.py`: Intelligence token stylesheet: Canvas (`#F2F3F8`), Surface (`#FFFFFF`), Secondary (`#E9EAF2`), Sidebar (`#272C47`), Active Navigation (`#3B4162`), Brand Primary (`#665F98`), Text (`#282C3D`), Secondary Text (`#666B7C`), Muted Text (`#898EA0`), Border (`#DCDDE7`).
+  - `app/components/ui_cards.py`: Stripped all emoji decorations, implemented restrained text badges (`Domain`, `IPv4`, `IPv6`, `MD5`, `SHA-1`, `SHA-256`, `Active`, `Aging`, `Stale`), copyable monospace values (`user-select: all`), and clean provenance cards.
+  - `intelgraph/correlation/graph.py`: Mapped node colors to semantic tokens (`#526D98` domain, `#665F98` IPv4, `#554F82` IPv6, `#A87935` hashes); mapped edges (`#48775E` verified direct, `#898EA0` analytical); implemented clean Floating UI-style HTML tooltips.
+  - `intelgraph/correlation/visualizer.py`: Updated PyVis defaults to light surface (`#FFFFFF` background, `#282C3D` text), IBM Plex Mono node labels, and restrained edge annotations.
+  - `app/main.py`: Redesigned navigation sidebar with deep indigo (`#272C47`), active selection (`#3B4162`), clean text navigation items without emojis, and updated header metadata.
+  - `app/pages/overview.py`: Redesigned executive overview with real reporting periods, clean metric cards without emojis, freshness lifecycle table, source coverage metrics, and batch ingestion audit log.
+  - `app/pages/explorer.py`: Redesigned indicator explorer with search toolbar, copyable technical values in `IBM Plex Mono`, and contextual inspector panel detailing provenance and evidence-backed relationships.
+  - `app/pages/graph_view.py`: Refactored graph view with light PyVis surface (`#FFFFFF`), Floating UI node inspector, and clean shortest-path hop breakdown.
+  - `app/pages/sources_view.py`: Refactored source registry with Admiralty scale ratings (A through E) and observation chronology.
+  - `app/pages/assessment_view.py`: Refactored 4-pillar scoring factor breakdown and operational guidance cards.
+  - `app/pages/stix_export_view.py`: Refactored export controls, live STIX 2.1 validation report, and bundle download button.
+  - `app/pages/import_view.py`: Refactored synthetic feed bootstrap, validation summary cards, and rejection diagnostics table.
+  - `scripts/capture_screenshots.py`: Automated multi-viewport screenshot capture across Desktop (1400×900), Tablet (820×1080), and Mobile (390×844).
+  - `screenshots/`: 16 high-resolution responsive platform captures.
+  - `README.md` & `docs/ARCHITECTURE_DECISIONS.md`: Updated documentation and ADR 011.
+- **Tests Executed**: 33 automated tests passed in 5.27s.
 - **Status**: Completed.

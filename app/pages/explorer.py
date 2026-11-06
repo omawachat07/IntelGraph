@@ -1,6 +1,7 @@
 """
-Indicator Explorer Page for IntelGraph.
-Provides global search, multi-factor filtering, and contextual indicator detail inspection.
+Indicator Explorer Page - IntelGraph Threat Intelligence Workbench.
+Provides observable search, multi-attribute filtering, copyable technical values,
+and structured inspector panels detailing provenance and evidence-backed associations.
 """
 
 from datetime import datetime, timezone
@@ -21,40 +22,43 @@ from app.components.ui_cards import (
 
 def render_explorer_page():
     st.markdown("""
-    <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #f8fafc; font-weight: 700;">Indicator Explorer</h2>
-        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.95rem;">
-            Investigate indicators with full forensic origin, multi-source provenance, and relational evidence.
-        </p>
+    <div>
+        <h2>Indicator Explorer</h2>
+        <div class="ig-page-subtitle">
+            Observable investigation, source provenance tracking, and relational infrastructure correlation.
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # Floating Filter & Search Bar
-    st.markdown('<div class="ig-card" style="padding: 16px 20px;">', unsafe_allow_html=True)
+    # Search and Filter Toolbar
+    st.markdown('<div class="ig-card" style="padding: 14px 18px; margin-bottom: 16px;">', unsafe_allow_html=True)
     c_search, c_type, c_fresh, c_conf = st.columns([2.5, 1.2, 1.2, 1.5])
 
     with c_search:
         search_query = st.text_input(
-            "Global Search",
-            placeholder="Search indicator value, domain, or tag...",
-            help="Filters canonical indicator values or classification tags"
+            "Filter Identifiers & Tags",
+            placeholder="Search domain, IP, hash, or tag...",
+            help="Case-insensitive lookup across normalized observables and tags."
         )
 
     with c_type:
-        type_options = ["All", "Domain", "IPv4", "IPv6", "MD5", "SHA-1", "SHA-256"]
-        selected_type = st.selectbox("IOC Type", type_options)
+        type_options = ["All Types", "Domain", "IPv4", "IPv6", "MD5", "SHA-1", "SHA-256"]
+        selected_type = st.selectbox("Observable Class", type_options)
 
     with c_fresh:
-        fresh_options = ["All", "Active", "Aging", "Stale"]
-        selected_fresh = st.selectbox("Freshness", fresh_options)
+        fresh_options = ["All States", "Active", "Aging", "Stale"]
+        selected_fresh = st.selectbox("Lifecycle State", fresh_options)
 
     with c_conf:
-        min_conf = st.slider("Min Confidence", min_value=0, max_value=100, value=0, step=5)
+        min_conf = st.slider("Min Confidence Rating", min_value=0, max_value=100, value=0, step=5)
 
     st.markdown('</div>', unsafe_allow_html=True)
 
     # Query matching indicators
-    type_arg = selected_type if selected_type != "All" else None
+    type_arg = selected_type.lower() if selected_type != "All Types" else None
+    if type_arg and type_arg in ("sha-1", "sha-256"):
+        type_arg = type_arg.replace("-", "")
+
     indicators = db_manager.list_indicators(
         type_filter=type_arg,
         min_confidence=float(min_conf),
@@ -65,7 +69,7 @@ def render_explorer_page():
     now = datetime.now(timezone.utc)
 
     # Apply freshness filter in-memory
-    if selected_fresh != "All":
+    if selected_fresh != "All States":
         target_status = selected_fresh.lower()
         indicators = [
             i for i in indicators
@@ -73,29 +77,28 @@ def render_explorer_page():
         ]
 
     st.markdown(
-        f"<p style='color: #94a3b8; font-size: 0.9rem; margin-bottom: 12px;'>"
-        f"<b>{len(indicators)}</b> indicator(s) matching your investigation query."
-        f"</p>",
+        f"<div style='color: #666B7C; font-size: 0.84rem; margin-bottom: 12px; font-weight: 500;'>"
+        f"Displaying <span class='ig-mono'>{len(indicators)}</span> matching indicator(s) in repository."
+        f"</div>",
         unsafe_allow_html=True
     )
 
     if not indicators:
         render_empty_state(
-            title="No indicators matched criteria",
-            description="Adjust your search query or lower confidence thresholds to broaden your search."
+            title="No indicators matched search parameters",
+            description="Adjust your search string or broaden lifecycle filters to locate indicators."
         )
         return
 
-    # Two-column layout: Left = Indicator List, Right = Contextual Detail Drawer
-    col_list, col_detail = st.columns([1.4, 1.6])
+    # Two-column layout: Left = List Selector, Right = Contextual Inspector Panel
+    col_list, col_detail = st.columns([1.35, 1.65])
 
     with col_list:
-        st.markdown('<div class="ig-card" style="padding: 14px;">', unsafe_allow_html=True)
-        st.markdown("<b>Select an Indicator to Inspect:</b>", unsafe_allow_html=True)
+        st.markdown('<div class="ig-card" style="padding: 14px 16px;">', unsafe_allow_html=True)
+        st.markdown("<div style='font-size: 0.80rem; font-weight: 600; text-transform: uppercase; color: #666B7C; margin-bottom: 8px;'>Select Indicator to Inspect</div>", unsafe_allow_html=True)
 
-        # Build selection list
         indicator_options = {
-            f"{ind.type.value.upper()}: {ind.normalized_value} ({ind.confidence_score:.0f}%)": ind.id
+            f"[{ind.type.value.upper()}] {ind.normalized_value} ({ind.confidence_score:.0f}%)": ind.id
             for ind in indicators
         }
         selected_label = st.radio(
@@ -114,55 +117,63 @@ def render_explorer_page():
 
             st.markdown('<div class="ig-card">', unsafe_allow_html=True)
             st.markdown(f"""
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                <div>
-                    <h3 style="margin: 0; color: #f8fafc; font-size: 1.3rem;">{selected_ind.normalized_value}</h3>
-                    <div style="margin-top: 6px; display: flex; gap: 8px;">
-                        {get_type_badge(selected_ind.type)}
-                        {get_aging_badge(aging_res.status, aging_res.days_since_last_seen)}
-                        {get_confidence_pill(score_res.score)}
-                    </div>
+            <div style="margin-bottom: 14px;">
+                <div style="font-size: 0.75rem; text-transform: uppercase; color: #898EA0; font-weight: 600;">Normalized Observable</div>
+                <div class="ig-mono" style="font-size: 1.15rem; font-weight: 600; color: #282C3D; margin: 2px 0 8px 0; word-break: break-all;">{selected_ind.normalized_value}</div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    {get_type_badge(selected_ind.type)}
+                    {get_aging_badge(aging_res.status, aging_res.days_since_last_seen)}
+                    {get_confidence_pill(score_res.score)}
                 </div>
             </div>
             """, unsafe_allow_html=True)
 
-            # Metadata grid
+            # Metadata Table
+            tags_html = " ".join([f"<span class='ig-badge ig-badge-domain'>{t}</span>" for t in selected_ind.tags]) if selected_ind.tags else "<span style='color:#898EA0;'>None</span>"
             st.markdown(f"""
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 12px 16px; border-radius: 8px; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 16px;">
-                <div><b>Forensic Raw Value:</b> <code style="color: #38bdf8;">{selected_ind.raw_value}</code></div>
-                <div style="margin-top: 4px;"><b>First Seen:</b> {selected_ind.first_seen.strftime('%Y-%m-%d %H:%M UTC')} &nbsp;|&nbsp; <b>Last Seen:</b> {selected_ind.last_seen.strftime('%Y-%m-%d %H:%M UTC')}</div>
-                <div style="margin-top: 4px;"><b>Total Observations:</b> {selected_ind.observation_count} observation(s) recorded</div>
-                <div style="margin-top: 4px;"><b>Classification Tags:</b> {', '.join(selected_ind.tags) if selected_ind.tags else 'None'}</div>
+            <div class="ig-card-secondary" style="font-size: 0.82rem; margin-bottom: 14px;">
+                <div style="margin-bottom: 4px;"><b>Raw Ingested Value:</b> <code class="ig-mono">{selected_ind.raw_value}</code></div>
+                <div style="margin-bottom: 4px;"><b>First Sighting:</b> <span class="ig-mono">{selected_ind.first_seen.strftime('%Y-%m-%d %H:%M:%S UTC')}</span></div>
+                <div style="margin-bottom: 4px;"><b>Last Sighting:</b> <span class="ig-mono">{selected_ind.last_seen.strftime('%Y-%m-%d %H:%M:%S UTC')}</span></div>
+                <div style="margin-bottom: 4px;"><b>Total Observations:</b> <span class="ig-mono">{selected_ind.observation_count}</span> recorded</div>
+                <div><b>Tags:</b> {tags_html}</div>
             </div>
             """, unsafe_allow_html=True)
 
-            # Operational Guidance Callout
+            # Operational Disposition Callout
             st.markdown(f"""
-            <div class="ig-callout">
-                <b>Operational Guidance:</b> {aging_res.operational_guidance}
+            <div class="ig-callout ig-callout-review">
+                <b>Operational Disposition:</b> {aging_res.operational_guidance}
             </div>
             """, unsafe_allow_html=True)
 
             # Evidence & Provenance Section
-            st.markdown("<h4 style='color: #f8fafc; margin-top: 16px; margin-bottom: 8px;'>Supporting Evidence & Provenance</h4>", unsafe_allow_html=True)
+            st.markdown("<h4 style='color: #282C3D; font-size: 0.95rem; margin-top: 16px; margin-bottom: 6px;'>Source Provenance & Observation Records</h4>", unsafe_allow_html=True)
             if selected_ind.observations:
                 for idx, obs in enumerate(selected_ind.observations, start=1):
                     render_observation_provenance_card(obs, index=idx)
             else:
-                st.caption("No individual observation provenance recorded.")
+                st.caption("No individual observation provenance entries attached.")
 
-            # Connected Relationships
-            st.markdown("<h4 style='color: #f8fafc; margin-top: 16px; margin-bottom: 8px;'>Correlated Infrastructure</h4>", unsafe_allow_html=True)
+            # Connected Infrastructure Relationships
+            st.markdown("<h4 style='color: #282C3D; font-size: 0.95rem; margin-top: 16px; margin-bottom: 6px;'>Correlated Infrastructure Relationships</h4>", unsafe_allow_html=True)
             relationships = db_manager.get_relationships(selected_ind.id)
             if relationships:
                 for rel in relationships:
-                    direction = "➡️ Outgoing" if rel["source_indicator_id"] == selected_ind.id else "⬅️ Incoming"
-                    peer_val = rel["target_value"] if rel["source_indicator_id"] == selected_ind.id else rel["source_value"]
-                    peer_type = rel["target_type"] if rel["source_indicator_id"] == selected_ind.id else rel["source_type"]
+                    is_src = rel["source_indicator_id"] == selected_ind.id
+                    direction = "Outgoing" if is_src else "Incoming"
+                    peer_val = rel["target_value"] if is_src else rel["source_value"]
+                    peer_type = rel["target_type"] if is_src else rel["source_type"]
                     st.markdown(f"""
-                    <div style="border-left: 3px solid #22c55e; padding: 6px 12px; margin-bottom: 8px; background: rgba(30, 41, 59, 0.4); border-radius: 0 6px 6px 0; font-size: 0.85rem;">
-                        <b>{direction}</b>: <code style="color: #22c55e;">{rel['relationship_type']}</code> ➔ <b>{peer_type.upper()}</b> <code>{peer_val}</code><br>
-                        <span style="color: #94a3b8; font-size: 0.8rem;">Evidence: {rel.get('description', 'Explicit observation')}</span>
+                    <div style="border-left: 3px solid #665F98; padding: 6px 10px; margin-bottom: 6px; background-color: #E9EAF2; border-radius: 0 4px 4px 0; font-size: 0.82rem;">
+                        <span style="font-weight: 600; color: #282C3D;">{direction}:</span>
+                        <code class="ig-mono" style="color: #665F98;">{rel['relationship_type']}</code>
+                        <span>&rarr;</span>
+                        <span class="ig-badge ig-badge-domain" style="margin-left: 4px;">{peer_type.upper()}</span>
+                        <code class="ig-mono">{peer_val}</code>
+                        <div style="color: #666B7C; font-size: 0.76rem; margin-top: 2px;">
+                            Evidence: {rel.get('description', 'Explicit observation')} (Confidence: {rel.get('confidence', 50):.0f}%)
+                        </div>
                     </div>
                     """, unsafe_allow_html=True)
             else:

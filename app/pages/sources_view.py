@@ -1,7 +1,7 @@
 """
 Source & Evidence Explorer Page for IntelGraph.
 Provides deep provenance inspection, Admiralty source reliability analysis,
-and multi-source corroboration metrics.
+and multi-source corroboration metrics within a research workbench aesthetic.
 """
 
 import pandas as pd
@@ -13,8 +13,8 @@ from app.components.ui_cards import render_observation_provenance_card, render_e
 def render_sources_page():
     st.markdown("""
     <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #f8fafc; font-weight: 700;">Source & Evidence Explorer</h2>
-        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.95rem;">
+        <h2 style="margin: 0; color: #282C3D; font-weight: 700; font-size: 1.5rem;">Source & Evidence Explorer</h2>
+        <p style="color: #666B7C; margin: 4px 0 0 0; font-size: 0.92rem;">
             Inspect reporting entities, telemetry sensors, Admiralty reliability scores, and observation provenance.
         </p>
     </div>
@@ -53,17 +53,17 @@ def render_sources_page():
     # Summary table of sources
     st.markdown('<div class="ig-card">', unsafe_allow_html=True)
     st.subheader("Intelligence Source Registry & Reliability Ratings")
-    st.caption("Admiralty Scale: A (0.9-1.0) Completely reliable | B (0.75-0.89) Usually reliable | C (0.5-0.74) Fairly reliable | D (0.3-0.49) Not usually reliable")
+    st.caption("Admiralty Scale: A (0.90–1.00) Completely reliable | B (0.75–0.89) Usually reliable | C (0.55–0.74) Fairly reliable | D (0.35–0.54) Not usually reliable | E (<0.35) Unreliable")
 
     table_rows = []
     for src, data in sorted(sources_data.items(), key=lambda x: x[1]["count"], reverse=True):
         avg_rel = sum(data["reliabilities"]) / len(data["reliabilities"])
-        grade = "A" if avg_rel >= 0.9 else ("B" if avg_rel >= 0.75 else ("C" if avg_rel >= 0.55 else "D"))
+        grade = "A" if avg_rel >= 0.9 else ("B" if avg_rel >= 0.75 else ("C" if avg_rel >= 0.55 else ("D" if avg_rel >= 0.35 else "E")))
         table_rows.append({
             "Source Entity": src,
             "Observations": data["count"],
             "Unique Indicators": len(data["indicators"]),
-            "Reliability Rating": f"{avg_rel*100:.0f}% (Grade {grade})",
+            "Reliability Rating": f"{avg_rel * 100:.0f}% (Grade {grade})",
             "Latest Activity": data["latest_seen"].strftime("%Y-%m-%d %H:%M UTC"),
         })
 
@@ -72,7 +72,7 @@ def render_sources_page():
 
     # Detailed Observation Log & Filtering
     st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-    st.subheader("Forensic Evidence & Observation Records")
+    st.subheader("Observable Evidence & Observation Records")
 
     c1, c2 = st.columns([1.5, 2])
     with c1:
@@ -90,18 +90,28 @@ def render_sources_page():
 
     st.caption(f"Showing {len(filtered_obs)} observation(s) with full provenance.")
 
-    for ind, obs in filtered_obs[:20]:
+    for ind, obs in filtered_obs[:25]:
+        admiralty_grade = "A" if obs.source_reliability >= 0.9 else (
+            "B" if obs.source_reliability >= 0.75 else (
+                "C" if obs.source_reliability >= 0.55 else (
+                    "D" if obs.source_reliability >= 0.35 else "E"
+                )
+            )
+        )
         st.markdown(f"""
-        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 12px 16px; margin-bottom: 10px;">
+        <div style="background-color: #FFFFFF; border: 1px solid #DCDDE7; border-radius: 4px; padding: 12px 16px; margin-bottom: 10px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                <span style="font-weight: 600; color: #38bdf8;">{ind.normalized_value} ({ind.type.value.upper()})</span>
-                <span class="ig-badge ig-badge-domain">{obs.source_name} (Grade: {obs.source_reliability*100:.0f}%)</span>
+                <div>
+                    <code class="ig-mono" style="font-weight: 600; font-size: 0.90rem; color: #282C3D;">{ind.normalized_value}</code>
+                    <span style="color: #666B7C; font-size: 0.78rem; margin-left: 6px;">({ind.type.value.upper()})</span>
+                </div>
+                <span class="ig-badge ig-badge-domain">{obs.source_name} (Grade {admiralty_grade} - {obs.source_reliability*100:.0f}%)</span>
             </div>
-            <div style="font-size: 0.82rem; color: #94a3b8; margin-bottom: 6px;">
-                Reference: <code>{obs.source_ref or 'None'}</code> &nbsp;|&nbsp; 
-                Timestamp: {obs.observed_time.strftime('%Y-%m-%d %H:%M UTC')}
+            <div style="font-size: 0.78rem; color: #666B7C; margin-bottom: 6px;">
+                Reference: <code class="ig-mono">{obs.source_ref or 'None'}</code> &nbsp;|&nbsp; 
+                Timestamp: <span class="ig-mono">{obs.observed_time.strftime('%Y-%m-%d %H:%M UTC')}</span>
             </div>
-            <div style="font-size: 0.85rem; color: #e2e8f0; background: rgba(0, 0, 0, 0.3); padding: 8px 12px; border-radius: 6px;">
+            <div style="font-size: 0.84rem; color: #282C3D; background-color: #F8F9FC; border: 1px solid #E9EAF2; padding: 8px 12px; border-radius: 4px;">
                 {obs.evidence_description or 'No contextual evidence string recorded.'}
             </div>
         </div>

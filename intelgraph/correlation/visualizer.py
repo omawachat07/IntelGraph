@@ -16,8 +16,8 @@ class PyVisVisualizer:
         self,
         height: str = "600px",
         width: str = "100%",
-        bgcolor: str = "#0b0f19",
-        font_color: str = "#f8fafc",
+        bgcolor: str = "#FFFFFF",
+        font_color: str = "#282C3D",
     ):
         self.height = height
         self.width = width
@@ -51,7 +51,7 @@ class PyVisVisualizer:
           },
           "interaction": {
             "hover": true,
-            "tooltipDelay": 150,
+            "tooltipDelay": 120,
             "navigationButtons": true,
             "keyboard": true
           },
@@ -68,10 +68,10 @@ class PyVisVisualizer:
                 n_id=node_id,
                 label=data.get("label", node_id),
                 title=data.get("title", ""),
-                color=data.get("color", "#38bdf8"),
+                color=data.get("color", "#526D98"),
                 shape=data.get("shape", "dot"),
-                size=22,
-                font={"size": 13, "color": "#f8fafc", "face": "Inter, sans-serif"},
+                size=20,
+                font={"size": 12, "color": "#282C3D", "face": "IBM Plex Mono, monospace"},
             )
 
         # Add edges
@@ -81,10 +81,10 @@ class PyVisVisualizer:
                 to=v,
                 label=edge_data.get("relationship_type", ""),
                 title=edge_data.get("title", ""),
-                color=edge_data.get("color", "#22c55e"),
+                color=edge_data.get("color", "#48775E"),
                 dashes=edge_data.get("dashes", False),
-                font={"size": 11, "color": "#94a3b8", "align": "horizontal"},
-                width=2,
+                font={"size": 10, "color": "#666B7C", "align": "horizontal", "face": "IBM Plex Sans, sans-serif"},
+                width=1.5,
             )
 
         return net

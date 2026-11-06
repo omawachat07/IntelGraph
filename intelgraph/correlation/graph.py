@@ -12,17 +12,17 @@ from intelgraph.indicators.models import IndicatorRecord
 from intelgraph.database.repository import DatabaseManager
 from intelgraph.logging_config import logger
 
-# Visual styling presets for threat intelligence IOC nodes
+# Visual styling presets for threat intelligence IOC nodes using IntelGraph Design System
 NODE_STYLE_MAP = {
-    IOCType.DOMAIN: {"color": "#38bdf8", "shape": "dot", "label_prefix": "🌐 "},       # Sky Blue
-    IOCType.IPV4: {"color": "#f59e0b", "shape": "diamond", "label_prefix": "📍 "},      # Amber
-    IOCType.IPV6: {"color": "#ec4899", "shape": "triangle", "label_prefix": "📡 "},     # Pink
-    IOCType.MD5: {"color": "#a855f7", "shape": "square", "label_prefix": "📦 "},        # Purple
-    IOCType.SHA1: {"color": "#8b5cf6", "shape": "square", "label_prefix": "📦 "},       # Violet
-    IOCType.SHA256: {"color": "#6366f1", "shape": "square", "label_prefix": "📦 "},     # Indigo
+    IOCType.DOMAIN: {"color": "#526D98", "shape": "dot", "label_prefix": ""},       # Informational slate
+    IOCType.IPV4: {"color": "#665F98", "shape": "diamond", "label_prefix": ""},      # Brand Primary
+    IOCType.IPV6: {"color": "#554F82", "shape": "triangle", "label_prefix": ""},     # Brand Hover / Deep Indigo
+    IOCType.MD5: {"color": "#A87935", "shape": "square", "label_prefix": ""},        # Amber / Review
+    IOCType.SHA1: {"color": "#A87935", "shape": "square", "label_prefix": ""},       # Amber / Review
+    IOCType.SHA256: {"color": "#898EA0", "shape": "square", "label_prefix": ""},     # Muted / Metadata
 }
 
-DEFAULT_NODE_STYLE = {"color": "#94a3b8", "shape": "dot", "label_prefix": "🔹 "}
+DEFAULT_NODE_STYLE = {"color": "#666B7C", "shape": "dot", "label_prefix": ""}
 
 
 class IntelligenceGraph:
@@ -53,10 +53,13 @@ class IntelligenceGraph:
             shape=style["shape"],
             label=f"{style['label_prefix']}{indicator.normalized_value}",
             title=(
-                f"<b>{indicator.type.value.upper()}</b>: {indicator.normalized_value}<br>"
-                f"<b>Confidence</b>: {indicator.confidence_score:.0f}/100<br>"
-                f"<b>Observations</b>: {indicator.observation_count}<br>"
-                f"<b>Sources</b>: {', '.join(sources) or 'Unknown'}"
+                f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#282C3D; background:#FFFFFF; border:1px solid #DCDDE7; border-radius:4px; padding:8px 10px; line-height:1.4;'>"
+                f"<div style='font-size:11px; text-transform:uppercase; color:#666B7C; font-weight:600;'>{indicator.type.value.upper()}</div>"
+                f"<div style='font-family:IBM Plex Mono, monospace; font-size:12px; color:#282C3D; font-weight:600; margin:2px 0 6px 0;'>{indicator.normalized_value}</div>"
+                f"<div style='color:#666B7C;'>Confidence: <span style='font-family:IBM Plex Mono, monospace; color:#282C3D;'>{indicator.confidence_score:.0f}/100</span></div>"
+                f"<div style='color:#666B7C;'>Observations: <span style='font-family:IBM Plex Mono, monospace; color:#282C3D;'>{indicator.observation_count}</span></div>"
+                f"<div style='color:#666B7C;'>Sources: <span style='color:#282C3D;'>{', '.join(sources) or 'None recorded'}</span></div>"
+                f"</div>"
             ),
         )
 
@@ -82,7 +85,7 @@ class IntelligenceGraph:
             return
 
         is_direct = association_class == "direct-evidence"
-        color = "#22c55e" if is_direct else "#94a3b8"  # Green for verified, gray for hypothesis
+        color = "#48775E" if is_direct else "#898EA0"  # Positive for verified direct, Muted for analytical
         dashes = not is_direct
 
         self.graph.add_edge(
@@ -98,10 +101,12 @@ class IntelligenceGraph:
             color=color,
             dashes=dashes,
             title=(
-                f"<b>Relationship</b>: {relationship_type}<br>"
-                f"<b>Class</b>: {association_class}<br>"
-                f"<b>Confidence</b>: {confidence:.0f}%<br>"
-                f"<b>Evidence</b>: {evidence_description}"
+                f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#282C3D; background:#FFFFFF; border:1px solid #DCDDE7; border-radius:4px; padding:8px 10px; line-height:1.4;'>"
+                f"<div style='font-size:11px; text-transform:uppercase; color:#666B7C; font-weight:600;'>{association_class}</div>"
+                f"<div style='font-family:IBM Plex Mono, monospace; font-size:12px; color:#282C3D; font-weight:600; margin:2px 0 4px 0;'>{relationship_type}</div>"
+                f"<div style='color:#666B7C;'>Confidence: <span style='font-family:IBM Plex Mono, monospace; color:#282C3D;'>{confidence:.0f}%</span></div>"
+                f"<div style='color:#666B7C; margin-top:4px;'>Evidence: {evidence_description}</div>"
+                f"</div>"
             ),
         )
 
