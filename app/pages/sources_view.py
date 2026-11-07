@@ -53,12 +53,12 @@ def render_sources_page():
     # Summary table of sources
     st.markdown('<div class="ig-card">', unsafe_allow_html=True)
     st.subheader("Intelligence Source Registry & Reliability Ratings")
-    st.caption("Admiralty Scale: A (0.90–1.00) Completely reliable | B (0.75–0.89) Usually reliable | C (0.55–0.74) Fairly reliable | D (0.35–0.54) Not usually reliable | E (<0.35) Unreliable")
+    st.caption("Admiralty Scale: A (0.90–1.00) Completely reliable | B (0.75–0.89) Usually reliable | C (0.55–0.74) Fairly reliable | D (0.35–0.54) Not usually reliable | E (0.15–0.34) Unreliable | F (<0.15) Reliability cannot be judged")
 
     table_rows = []
     for src, data in sorted(sources_data.items(), key=lambda x: x[1]["count"], reverse=True):
         avg_rel = sum(data["reliabilities"]) / len(data["reliabilities"])
-        grade = "A" if avg_rel >= 0.9 else ("B" if avg_rel >= 0.75 else ("C" if avg_rel >= 0.55 else ("D" if avg_rel >= 0.35 else "E")))
+        grade = "A" if avg_rel >= 0.9 else ("B" if avg_rel >= 0.75 else ("C" if avg_rel >= 0.55 else ("D" if avg_rel >= 0.35 else ("E" if avg_rel >= 0.15 else "F"))))
         table_rows.append({
             "Source Entity": src,
             "Observations": data["count"],
@@ -68,6 +68,13 @@ def render_sources_page():
         })
 
     st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+
+    st.markdown("""
+    <div class="ig-callout" style="margin-top: 12px;">
+        <b>Analytical Principle — Source Reliability vs. Information Credibility:</b> Source reliability assesses the reporting entity's historical track record and telemetry fidelity (Admiralty Grades A–F). Information credibility is evaluated independently through multi-source corroboration and temporal recency in the Intelligence Assessment view.
+    </div>
+    """, unsafe_allow_html=True)
+
     st.markdown('</div>', unsafe_allow_html=True)
 
     # Detailed Observation Log & Filtering
@@ -94,7 +101,9 @@ def render_sources_page():
         admiralty_grade = "A" if obs.source_reliability >= 0.9 else (
             "B" if obs.source_reliability >= 0.75 else (
                 "C" if obs.source_reliability >= 0.55 else (
-                    "D" if obs.source_reliability >= 0.35 else "E"
+                    "D" if obs.source_reliability >= 0.35 else (
+                        "E" if obs.source_reliability >= 0.15 else "F"
+                    )
                 )
             )
         )

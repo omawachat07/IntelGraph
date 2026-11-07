@@ -105,7 +105,9 @@ def render_observation_provenance_card(obs: Observation, index: int = 1) -> None
     admiralty_grade = "A" if obs.source_reliability >= 0.9 else (
         "B" if obs.source_reliability >= 0.75 else (
             "C" if obs.source_reliability >= 0.55 else (
-                "D" if obs.source_reliability >= 0.35 else "E"
+                "D" if obs.source_reliability >= 0.35 else (
+                    "E" if obs.source_reliability >= 0.15 else "F"
+                )
             )
         )
     )

@@ -84,6 +84,25 @@ def render_graph_page():
 
     st.markdown('<div class="ig-card" style="padding: 14px; overflow: hidden; margin-bottom: 16px;">', unsafe_allow_html=True)
     st.caption(f"Displaying {filtered_graph.graph.number_of_nodes()} nodes and {filtered_graph.graph.number_of_edges()} evidence edges. Pan, zoom, and select nodes to inspect details.")
+
+    # Relationship Semantics Legend
+    st.markdown("""
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background-color: #F8F9FC; border: 1px solid #E9EAF2; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.78rem;">
+        <span style="font-weight: 600; color: #282C3D;">Relationship Semantics:</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; color: #282C3D;">
+            <span style="display: inline-block; width: 18px; height: 3px; background-color: #48775E; border-radius: 2px;"></span>
+            Direct Observed / Source-Backed
+        </span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; color: #282C3D;">
+            <span style="display: inline-block; width: 18px; height: 3px; border-top: 2px dashed #898EA0;"></span>
+            Analytical Association / Analyst-Assessed
+        </span>
+        <span style="margin-left: auto; color: #666B7C;">
+            Hover nodes or edges for provenance & evidence tooltips.
+        </span>
+    </div>
+    """, unsafe_allow_html=True)
+
     components.html(html_content, height=580, scrolling=False)
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -126,14 +145,20 @@ def render_graph_page():
             """, unsafe_allow_html=True)
 
             if neighbors:
-                st.markdown("<p style='font-size: 0.84rem; font-weight: 600; color: #282C3D; margin-bottom: 8px;'>Direct Evidence Connections</p>", unsafe_allow_html=True)
+                st.markdown("<p style='font-size: 0.84rem; font-weight: 600; color: #282C3D; margin-bottom: 8px;'>Connected Relationships & Evidence</p>", unsafe_allow_html=True)
                 for nb in neighbors:
                     dir_label = "Outgoing" if nb["direction"] == "outgoing" else "Incoming"
                     dir_badge_cls = "ig-badge-domain" if nb["direction"] == "outgoing" else "ig-badge-ipv4"
+                    is_direct = nb.get("association_class") == "direct-evidence"
+                    assoc_badge = '<span class="ig-badge ig-badge-active">Direct Evidence</span>' if is_direct else '<span class="ig-badge ig-badge-stale">Analytical</span>'
+                    border_color = "#48775E" if is_direct else "#898EA0"
                     st.markdown(f"""
-                    <div style="border-left: 3px solid #665F98; padding: 8px 12px; margin-bottom: 8px; background-color: #F8F9FC; border-top: 1px solid #E9EAF2; border-right: 1px solid #E9EAF2; border-bottom: 1px solid #E9EAF2; border-radius: 0 4px 4px 0; font-size: 0.84rem;">
+                    <div style="border-left: 3px solid {border_color}; padding: 8px 12px; margin-bottom: 8px; background-color: #F8F9FC; border-top: 1px solid #E9EAF2; border-right: 1px solid #E9EAF2; border-bottom: 1px solid #E9EAF2; border-radius: 0 4px 4px 0; font-size: 0.84rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                            <span class="ig-badge {dir_badge_cls}">{dir_label}</span>
+                            <div>
+                                <span class="ig-badge {dir_badge_cls}">{dir_label}</span>
+                                {assoc_badge}
+                            </div>
                             <code class="ig-mono" style="color: #665F98; font-weight: 600;">{nb['relationship_type']}</code>
                         </div>
                         <div style="margin-bottom: 4px;">

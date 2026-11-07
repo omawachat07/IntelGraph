@@ -119,12 +119,21 @@ class IntelligenceGraph:
 
         relationships = db.get_relationships()
         for rel in relationships:
+            rel_type = rel["relationship_type"]
+            # Distinguish directly observed/source-backed from analytical/inferred relationships
+            if rel_type in ("associated-with", "related-to", "co-located-with", "inferred", "attributed-to"):
+                assoc_class = "analytical-association"
+            elif rel_type in ("corroborates", "corroborated-by"):
+                assoc_class = "corroborated"
+            else:
+                assoc_class = "direct-evidence"
+
             self.add_evidence_edge(
                 source_id=rel["source_indicator_id"],
                 target_id=rel["target_indicator_id"],
-                relationship_type=rel["relationship_type"],
+                relationship_type=rel_type,
                 evidence_description=rel.get("description") or "Documented association",
-                association_class="direct-evidence",
+                association_class=assoc_class,
                 confidence=rel.get("confidence", 50.0),
                 created_at=rel.get("created_at"),
             )

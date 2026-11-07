@@ -94,7 +94,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 .ig-sidebar-title {
     font-size: 0.72rem;
     font-weight: 600;
-    color: #898EA0;
+    color: #A6ABC0;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin-bottom: 4px;
@@ -108,8 +108,19 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 
 .ig-sidebar-sub {
     font-size: 0.74rem;
-    color: #898EA0;
+    color: #A6ABC0;
     margin-top: 2px;
+}
+
+/* Accessibility: Keyboard focus and caption contrast */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid #665F98 !important;
+    outline-offset: 2px !important;
+}
+
+.stCaption, [data-testid="stCaptionContainer"] {
+    color: #666B7C !important;
+    font-size: 0.82rem !important;
 }
 
 /* Intelligence Surface Cards */
