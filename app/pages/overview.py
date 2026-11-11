@@ -33,26 +33,26 @@ def render_overview_page():
 
     # Empty State when database contains no indicators
     if total_count == 0:
-        st.markdown(
-            """
-        <div class="ig-card" style="text-align: center; padding: 50px 24px; margin-top: 12px;">
-            <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 16px;">
-                ◎
-            </div>
-            <h3 style="margin-bottom: 8px; color: #F0F3FA;">No intelligence collected yet.</h3>
-            <p style="color: #9BA3B8; max-width: 540px; margin: 0 auto 24px auto; font-size: 0.92rem; line-height: 1.5;">
-                Import an authorized threat intelligence feed to begin your investigation, or load test fixtures to explore observable correlations.
-            </p>
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-
-        col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-        with col_btn:
-            if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
-                st.session_state["nav_page"] = "Data Import"
-                st.rerun()
+        with st.container(border=True, key="overview-empty-card"):
+            st.markdown(
+                """
+                <div style="text-align: center; padding: 36px 16px;">
+                    <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 12px;">
+                        ◎
+                    </div>
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No intelligence collected yet.</h3>
+                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem; line-height: 1.5;">
+                        Import an authorized threat intelligence feed to begin your investigation, or load test fixtures to explore observable correlations.
+                    </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
+                    st.session_state["nav_page"] = "Data Import"
+                    st.rerun()
         return
 
     # Count by IOC types
@@ -76,7 +76,7 @@ def render_overview_page():
         max_date = max(last_observed_list).strftime("%Y-%m-%d")
         time_span_str = f"Span: {min_date} to {max_date}"
 
-    # Top Metric Cards
+    # Top Metric Cards (Row 1)
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         render_metric_card(
@@ -111,128 +111,123 @@ def render_overview_page():
             badge_class="ig-badge-hash",
         )
 
-    # Middle Row: Freshness Lifecycle & Source Coverage (No empty gap containers)
+    # Middle Row: Freshness Lifecycle (Left) & Source Coverage (Right)
     col_fresh, col_sources = st.columns([1, 1])
 
     with col_fresh:
-        st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-        st.markdown("<h3>Observational Freshness Lifecycle</h3>", unsafe_allow_html=True)
-        st.caption(
-            "Freshness measures observation recency, not confirmed maliciousness. Aging or dormant assets may remain active adversary infrastructure."
-        )
+        with st.container(border=True, key="overview-freshness-card"):
+            st.markdown("### Observational Freshness Lifecycle")
+            st.caption(
+                "Freshness measures observation recency, not confirmed maliciousness. Aging or dormant assets may remain active adversary infrastructure."
+            )
 
-        fresh_df = pd.DataFrame(
-            [
-                {
-                    "Lifecycle State": "Recently Observed",
-                    "Window": "<= 14 days",
-                    "Count": aging_counts["active"],
-                    "Share": f"{aging_counts['active'] / total_count * 100:.1f}%",
-                    "Operational Context": "Active monitoring candidate",
-                },
-                {
-                    "Lifecycle State": "Aging Observation",
-                    "Window": "15 to 60 days",
-                    "Count": aging_counts["aging"],
-                    "Share": f"{aging_counts['aging'] / total_count * 100:.1f}%",
-                    "Operational Context": "Corroborate before operational blocking",
-                },
-                {
-                    "Lifecycle State": "Stale Observation",
-                    "Window": "> 60 days",
-                    "Count": aging_counts["stale"],
-                    "Share": f"{aging_counts['stale'] / total_count * 100:.1f}%",
-                    "Operational Context": "Historical reference / retrospective hunting",
-                },
-            ]
-        )
-        st.dataframe(fresh_df, use_container_width=True, hide_index=True)
-        st.markdown("</div>", unsafe_allow_html=True)
+            fresh_df = pd.DataFrame(
+                [
+                    {
+                        "Lifecycle State": "Recently Observed",
+                        "Window": "<= 14 days",
+                        "Count": aging_counts["active"],
+                        "Share": f"{aging_counts['active'] / total_count * 100:.1f}%",
+                        "Operational Context": "Active monitoring candidate",
+                    },
+                    {
+                        "Lifecycle State": "Aging Observation",
+                        "Window": "15 to 60 days",
+                        "Count": aging_counts["aging"],
+                        "Share": f"{aging_counts['aging'] / total_count * 100:.1f}%",
+                        "Operational Context": "Corroborate before operational blocking",
+                    },
+                    {
+                        "Lifecycle State": "Stale Observation",
+                        "Window": "> 60 days",
+                        "Count": aging_counts["stale"],
+                        "Share": f"{aging_counts['stale'] / total_count * 100:.1f}%",
+                        "Operational Context": "Historical reference / retrospective hunting",
+                    },
+                ]
+            )
+            st.table(fresh_df)
 
     with col_sources:
-        st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-        st.markdown("<h3>Source Intelligence Coverage</h3>", unsafe_allow_html=True)
-        st.caption(
-            "Reporting entities contributing observations. Distinct feed names do not guarantee source independence without lineage verification."
-        )
-
-        source_counts = {}
-        source_indicators = {}
-        for ind in indicators:
-            for obs in ind.observations:
-                src = obs.source_name
-                source_counts[src] = source_counts.get(src, 0) + 1
-                if src not in source_indicators:
-                    source_indicators[src] = set()
-                source_indicators[src].add(ind.normalized_value)
-
-        src_rows = []
-        total_obs = sum(source_counts.values()) or 1
-        for src, count in sorted(source_counts.items(), key=lambda x: x[1], reverse=True):
-            src_rows.append(
-                {
-                    "Reporting Source": src,
-                    "Observations": count,
-                    "Unique Indicators": len(source_indicators.get(src, set())),
-                    "Contribution Share": f"{count / total_obs * 100:.1f}%",
-                }
+        with st.container(border=True, key="overview-source-coverage-card"):
+            st.markdown("### Source Intelligence Coverage")
+            st.caption(
+                "Reporting entities contributing observations. Distinct feed names do not guarantee source independence without lineage verification."
             )
 
-        if src_rows:
-            st.dataframe(pd.DataFrame(src_rows), use_container_width=True, hide_index=True)
+            source_counts = {}
+            source_indicators = {}
+            for ind in indicators:
+                for obs in ind.observations:
+                    src = obs.source_name
+                    source_counts[src] = source_counts.get(src, 0) + 1
+                    if src not in source_indicators:
+                        source_indicators[src] = set()
+                    source_indicators[src].add(ind.normalized_value)
+
+            src_rows = []
+            total_obs = sum(source_counts.values()) or 1
+            for src, count in sorted(source_counts.items(), key=lambda x: x[1], reverse=True):
+                src_rows.append(
+                    {
+                        "Reporting Source": src,
+                        "Observations": count,
+                        "Unique Indicators": len(source_indicators.get(src, set())),
+                        "Contribution Share": f"{count / total_obs * 100:.1f}%",
+                    }
+                )
+
+            if src_rows:
+                st.table(pd.DataFrame(src_rows))
+            else:
+                st.caption("No distinct reporting sources recorded.")
+
+    # Full-Width Section: Recent Intelligence Observations
+    with st.container(border=True, key="overview-recent-observations-card"):
+        st.markdown("### Recent Intelligence Observations")
+        st.caption("Chronological stream of observed indicators with explicit source attribution.")
+
+        recent_rows = []
+        for ind in indicators[:15]:
+            for obs in ind.observations[:2]:
+                assessment = aging_engine.evaluate_timestamp(obs.observed_time, as_of=now)
+                obs_time_str = (
+                    obs.observed_time.strftime("%Y-%m-%d %H:%M UTC") if obs.observed_time else "Undated observation"
+                )
+                recent_rows.append(
+                    {
+                        "Indicator Value": ind.normalized_value,
+                        "Type": ind.type.value.upper(),
+                        "Reporting Source": obs.source_name,
+                        "Source Reference": obs.source_ref or "-",
+                        "Observation Time": obs_time_str,
+                        "Freshness State": assessment.status_label,
+                        "Evidence Summary": obs.evidence_description or "General observation telemetry",
+                    }
+                )
+
+        if recent_rows:
+            st.dataframe(pd.DataFrame(recent_rows), use_container_width=True, hide_index=True)
         else:
-            st.caption("No distinct reporting sources recorded.")
-        st.markdown("</div>", unsafe_allow_html=True)
+            st.caption("No observation records available.")
 
-    # Bottom Row: Recent Observations
-    st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-    st.markdown("<h3>Recent Intelligence Observations</h3>", unsafe_allow_html=True)
-    st.caption("Chronological stream of observed indicators with explicit source attribution.")
-
-    recent_rows = []
-    for ind in indicators[:15]:
-        for obs in ind.observations[:2]:
-            assessment = aging_engine.evaluate_timestamp(obs.observed_time, as_of=now)
-            obs_time_str = (
-                obs.observed_time.strftime("%Y-%m-%d %H:%M UTC") if obs.observed_time else "Undated observation"
-            )
-            recent_rows.append(
-                {
-                    "Indicator Value": ind.normalized_value,
-                    "Type": ind.type.value.upper(),
-                    "Reporting Source": obs.source_name,
-                    "Source Reference": obs.source_ref or "-",
-                    "Observation Time": obs_time_str,
-                    "Freshness State": assessment.status_label,
-                    "Evidence Summary": obs.evidence_description or "General observation telemetry",
-                }
-            )
-
-    if recent_rows:
-        st.dataframe(pd.DataFrame(recent_rows), use_container_width=True, hide_index=True)
-    else:
-        st.caption("No observation records available.")
-
-    st.markdown("</div>", unsafe_allow_html=True)
-
-    # Batch Ingestion Audit Log (Only shown when import history exists)
+    # Full-Width Section: Batch Ingestion Audit Log (Only shown when history exists)
     history = db.get_import_history(limit=5)
     if history:
-        st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-        st.markdown("<h3>Batch Ingestion Audit Log</h3>", unsafe_allow_html=True)
-        st.caption("Historical log of feed imports with validation outcomes and deduplication counts.")
+        with st.container(border=True, key="overview-import-history-card"):
+            st.markdown("### Batch Ingestion Audit Log")
+            st.caption("Historical log of feed imports with validation outcomes and deduplication counts.")
 
-        hist_df = pd.DataFrame(
-            [
-                {
-                    "Batch Identifier": h["filename"],
-                    "Accepted": h["accepted_records"],
-                    "Duplicates Merged": h["duplicate_records"],
-                    "Rejected": h["rejected_records"],
-                    "Import Timestamp": h["imported_at"][:19].replace("T", " ") + " UTC",
-                }
+            hist_df = pd.DataFrame(
+                [
+                    {
+                        "Batch Identifier": h["filename"],
+                        "Accepted": h["accepted_records"],
+                        "Duplicates Merged": h["duplicate_records"],
+                        "Rejected": h["rejected_records"],
+                        "Import Timestamp": h["imported_at"][:19].replace("T", " ") + " UTC",
+                    }
+                ]
                 for h in history
-            ]
-        )
-        st.dataframe(hist_df, use_container_width=True, hide_index=True)
-        st.markdown("</div>", unsafe_allow_html=True)
+            )
+            st.dataframe(hist_df, use_container_width=True, hide_index=True)

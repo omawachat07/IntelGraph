@@ -5,10 +5,11 @@ Saves to screenshots/qa_final/ and mirrors key desktop/tablet/mobile views into 
 """
 
 import shutil
+import subprocess
 import sys
 import time
-import subprocess
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -30,6 +31,7 @@ VIEWS = [
 
 def wait_for_server(url: str, timeout: int = 40) -> bool:
     import urllib.request
+
     start_time = time.time()
     while time.time() - start_time < timeout:
         try:

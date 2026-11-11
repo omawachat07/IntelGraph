@@ -7,10 +7,11 @@ Captures all 7 application views across:
 Saves all 21 artifacts into screenshots/qa_final/.
 """
 
+import subprocess
 import sys
 import time
-import subprocess
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +32,7 @@ VIEWS = [
 def wait_for_server(url: str, timeout: int = 40) -> bool:
     """Poll URL until Streamlit responds with 200 OK."""
     import urllib.request
+
     start_time = time.time()
     while time.time() - start_time < timeout:
         try:

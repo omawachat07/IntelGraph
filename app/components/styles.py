@@ -19,8 +19,8 @@ Implements a coherent, professional threat intelligence and IOC relationship wor
   - Warning / Review: #E5A83B
   - Positive / Verified: #00E5A3
   - Informational / Slate: #38BDF8
-- Typography: IBM Plex Sans for interface, IBM Plex Mono for observables, hashes, and technical IDs.
-- Principles: High analytical density, zero sci-fi clutter, clear visual hierarchy, WCAG AA contrast.
+- Typography: Scoped IBM Plex Sans for interface text, IBM Plex Mono for observables and hashes.
+- Icon Preservation: Preserves Google Material Symbols/Icons font for Streamlit controls and DataFrames.
 """
 
 CUSTOM_CSS = """
@@ -28,20 +28,46 @@ CUSTOM_CSS = """
 /* Import IBM Plex Sans & IBM Plex Mono fonts */
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
 
-/* Global Reset & Base Typography */
-html, body, [class*="css"], .stMarkdown, .stText, p, span, label {
-    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-    color: #F0F3FA !important;
-}
-
-/* Base Canvas & Backgrounds */
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+/* Base Canvas & Scoped Typography (NEVER apply font-family globally to generic spans or labels) */
+html, body, .stApp, [data-testid="stAppViewContainer"] {
     background-color: #0D0F14 !important;
     color: #F0F3FA !important;
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-[data-testid="stToolbar"] {
-    display: none !important;
+[data-testid="stHeader"] {
+    background-color: rgba(13, 15, 20, 0.85) !important;
+    backdrop-filter: blur(8px);
+}
+
+/* Scoped Typography for Text & Headings */
+h1, h2, h3, h4, h5, h6,
+.stMarkdown p, .stText, .ig-text {
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #F0F3FA;
+}
+
+/* PRESERVE STREAMLIT AND BASEWEB MATERIAL SYMBOLS & ICONS
+   Do NOT override font-family on icons or data-testid="stIcon" */
+[data-testid*="stIcon"],
+[data-testid="stIconMaterial"],
+.material-symbols-rounded,
+.material-symbols-outlined,
+[class*="material-symbols"],
+[class*="material-icons"],
+span[translate="no"],
+div[data-testid="stDataFrame"] span[class*="material-symbols"],
+[data-baseweb="popover"] span[class*="material-symbols"] {
+    font-family: 'Material Symbols Rounded', 'Material Symbols Outlined', 'Material Icons' !important;
+    font-style: normal !important;
+    font-variant: normal !important;
+    text-transform: none !important;
+    line-height: 1 !important;
+    letter-spacing: normal !important;
+    word-wrap: normal !important;
+    white-space: nowrap !important;
+    direction: ltr !important;
+    -webkit-font-smoothing: antialiased !important;
 }
 
 /* Monospace overrides for technical observables, hashes, and code */
@@ -65,10 +91,6 @@ code {
 section[data-testid="stSidebar"] {
     background-color: #12141C !important;
     border-right: 1px solid #252B3D !important;
-}
-
-section[data-testid="stSidebar"] * {
-    color: #F0F3FA !important;
 }
 
 section[data-testid="stSidebar"] .stRadio > label {
@@ -103,11 +125,23 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     font-weight: 600 !important;
 }
 
-/* Sidebar Wordmark Header */
+/* Sidebar Brand Header */
 .ig-sidebar-header {
     padding: 16px 8px 18px 8px;
     border-bottom: 1px solid #252B3D;
     margin-bottom: 16px;
+}
+
+.ig-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ig-sidebar-logo-icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
 }
 
 .ig-sidebar-title {
@@ -115,53 +149,41 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     font-weight: 700;
     color: #F0F3FA;
     letter-spacing: -0.02em;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    line-height: 1.1;
 }
 
-.ig-sidebar-title-badge {
+.ig-brand-accent {
     color: #00E5A3;
-    font-weight: 800;
 }
 
 .ig-sidebar-sub {
-    font-size: 0.76rem;
+    font-size: 0.72rem;
     color: #656D84;
-    font-weight: 500;
-    margin-top: 3px;
+    font-weight: 600;
+    margin-top: 6px;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
 }
 
-/* Workspace Pill */
-.ig-workspace-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background-color: #161922;
-    border: 1px solid #252B3D;
-    padding: 4px 10px;
-    border-radius: 4px;
-    font-size: 0.74rem;
-    color: #9BA3B8;
-    margin-top: 14px;
+/* Streamlit Native Keyed Containers (st.container(border=True, key=...)) */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: #252B3D !important;
+    background-color: #161922 !important;
+    border-radius: 6px !important;
+    margin-bottom: 16px !important;
 }
 
-.ig-workspace-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: #00E5A3;
+[data-testid="stVerticalBlockBorderWrapper"] > div {
+    background-color: #161922 !important;
 }
 
-/* Intelligence Surface Cards */
+/* Intelligence Surface Cards (for self-contained HTML elements) */
 .ig-card {
     background-color: #161922;
     border: 1px solid #252B3D;
     border-radius: 6px;
     padding: 18px 20px;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
 }
 
 .ig-card-secondary {
@@ -306,17 +328,45 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     color: #0D0F14 !important;
 }
 
-/* Form Controls, Inputs & Selectors */
-input, textarea, select, [data-baseweb="select"], [data-baseweb="input"] {
+/* Form Controls, Inputs & Selectors (Scoped without wildcard descendant selectors) */
+input, textarea {
     background-color: #13161F !important;
     color: #F0F3FA !important;
     border-color: #252B3D !important;
     border-radius: 4px !important;
 }
 
-[data-baseweb="select"] * {
+[data-baseweb="select"] {
+    background-color: #13161F !important;
+    border-color: #252B3D !important;
+    border-radius: 4px !important;
+}
+
+[data-baseweb="select"] div {
     background-color: #13161F !important;
     color: #F0F3FA !important;
+}
+
+/* BaseWeb Popover / Dropdown Menu / DataFrame Column Menu */
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+div[role="listbox"] {
+    z-index: 99999 !important;
+    background-color: #1E2230 !important;
+    border: 1px solid #252B3D !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+[data-baseweb="popover"] li,
+div[role="option"] {
+    color: #F0F3FA !important;
+    background-color: transparent !important;
+}
+
+[data-baseweb="popover"] li:hover,
+div[role="option"]:hover {
+    background-color: #252B3D !important;
+    color: #00E5A3 !important;
 }
 
 /* Streamlit DataFrames */
@@ -326,13 +376,38 @@ div[data-testid="stDataFrame"] {
     background-color: #161922 !important;
 }
 
-/* Headers */
-h1, h2, h3, h4 {
-    color: #F0F3FA !important;
-    font-weight: 600 !important;
-    letter-spacing: -0.015em !important;
+/* Streamlit Static Table Styling */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 0.84rem;
+    color: #F0F3FA;
 }
 
+table th {
+    background-color: #1A1E2B !important;
+    color: #9BA3B8 !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    border-bottom: 1px solid #252B3D !important;
+    padding: 8px 12px !important;
+    text-align: left;
+}
+
+table td {
+    padding: 8px 12px !important;
+    border-bottom: 1px solid #1D2230 !important;
+    color: #F0F3FA !important;
+}
+
+table tr:hover td {
+    background-color: rgba(30, 36, 54, 0.3) !important;
+}
+
+/* Headers */
 h2 {
     font-size: 1.35rem !important;
     margin-bottom: 4px !important;
@@ -360,16 +435,6 @@ h3 {
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid #00E5A3 !important;
     outline-offset: 2px !important;
-}
-
-/* Table header text styling */
-th {
-    background-color: #1A1E2B !important;
-    color: #9BA3B8 !important;
-    font-size: 0.78rem !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.04em !important;
-    border-bottom: 1px solid #252B3D !important;
 }
 
 /* Horizontal Dividers */

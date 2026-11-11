@@ -10,10 +10,10 @@ Clones the private GitHub repository into a temporary directory and verifies:
 7. Remote repository visibility is verified private.
 """
 
-import sys
 import shutil
-import tempfile
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 LOCAL_DIR = Path(__file__).resolve().parent.parent

@@ -30,20 +30,23 @@ def render_assessment_page():
     db = get_active_db_manager()
     indicators = db.list_indicators(limit=500)
     if not indicators:
-        st.markdown(
-            """
-        <div class="ig-card" style="text-align: center; padding: 48px 24px;">
-            <h3 style="margin-bottom: 8px; color: #F0F3FA;">No indicators to evaluate</h3>
-            <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                Load or import indicators to calculate transparent confidence assessments.
-            </p>
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-        if st.button("Go to Data Import", type="primary"):
-            st.session_state["nav_page"] = "Data Import"
-            st.rerun()
+        with st.container(border=True, key="assessment-empty-card"):
+            st.markdown(
+                """
+                <div style="text-align: center; padding: 32px 16px;">
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No indicators to evaluate</h3>
+                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
+                        Load or import indicators to calculate transparent confidence assessments.
+                    </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button("Go to Data Import", type="primary", use_container_width=True):
+                    st.session_state["nav_page"] = "Data Import"
+                    st.rerun()
         return
 
     # Indicator selector
@@ -81,66 +84,61 @@ def render_assessment_page():
             badge_class="ig-badge-active" if aging.status.value == "active" else "ig-badge-stale",
         )
     with c3:
-        st.markdown('<div class="ig-metric-card" style="height: 100%;">', unsafe_allow_html=True)
         st.markdown(
             f"""
-        <div class="ig-metric-title"><span>Assessment Summary</span></div>
-        <div style="font-size: 0.88rem; color: #F0F3FA; font-weight: 500; margin-top: 6px; line-height: 1.4;">
-            {assessment.summary_explanation}
-        </div>
-        <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 6px;">
-            Based on {len(selected_ind.observations)} observation(s) across {len({o.source_name for o in selected_ind.observations})} distinct reporting source(s).
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
-
-    # 4-Pillar Factor Breakdown
-    st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-    st.subheader("Transparent Scoring Pillars")
-    st.caption("Heuristic mathematical breakdown showing exact weights, normalization ratios, and points awarded:")
-
-    factors = assessment.factors
-
-    f_cols = st.columns(4)
-    for col, (f_key, factor) in zip(f_cols, factors.items()):
-        with col:
-            st.markdown(
-                f"""
-            <div style="background-color: #13161F; padding: 14px; border-radius: 4px; border: 1px solid #252B3D; min-height: 180px;">
-                <div style="font-size: 0.78rem; font-weight: 600; color: #00E5A3; text-transform: uppercase;">
-                    {factor.name}
+            <div class="ig-metric-card" style="height: 100%;">
+                <div class="ig-metric-title"><span>Assessment Summary</span></div>
+                <div style="font-size: 0.88rem; color: #F0F3FA; font-weight: 500; margin-top: 6px; line-height: 1.4;">
+                    {assessment.summary_explanation}
                 </div>
-                <div style="font-size: 1.4rem; font-weight: 700; color: #F0F3FA; margin: 4px 0;">
-                    +{factor.points_awarded:.1f} <span style="font-size: 0.78rem; color: #9BA3B8; font-weight: 400;">/ {factor.max_points:.0f} pts</span>
-                </div>
-                <div style="font-size: 0.74rem; color: #656D84; margin-bottom: 8px;">
-                    Weight: {factor.weight * 100:.0f}% | Ratio: {factor.normalized_ratio * 100:.0f}%
-                </div>
-                <div style="font-size: 0.82rem; color: #F0F3FA; line-height: 1.4;">
-                    {factor.rationale}
+                <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 6px;">
+                    Based on {len(selected_ind.observations)} observation(s) across {len({o.source_name for o in selected_ind.observations})} distinct reporting source(s).
                 </div>
             </div>
             """,
-                unsafe_allow_html=True,
-            )
+            unsafe_allow_html=True,
+        )
 
-    # Explicit Guardrail Callouts
-    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
-    st.markdown(
-        f"""
-    <div class="ig-callout">
-        <b>Analytical Principle:</b> {assessment.disclaimer}
-    </div>
-    <div class="ig-callout ig-callout-warning">
-        <b>Operational Guidance:</b> {aging.operational_guidance}<br>
-        <span style="font-size: 0.80rem; color: #9BA3B8;">{aging.caveat}</span>
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
+    # 4-Pillar Factor Breakdown
+    with st.container(border=True, key="assessment-factors-card"):
+        st.subheader("Transparent Scoring Pillars")
+        st.caption("Heuristic mathematical breakdown showing exact weights, normalization ratios, and points awarded:")
 
-    st.markdown("</div>", unsafe_allow_html=True)
+        factors = assessment.factors
+
+        f_cols = st.columns(4)
+        for col, (f_key, factor) in zip(f_cols, factors.items()):
+            with col:
+                st.markdown(
+                    f"""
+                    <div style="background-color: #13161F; padding: 14px; border-radius: 4px; border: 1px solid #252B3D; min-height: 180px;">
+                        <div style="font-size: 0.78rem; font-weight: 600; color: #00E5A3; text-transform: uppercase;">
+                            {factor.name}
+                        </div>
+                        <div style="font-size: 1.4rem; font-weight: 700; color: #F0F3FA; margin: 4px 0;">
+                            +{factor.points_awarded:.1f} <span style="font-size: 0.78rem; color: #9BA3B8; font-weight: 400;">/ {factor.max_points:.0f} pts</span>
+                        </div>
+                        <div style="font-size: 0.74rem; color: #656D84; margin-bottom: 8px;">
+                            Weight: {factor.weight * 100:.0f}% | Ratio: {factor.normalized_ratio * 100:.0f}%
+                        </div>
+                        <div style="font-size: 0.82rem; color: #F0F3FA; line-height: 1.4;">
+                            {factor.rationale}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+        # Explicit Guardrail Callouts
+        st.markdown(
+            f"""
+            <div class="ig-callout" style="margin-top: 14px;">
+                <b>Analytical Principle:</b> {assessment.disclaimer}
+            </div>
+            <div class="ig-callout ig-callout-warning">
+                <b>Operational Guidance:</b> {aging.operational_guidance}<br>
+                <span style="font-size: 0.80rem; color: #9BA3B8;">{aging.caveat}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )

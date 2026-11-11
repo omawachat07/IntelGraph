@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/branding/intelgraph-logo.svg" alt="IntelGraph — Threat Intelligence Workbench" width="340">
+</p>
+
 # IntelGraph — Threat Intelligence, OSINT & Interactive Intelligence Graph
 
 [![CI](https://github.com/omawachat07/IntelGraph/actions/workflows/ci.yml/badge.svg)](https://github.com/omawachat07/IntelGraph/actions)
@@ -136,6 +140,8 @@ pytest
 ## Documentation Index
 
 - [Design System Specification (DESIGN.md)](DESIGN.md)
+- [Milestone M9.1 UI Regression Report](docs/M9_1_UI_REGRESSION_REPORT.md)
+- [Brand Identity & Logo Implementation](docs/BRAND_IDENTITY_REPORT.md)
 - [UI Redesign & Quality Report](docs/UI_REDESIGN_REPORT.md)
 - [Functional Verification Report](docs/FUNCTIONAL_VERIFICATION_REPORT.md)
 - [Architecture Specification](docs/ARCHITECTURE.md)
