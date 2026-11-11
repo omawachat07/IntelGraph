@@ -1,5 +1,5 @@
 """
-Intelligence Correlation Graph Page for IntelGraph.
+Relationship Graph Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M9.3 Public Product Edition).
 Provides interactive PyVis network exploration, node detail inspection,
 neighbor tracing, and structural path analysis within a dark graphite research workbench aesthetic.
 """
@@ -16,7 +16,7 @@ def render_graph_page():
     st.markdown(
         """
     <div>
-        <h2>Intelligence Correlation Graph</h2>
+        <h2>Relationship Graph</h2>
         <div class="ig-page-subtitle">
             Evidence-backed relationship graph mapping C2 infrastructure, resolved domains, and payload associations.
         </div>
@@ -26,64 +26,33 @@ def render_graph_page():
     )
 
     db = get_active_db_manager()
-    include_sample = st.session_state.get("include_sample_data", False)
-    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
 
     # Hydrate NetworkX graph from database
     intel_graph = IntelligenceGraph()
-    intel_graph.build_from_database(db, include_synthetic=include_sample)
+    intel_graph.build_from_database(db)
 
     node_count = intel_graph.graph.number_of_nodes()
 
-    if include_sample and node_count > 0:
-        st.markdown(
-            """
-            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
-                <strong>Sample Data Mode Active:</strong> Displaying synthetic relationship graph (RFC 5737 / RFC 2606). Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to view operational intelligence exclusively.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
     if node_count == 0:
         with st.container(border=True, key="graph-empty-card"):
-            empty_title = (
-                "No operational relationship graph"
-                if not include_sample and synthetic_count > 0
-                else "Intelligence graph is empty"
-            )
-            empty_desc = (
-                "IntelGraph is currently filtered to operational indicators. Import an authorized threat feed or enable sample test data in the sidebar."
-                if not include_sample and synthetic_count > 0
-                else "No indicators currently exist in the database. Import threat intelligence feeds to explore relationship topology."
-            )
             st.markdown(
-                f"""
-                <div style="text-align: center; padding: 32px 16px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_title}</h3>
+                """
+                <div style="text-align: center; padding: 40px 20px;">
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">Relationship graph is empty</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        {empty_desc}
+                        No indicators currently exist in the database. Ingest threat intelligence feeds to explore relationship topology.
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if not include_sample and synthetic_count > 0:
-                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
-                with col_btn1:
-                    if st.button("Go to Data Import", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
-                with col_btn2:
-                    if st.button("View Sample Test Data", use_container_width=True):
-                        st.session_state["include_sample_data"] = True
-                        st.rerun()
-            else:
-                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-                with col_btn:
-                    if st.button("Go to Data Import", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button(
+                    "Go to Import Intelligence", type="primary", use_container_width=True, key="graph_goto_import"
+                ):
+                    st.session_state["nav_page"] = "Import Intelligence"
+                    st.rerun()
         return
 
     # Graph Control Toolbar
@@ -92,10 +61,11 @@ def render_graph_page():
 
         with c1:
             type_filter = st.multiselect(
-                "Filter Node Classes",
+                "Filter Observable Classes",
                 options=["domain", "ipv4", "ipv6", "md5", "sha1", "sha256"],
                 default=["domain", "ipv4", "ipv6", "md5", "sha1", "sha256"],
                 help="Show or hide specific indicator observable classes",
+                key="graph_type_multiselect",
             )
 
         with c2:
@@ -113,6 +83,7 @@ def render_graph_page():
                 options=rel_types,
                 default=rel_types,
                 help="Show or hide specific evidence relationship classes",
+                key="graph_rel_multiselect",
             )
 
         with c3:
@@ -122,6 +93,7 @@ def render_graph_page():
                 options=assoc_classes,
                 default=assoc_classes,
                 help="Direct Evidence (source-backed), Corroborated, Analytical Hypothesis, or Legacy Unverified",
+                key="graph_assoc_multiselect",
             )
 
     # Apply subgraph filtering
@@ -147,11 +119,11 @@ def render_graph_page():
                 <span style="font-weight: 600; color: #F0F3FA;">Relationship Semantics:</span>
                 <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
                     <span style="display: inline-block; width: 16px; height: 3px; background-color: #00E5A3; border-radius: 2px;"></span>
-                    Direct Observed / Source-Backed
+                    Direct Evidence (Source-Backed)
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
                     <span style="display: inline-block; width: 16px; height: 3px; background-color: #38BDF8; border-radius: 2px;"></span>
-                    Corroborated
+                    Corroborated Relationship
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
                     <span style="display: inline-block; width: 16px; height: 3px; border-top: 2px dashed #E5A83B;"></span>
@@ -180,8 +152,21 @@ def render_graph_page():
 
             nodes = sorted([d["value"] for n, d in intel_graph.graph.nodes(data=True)], key=lambda x: str(x))
 
+            # Default node selection index (support focus from Indicator Lookup)
+            default_index = 0
+            focus_id = st.session_state.pop("graph_focus_id", None)
+            if focus_id:
+                for idx, (n, d) in enumerate(intel_graph.graph.nodes(data=True)):
+                    if n == focus_id:
+                        val = d.get("value")
+                        if val in nodes:
+                            default_index = nodes.index(val)
+                        break
+
             if nodes:
-                selected_node_val = st.selectbox("Select Node to Inspect", nodes)
+                selected_node_val = st.selectbox(
+                    "Select Node to Inspect", nodes, index=default_index, key="graph_node_select"
+                )
 
                 # Find node ID
                 target_node_id = None
@@ -279,11 +264,13 @@ def render_graph_page():
             if nodes and len(nodes) >= 2:
                 c_start, c_end = st.columns(2)
                 with c_start:
-                    start_val = st.selectbox("Origin Observable", nodes, index=0)
+                    start_val = st.selectbox("Origin Observable", nodes, index=0, key="graph_path_start")
                 with c_end:
-                    end_val = st.selectbox("Destination Observable", nodes, index=min(1, len(nodes) - 1))
+                    end_val = st.selectbox(
+                        "Destination Observable", nodes, index=min(1, len(nodes) - 1), key="graph_path_end"
+                    )
 
-                if st.button("Trace Relational Path", type="primary"):
+                if st.button("Trace Relational Path", type="primary", key="graph_trace_btn"):
                     s_id = None
                     e_id = None
                     for n, d in intel_graph.graph.nodes(data=True):

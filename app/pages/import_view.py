@@ -8,8 +8,6 @@ import pandas as pd
 import streamlit as st
 
 from app.components.ui_cards import render_metric_card
-from intelgraph.config import config
-from intelgraph.correlation.seeder import seed_synthetic_relationships
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.ingestion.parser import IngestionEngine
 
@@ -18,7 +16,7 @@ def render_import_page():
     st.markdown(
         """
     <div>
-        <h2>Data Import & Ingestion Center</h2>
+        <h2>Import Intelligence</h2>
         <div class="ig-page-subtitle">
             Ingest threat indicators from CSV or JSON feeds with automated RFC normalization, deduplication, and rejection logging.
         </div>
@@ -47,16 +45,11 @@ def render_import_page():
                 value="Analyst Upload",
                 help="Name of reporting organization, team, or threat feed",
             )
-            is_synthetic_feed = st.checkbox(
-                "Tag as synthetic test dataset",
-                value=False,
-                help="Check only when importing synthetic documentation fixtures (RFC 5737/2606). Leave unchecked for authorized feeds.",
-            )
 
         if uploaded_file is not None:
             file_bytes = uploaded_file.getvalue()
             filename = uploaded_file.name
-            engine = IngestionEngine(default_source=source_override, is_synthetic=is_synthetic_feed)
+            engine = IngestionEngine(default_source=source_override, is_synthetic=False)
 
             try:
                 if filename.endswith(".csv"):
@@ -154,36 +147,3 @@ def render_import_page():
 
             except Exception as e:
                 st.error(f"Failed to parse uploaded feed: {e}")
-
-    # Manual Test Dataset Bootstrap (Optional Evaluation)
-    with st.container(border=True, key="import-manual-test-card"):
-        st.subheader("Manual Test Dataset Evaluation (RFC Reserved Test Data)")
-        st.caption(
-            "Optional evaluation fixture containing RFC 2606 test domains, RFC 5737 test IPs, and documented relationship topology."
-        )
-
-        c1, c2 = st.columns([2, 1])
-        with c1:
-            st.markdown(
-                "<p style='color: #9BA3B8; font-size: 0.86rem; margin: 6px 0;'>"
-                "Pre-packaged dataset located at <code>data/samples/threat_intel_sample.json</code>. "
-                "Contains 15 mixed-type indicators, multi-source corroboration, defanged values, and explicit infrastructure links."
-                "</p>",
-                unsafe_allow_html=True,
-            )
-        with c2:
-            if st.button("Load Manual Test Dataset"):
-                sample_json = config.samples_dir / "threat_intel_sample.json"
-                if sample_json.exists():
-                    engine = IngestionEngine(default_source="Synthetic Feed", is_synthetic=True)
-                    indicators, summary = engine.ingest_json(sample_json)
-                    saved_count = db.save_indicators_batch(indicators)
-                    db.log_import(summary, filename="threat_intel_sample.json")
-                    seeded_rels = seed_synthetic_relationships(db)
-
-                    st.success(
-                        f"Successfully loaded {saved_count} test indicators and seeded {seeded_rels} relationships."
-                    )
-                    st.rerun()
-                else:
-                    st.error("Sample dataset file not found at expected path.")

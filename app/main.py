@@ -1,6 +1,6 @@
 """
-IntelGraph Threat Intelligence Platform - Main Application Entrypoint.
-Orchestrates dark graphite threat intelligence workbench styling, brand logo identity, and page routing.
+IntelGraph Threat Intelligence Platform - Main Application Entrypoint (M9.3 Public Product Edition).
+Orchestrates dark graphite design system styling, brand logo identity, and 7 public routes.
 """
 
 from pathlib import Path
@@ -21,7 +21,7 @@ FAVICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "branding" / 
 
 # Configure Streamlit page setup with custom brand favicon
 st.set_page_config(
-    page_title="IntelGraph — Threat Intelligence Workbench",
+    page_title="IntelGraph — Threat Intelligence & Infrastructure Explorer",
     page_icon=str(FAVICON_PATH) if FAVICON_PATH.exists() else "assets/branding/favicon.png",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -30,15 +30,15 @@ st.set_page_config(
 # Inject dark graphite design system stylesheet
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-# Navigation Options
+# Public Product Navigation Routes
 NAV_OPTIONS = [
     "Dashboard",
-    "Indicator Explorer",
-    "Intelligence Graph",
-    "Source & Evidence",
-    "Intelligence Assessment",
-    "STIX Export",
-    "Data Import",
+    "Indicator Lookup",
+    "Relationship Graph",
+    "Sources & Evidence",
+    "Evidence Assessment",
+    "Import Intelligence",
+    "Export STIX",
 ]
 
 # Initialize navigation session state
@@ -74,7 +74,7 @@ with st.sidebar:
             </div>
         </div>
         <div class="ig-sidebar-sub">
-            Threat Intelligence Workbench
+            Threat Intelligence & Infrastructure Explorer
         </div>
     </div>
     """,
@@ -95,35 +95,20 @@ with st.sidebar:
         st.session_state["nav_page"] = selected_page
         st.rerun()
 
-    # Scope Filter: operational intelligence vs sample test fixtures
-    st.markdown('<hr style="margin: 16px 0 12px 0; border-color: #252B3D;">', unsafe_allow_html=True)
-    if "include_sample_data" not in st.session_state:
-        st.session_state["include_sample_data"] = False
-
-    sample_toggle = st.checkbox(
-        "Include sample test data",
-        value=st.session_state["include_sample_data"],
-        key="global_sample_data_checkbox",
-        help="Include synthetic RFC 5737 / RFC 2606 test fixtures alongside operational intelligence.",
-    )
-    if sample_toggle != st.session_state["include_sample_data"]:
-        st.session_state["include_sample_data"] = sample_toggle
-        st.rerun()
-
 # Main Workspace Route Dispatcher
 current_page = st.session_state["nav_page"]
 
 if current_page == "Dashboard":
     render_overview_page()
-elif current_page == "Indicator Explorer":
+elif current_page == "Indicator Lookup":
     render_explorer_page()
-elif current_page == "Intelligence Graph":
+elif current_page == "Relationship Graph":
     render_graph_page()
-elif current_page == "Source & Evidence":
+elif current_page == "Sources & Evidence":
     render_sources_page()
-elif current_page == "Intelligence Assessment":
+elif current_page == "Evidence Assessment":
     render_assessment_page()
-elif current_page == "STIX Export":
-    render_stix_export_page()
-elif current_page == "Data Import":
+elif current_page == "Import Intelligence":
     render_import_page()
+elif current_page == "Export STIX":
+    render_stix_export_page()

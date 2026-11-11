@@ -1,5 +1,5 @@
 """
-Source & Evidence Explorer Page for IntelGraph.
+Sources & Evidence Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M9.3 Public Product Edition).
 Provides deep provenance inspection, Admiralty source reliability analysis,
 and multi-source corroboration metrics within a dark graphite research workbench aesthetic.
 """
@@ -14,7 +14,7 @@ def render_sources_page():
     st.markdown(
         """
     <div>
-        <h2>Source & Evidence Explorer</h2>
+        <h2>Sources & Evidence</h2>
         <div class="ig-page-subtitle">
             Inspect reporting entities, collection telemetry, Admiralty reliability scores, and observation provenance.
         </div>
@@ -24,64 +24,33 @@ def render_sources_page():
     )
 
     db = get_active_db_manager()
-    include_sample = st.session_state.get("include_sample_data", False)
-    indicators = db.list_indicators(limit=1000, include_synthetic=include_sample)
-    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
+    indicators = db.list_indicators(limit=1000)
 
     all_observations = []
     for ind in indicators:
         for obs in ind.observations:
             all_observations.append((ind, obs))
 
-    if include_sample and all_observations:
-        st.markdown(
-            """
-            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
-                <strong>Sample Data Mode Active:</strong> Displaying source provenance for synthetic fixtures (RFC 5737 / RFC 2606). Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to view operational intelligence exclusively.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
     if not all_observations:
         with st.container(border=True, key="sources-empty-card"):
-            empty_title = (
-                "No operational source observations recorded"
-                if not include_sample and synthetic_count > 0
-                else "No source observations recorded"
-            )
-            empty_desc = (
-                "IntelGraph is currently filtered to operational observations. Import an authorized threat feed or enable sample test data in the sidebar."
-                if not include_sample and synthetic_count > 0
-                else "Import a threat feed to inspect source reliability and provenance."
-            )
             st.markdown(
-                f"""
-                <div style="text-align: center; padding: 32px 16px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_title}</h3>
+                """
+                <div style="text-align: center; padding: 40px 20px;">
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No source observations recorded</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        {empty_desc}
+                        Ingest a threat intelligence feed to inspect reporting source reliability and collection provenance.
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if not include_sample and synthetic_count > 0:
-                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
-                with col_btn1:
-                    if st.button("Go to Data Import", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
-                with col_btn2:
-                    if st.button("View Sample Test Data", use_container_width=True):
-                        st.session_state["include_sample_data"] = True
-                        st.rerun()
-            else:
-                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-                with col_btn:
-                    if st.button("Go to Data Import", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button(
+                    "Go to Import Intelligence", type="primary", use_container_width=True, key="sources_goto_import"
+                ):
+                    st.session_state["nav_page"] = "Import Intelligence"
+                    st.rerun()
         return
 
     # Aggregate by source
@@ -154,8 +123,8 @@ def render_sources_page():
             """
             <div class="ig-callout" style="margin-top: 14px;">
                 <b>Analytical Principle — Source Reliability vs. Information Credibility:</b>
-                <br>• <b>Source Reliability (A–F):</b> Assesses the reporting entity's historical veracity and collection authenticity, independently of any specific indicator report. Grade F indicates an unrated source whose reliability cannot yet be judged.
-                <br>• <b>Information Credibility (1–6):</b> Assesses the specific intelligence claim itself through independent corroboration, cross-feed validation, and temporal recency (1: Confirmed by other sources, 2: Probably true, 3: Possibly true, 4: Doubtful, 5: Improbable, 6: Truth cannot be judged).
+                <br>&bull; <b>Source Reliability (A–F):</b> Assesses the reporting entity's historical veracity and collection authenticity, independently of any specific indicator report. Grade F indicates an unrated source whose reliability cannot yet be judged.
+                <br>&bull; <b>Information Credibility (1–6):</b> Assesses the specific intelligence claim itself through independent corroboration, cross-feed validation, and temporal recency (1: Confirmed by other sources, 2: Probably true, 3: Possibly true, 4: Doubtful, 5: Improbable, 6: Truth cannot be judged).
             </div>
             """,
             unsafe_allow_html=True,
@@ -167,10 +136,16 @@ def render_sources_page():
 
         c1, c2 = st.columns([1.5, 2])
         with c1:
-            source_filter = st.selectbox("Filter by Source Entity", ["All Sources"] + sorted(list(sources_data.keys())))
+            source_filter = st.selectbox(
+                "Filter by Source Entity",
+                ["All Sources"] + sorted(list(sources_data.keys())),
+                key="sources_entity_filter",
+            )
         with c2:
             search_kw = st.text_input(
-                "Filter Evidence Context", placeholder="Keyword search in evidence description..."
+                "Filter Evidence Context",
+                placeholder="Keyword search in evidence description...",
+                key="sources_kw_filter",
             )
 
         filtered_obs = []

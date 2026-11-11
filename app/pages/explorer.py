@@ -1,7 +1,7 @@
 """
-Indicator Explorer Page - IntelGraph Threat Intelligence Workbench.
-Provides observable search, multi-attribute filtering, copyable technical values,
-and structured inspector panels detailing provenance and evidence-backed associations.
+Indicator Lookup Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M9.3 Public Product Edition).
+Provides prominent multi-type IOC search, forensic provenance tracking,
+copyable technical values, and structured inspector panels detailing evidence-backed associations.
 """
 
 from datetime import datetime, timezone
@@ -18,6 +18,7 @@ from app.components.ui_cards import (
 from intelgraph.aging.lifecycle import AgingStatus, aging_engine
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.enrichment.otx import otx_client
+from intelgraph.indicators.types import detect_and_normalize_ioc
 from intelgraph.scoring.model import confidence_scorer
 
 
@@ -25,9 +26,9 @@ def render_explorer_page():
     st.markdown(
         """
     <div>
-        <h2>Indicator Explorer</h2>
+        <h2>Indicator Lookup</h2>
         <div class="ig-page-subtitle">
-            Observable search, forensic provenance tracking, and relational infrastructure correlation.
+            Search, inspect, and evaluate domain, IP, and payload indicators across verified intelligence collections.
         </div>
     </div>
     """,
@@ -35,83 +36,62 @@ def render_explorer_page():
     )
 
     db = get_active_db_manager()
-    include_sample = st.session_state.get("include_sample_data", False)
-    all_indicators = db.list_indicators(limit=1000, include_synthetic=include_sample)
-    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
+    all_indicators = db.list_indicators(limit=1000)
 
-    # Informative banner when sample data is displayed
-    if include_sample and all_indicators:
-        st.markdown(
-            """
-            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
-                <strong>Sample Data Mode Active:</strong> Displaying synthetic test indicators (RFC 5737 / RFC 2606). Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to view operational intelligence exclusively.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
+    # Empty State when database contains no indicators
     if not all_indicators:
-        with st.container(border=True, key="explorer-empty-card"):
-            empty_title = (
-                "No operational indicators in repository"
-                if not include_sample and synthetic_count > 0
-                else "No indicators in repository"
-            )
-            empty_desc = (
-                "IntelGraph is currently filtered to operational indicators. Import an authorized threat feed or enable sample test data in the sidebar."
-                if not include_sample and synthetic_count > 0
-                else "Import a threat intelligence feed to begin exploring indicators."
-            )
+        with st.container(border=True, key="lookup-empty-card"):
             st.markdown(
-                f"""
-                <div style="text-align: center; padding: 32px 16px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_title}</h3>
+                """
+                <div style="text-align: center; padding: 40px 20px;">
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No indicators in repository</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        {empty_desc}
+                        Import an authorized threat intelligence feed (CSV or JSON) to begin exploring indicators.
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if not include_sample and synthetic_count > 0:
-                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
-                with col_btn1:
-                    if st.button("Go to Data Import", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
-                with col_btn2:
-                    if st.button("View Sample Test Data", use_container_width=True):
-                        st.session_state["include_sample_data"] = True
-                        st.rerun()
-            else:
-                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-                with col_btn:
-                    if st.button("Go to Data Import", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button(
+                    "Go to Import Intelligence", type="primary", use_container_width=True, key="lookup_goto_import"
+                ):
+                    st.session_state["nav_page"] = "Import Intelligence"
+                    st.rerun()
         return
 
-    # Search and Filter Toolbar
-    with st.container(border=True, key="explorer-filter-card"):
-        c_search, c_type, c_fresh, c_conf = st.columns([2.2, 1.2, 1.2, 1.4])
+    # Prominent Search and Filter Toolbar
+    with st.container(border=True, key="lookup-filter-card"):
+        c_search, c_type, c_fresh, c_conf = st.columns([2.4, 1.2, 1.2, 1.2])
 
         with c_search:
             search_query = st.text_input(
-                "Filter Identifiers & Tags",
-                placeholder="Search domain, IP, hash, or tag...",
-                help="Case-insensitive lookup across normalized observables and tags.",
+                "Search Observable or Hash",
+                placeholder="Search domain, IPv4, IPv6, URL, MD5, SHA-1, SHA-256...",
+                help="Enter an exact indicator or partial string to locate matching threat intelligence.",
+                key="lookup_search_input",
             )
 
         with c_type:
-            type_options = ["All Types", "Domain", "IPv4", "IPv6", "MD5", "SHA-1", "SHA-256"]
-            selected_type = st.selectbox("Observable Class", type_options)
+            type_options = ["All Types", "Domain", "IPv4", "IPv6", "URL", "MD5", "SHA-1", "SHA-256"]
+            selected_type = st.selectbox("Observable Class", type_options, key="lookup_type_select")
 
         with c_fresh:
             fresh_options = ["All States", "Recently Observed", "Aging Observation", "Stale Observation"]
-            selected_fresh = st.selectbox("Lifecycle State", fresh_options)
+            selected_fresh = st.selectbox("Lifecycle State", fresh_options, key="lookup_fresh_select")
 
         with c_conf:
-            min_conf = st.slider("Min Confidence Rating", min_value=0, max_value=100, value=0, step=5)
+            min_conf = st.slider(
+                "Min Confidence", min_value=0, max_value=100, value=0, step=5, key="lookup_conf_slider"
+            )
+
+    # Syntax Validation Helper if search query is provided
+    detected_type = None
+    if search_query.strip():
+        valid_ioc, _, detected_ioc, _ = detect_and_normalize_ioc(search_query.strip())
+        if valid_ioc and detected_ioc:
+            detected_type = detected_ioc.value.upper()
 
     # Query matching indicators across full collection
     type_arg = selected_type.lower() if selected_type != "All Types" else None
@@ -121,7 +101,7 @@ def render_explorer_page():
     filtered = db.list_indicators(
         type_filter=type_arg,
         min_confidence=float(min_conf),
-        search_term=search_query,
+        search_term=search_query.strip() if search_query.strip() else None,
         limit=500,
     )
 
@@ -138,27 +118,44 @@ def render_explorer_page():
 
         filtered = [i for i in filtered if aging_engine.evaluate_indicator(i, as_of=now).status == target_status]
 
-    st.markdown(
-        f"<div style='color: #9BA3B8; font-size: 0.84rem; margin-bottom: 12px; font-weight: 500;'>"
-        f"Displaying <span class='ig-mono' style='color:#00E5A3;'>{len(filtered)}</span> matching indicator(s) in repository."
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
-    if not filtered:
-        render_empty_state(
-            title="No indicators matched search parameters",
-            description="Adjust your search query, widen confidence thresholds, or reset class filters to locate indicators.",
+    # Status Bar
+    if search_query.strip() and detected_type:
+        st.markdown(
+            f"<div style='color: #9BA3B8; font-size: 0.84rem; margin-bottom: 12px; font-weight: 500;'>"
+            f"Detected syntax: <span class='ig-badge ig-badge-domain'>{detected_type}</span> &bull; "
+            f"Displaying <span class='ig-mono' style='color:#00E5A3;'>{len(filtered)}</span> matching indicator(s)."
+            f"</div>",
+            unsafe_allow_html=True,
         )
+    else:
+        st.markdown(
+            f"<div style='color: #9BA3B8; font-size: 0.84rem; margin-bottom: 12px; font-weight: 500;'>"
+            f"Displaying <span class='ig-mono' style='color:#00E5A3;'>{len(filtered)}</span> matching indicator(s) in repository."
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+    # Empty Results
+    if not filtered:
+        if search_query.strip():
+            render_empty_state(
+                title=f"No intelligence found for '{search_query.strip()}'",
+                description="This observable is not currently present in the monitored repository. A lack of recorded observations indicates absence of collection, not confirmed benign status.",
+            )
+        else:
+            render_empty_state(
+                title="No indicators matched filter criteria",
+                description="Adjust your search parameters, widen confidence thresholds, or reset class filters to view indicators.",
+            )
         return
 
     # Two-column layout: Left = List Selector, Right = Contextual Inspector Panel
-    col_list, col_detail = st.columns([1.3, 1.7])
+    col_list, col_detail = st.columns([1.25, 1.75])
 
     with col_list:
-        with st.container(border=True, key="explorer-list-card"):
+        with st.container(border=True, key="lookup-list-card"):
             st.markdown(
-                "<div style='font-size: 0.78rem; font-weight: 600; text-transform: uppercase; color: #9BA3B8; margin-bottom: 8px;'>Select Indicator to Inspect</div>",
+                "<div style='font-size: 0.76rem; font-weight: 600; text-transform: uppercase; color: #9BA3B8; margin-bottom: 8px;'>Select Indicator to Inspect</div>",
                 unsafe_allow_html=True,
             )
 
@@ -167,7 +164,10 @@ def render_explorer_page():
                 for ind in filtered
             }
             selected_label = st.radio(
-                "Indicators", options=list(indicator_options.keys()), label_visibility="collapsed"
+                "Indicators",
+                options=list(indicator_options.keys()),
+                label_visibility="collapsed",
+                key="lookup_radio_selection",
             )
             selected_id = indicator_options[selected_label]
 
@@ -176,17 +176,19 @@ def render_explorer_page():
         if selected_ind:
             aging_res = aging_engine.evaluate_indicator(selected_ind, as_of=now)
             score_res = confidence_scorer.calculate_score(selected_ind, as_of=now)
+            relationships = db.get_relationships(selected_ind.id)
 
-            with st.container(border=True, key="explorer-detail-card"):
+            with st.container(border=True, key="lookup-detail-card"):
                 st.markdown(
                     f"""
                     <div style="margin-bottom: 14px;">
-                        <div style="font-size: 0.74rem; text-transform: uppercase; color: #656D84; font-weight: 600;">Normalized Observable</div>
+                        <div style="font-size: 0.72rem; text-transform: uppercase; color: #656D84; font-weight: 600;">Normalized Observable</div>
                         <div class="ig-mono" style="font-size: 1.15rem; font-weight: 600; color: #00E5A3; margin: 2px 0 8px 0; word-break: break-all;">{selected_ind.normalized_value}</div>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                             {get_type_badge(selected_ind.type)}
                             {get_aging_badge(aging_res.status, aging_res.days_since_last_seen if aging_res.days_since_last_seen is not None and aging_res.days_since_last_seen >= 0 else 0)}
                             {get_confidence_pill(score_res.score)}
+                            <span class="ig-badge ig-badge-domain">{len(relationships)} Connection(s)</span>
                         </div>
                     </div>
                     """,
@@ -223,15 +225,32 @@ def render_explorer_page():
                     unsafe_allow_html=True,
                 )
 
-                # Operational Context Callout
+                # Operational Guidance Callout
                 st.markdown(
                     f"""
-                    <div class="ig-callout ig-callout-review">
-                        <b>Operational Context:</b> {aging_res.operational_guidance}
+                    <div class="ig-callout ig-callout-info">
+                        <b>Operational Guidance:</b> {aging_res.operational_guidance}
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
+
+                # Cross-Navigation Actions
+                act_col1, act_col2 = st.columns(2)
+                with act_col1:
+                    if st.button(
+                        "View in Relationship Graph", use_container_width=True, key=f"btn_graph_{selected_ind.id}"
+                    ):
+                        st.session_state["nav_page"] = "Relationship Graph"
+                        st.session_state["graph_focus_id"] = selected_ind.id
+                        st.rerun()
+                with act_col2:
+                    if st.button(
+                        "View Evidence Assessment", use_container_width=True, key=f"btn_assess_{selected_ind.id}"
+                    ):
+                        st.session_state["nav_page"] = "Evidence Assessment"
+                        st.session_state["assess_selected_id"] = selected_ind.id
+                        st.rerun()
 
                 # Evidence & Provenance Section
                 st.markdown(
@@ -249,7 +268,6 @@ def render_explorer_page():
                     "<h4 style='color: #F0F3FA; font-size: 0.95rem; margin-top: 16px; margin-bottom: 6px;'>Correlated Infrastructure Relationships</h4>",
                     unsafe_allow_html=True,
                 )
-                relationships = db.get_relationships(selected_ind.id)
                 if relationships:
                     for rel in relationships:
                         is_src = rel["source_indicator_id"] == selected_ind.id
@@ -285,7 +303,7 @@ def render_explorer_page():
                                     {assoc_badge}
                                 </div>
                                 <div style="color: #9BA3B8; font-size: 0.76rem; margin-top: 3px;">
-                                    Evidence: {rel.get("description", "Explicit observation")} (Confidence: {rel.get("confidence", 50):.0f}%)
+                                    Evidence: {rel.get("description", "Documented relationship")} (Confidence: {rel.get("confidence", 50):.0f}%)
                                 </div>
                             </div>
                             """,
@@ -294,7 +312,7 @@ def render_explorer_page():
                 else:
                     st.caption("No explicit evidence-backed relationships attached to this indicator.")
 
-                # Optional On-Demand AlienVault OTX Threat Intelligence Enrichment
+                # Optional On-Demand Passive Threat Enrichment
                 st.markdown(
                     "<h4 style='color: #F0F3FA; font-size: 0.95rem; margin-top: 20px; margin-bottom: 6px;'>External Intelligence Enrichment (AlienVault OTX)</h4>",
                     unsafe_allow_html=True,

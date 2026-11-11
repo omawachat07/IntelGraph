@@ -1,5 +1,5 @@
 """
-Overview Page - IntelGraph Threat Intelligence Workbench.
+Dashboard Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M9.3 Public Product Edition).
 Presents verified repository metrics, observable class distribution,
 observational freshness lifecycles, and collection source coverage.
 """
@@ -20,7 +20,7 @@ def render_overview_page():
     <div>
         <h2>IntelGraph Dashboard</h2>
         <div class="ig-page-subtitle">
-            Your threat intelligence workspace at a glance.
+            Real-time visibility into monitored infrastructure, observable freshness, and reporting coverage.
         </div>
     </div>
     """,
@@ -28,65 +28,35 @@ def render_overview_page():
     )
 
     db = get_active_db_manager()
-    include_sample = st.session_state.get("include_sample_data", False)
-    indicators = db.list_indicators(limit=1000, include_synthetic=include_sample)
+    indicators = db.list_indicators(limit=1000)
     total_count = len(indicators)
-    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
 
-    # If sample data is active, show informative banner
-    if include_sample and total_count > 0:
-        st.markdown(
-            """
-            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
-                <strong>Sample Data Mode Active:</strong> Displaying synthetic test fixtures (RFC 5737 / RFC 2606) for workbench demonstration. Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to view operational intelligence exclusively.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    # Empty State when database contains no indicators under current scope
+    # First-Use Experience when database contains no indicators
     if total_count == 0:
-        with st.container(border=True, key="overview-empty-card"):
-            empty_msg = (
-                "No operational intelligence collected yet."
-                if not include_sample and synthetic_count > 0
-                else "No intelligence collected yet."
-            )
-            empty_desc = (
-                "IntelGraph is currently filtered to operational intelligence. You can import an authorized threat feed from the Data Import Center, or enable sample test data to evaluate workbench capabilities."
-                if not include_sample and synthetic_count > 0
-                else "Import an authorized threat intelligence feed to begin your investigation, or load test fixtures to explore observable correlations."
-            )
+        with st.container(border=True, key="dashboard-first-use-card"):
             st.markdown(
-                f"""
-                <div style="text-align: center; padding: 36px 16px;">
-                    <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 12px;">
+                """
+                <div style="text-align: center; padding: 48px 24px;">
+                    <div style="display: inline-block; width: 48px; height: 48px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 48px; font-size: 22px; color: #00E5A3; margin-bottom: 16px;">
                         ◎
                     </div>
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_msg}</h3>
-                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem; line-height: 1.5;">
-                        {empty_desc}
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA; font-size: 1.20rem;">No intelligence indicators collected yet</h3>
+                    <p style="color: #9BA3B8; max-width: 560px; margin: 0 auto 24px auto; font-size: 0.92rem; line-height: 1.6;">
+                        IntelGraph is ready to monitor and correlate adversary infrastructure. Ingest an authorized threat intelligence feed (CSV or JSON) or perform an ad-hoc indicator lookup to begin your investigation.
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if not include_sample and synthetic_count > 0:
-                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
-                with col_btn1:
-                    if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
-                with col_btn2:
-                    if st.button("View Sample Test Data", use_container_width=True):
-                        st.session_state["include_sample_data"] = True
-                        st.rerun()
-            else:
-                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-                with col_btn:
-                    if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
-                        st.session_state["nav_page"] = "Data Import"
-                        st.rerun()
+            col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
+            with col_btn1:
+                if st.button("Import Threat Feed", type="primary", use_container_width=True, key="dash_goto_import"):
+                    st.session_state["nav_page"] = "Import Intelligence"
+                    st.rerun()
+            with col_btn2:
+                if st.button("Lookup Indicator", use_container_width=True, key="dash_goto_lookup"):
+                    st.session_state["nav_page"] = "Indicator Lookup"
+                    st.rerun()
         return
 
     # Count by IOC types
@@ -104,7 +74,7 @@ def render_overview_page():
         assessment = aging_engine.evaluate_indicator(ind, as_of=now)
         aging_counts[assessment.status.value] += 1
 
-    time_span_str = "Collection period active"
+    time_span_str = "Active collection stream"
     if first_observed_list and last_observed_list:
         min_date = min(first_observed_list).strftime("%Y-%m-%d")
         max_date = max(last_observed_list).strftime("%Y-%m-%d")
@@ -117,14 +87,14 @@ def render_overview_page():
             title="Total Indicators",
             value=f"{total_count:,}",
             subtitle=time_span_str,
-            badge_text="Repository",
+            badge_text="Monitored",
             badge_class="ig-badge-domain",
         )
     with c2:
         render_metric_card(
             title="Domains",
             value=f"{domains_count:,}",
-            subtitle=f"{domains_count / total_count * 100:.1f}% of observables",
+            subtitle=f"{domains_count / total_count * 100:.1f}% of infrastructure",
             badge_text="DNS / Host",
             badge_class="ig-badge-domain",
         )
@@ -149,10 +119,10 @@ def render_overview_page():
     col_fresh, col_sources = st.columns([1, 1])
 
     with col_fresh:
-        with st.container(border=True, key="overview-freshness-card"):
+        with st.container(border=True, key="dashboard-freshness-card"):
             st.markdown("### Observational Freshness Lifecycle")
             st.caption(
-                "Freshness measures observation recency, not confirmed maliciousness. Aging or dormant assets may remain active adversary infrastructure."
+                "Freshness measures observation recency, not confirmed maliciousness. Aging assets may remain active adversary infrastructure."
             )
 
             fresh_df = pd.DataFrame(
@@ -183,8 +153,8 @@ def render_overview_page():
             st.table(fresh_df)
 
     with col_sources:
-        with st.container(border=True, key="overview-source-coverage-card"):
-            st.markdown("### Source Intelligence Coverage")
+        with st.container(border=True, key="dashboard-source-coverage-card"):
+            st.markdown("### Reporting Source Coverage")
             st.caption(
                 "Reporting entities contributing observations. Distinct feed names do not guarantee source independence without lineage verification."
             )
@@ -217,7 +187,7 @@ def render_overview_page():
                 st.caption("No distinct reporting sources recorded.")
 
     # Full-Width Section: Recent Intelligence Observations
-    with st.container(border=True, key="overview-recent-observations-card"):
+    with st.container(border=True, key="dashboard-recent-observations-card"):
         st.markdown("### Recent Intelligence Observations")
         st.caption("Chronological stream of observed indicators with explicit source attribution.")
 
@@ -236,7 +206,7 @@ def render_overview_page():
                         "Source Reference": obs.source_ref or "-",
                         "Observation Time": obs_time_str,
                         "Freshness State": assessment.status_label,
-                        "Evidence Summary": obs.evidence_description or "General observation telemetry",
+                        "Evidence Summary": obs.evidence_description or "Documented observation telemetry",
                     }
                 )
 
@@ -248,18 +218,18 @@ def render_overview_page():
     # Full-Width Section: Batch Ingestion Audit Log (Only shown when history exists)
     history = db.get_import_history(limit=5)
     if history:
-        with st.container(border=True, key="overview-import-history-card"):
-            st.markdown("### Batch Ingestion Audit Log")
+        with st.container(border=True, key="dashboard-import-history-card"):
+            st.markdown("### Recent Feed Ingestion Activity")
             st.caption("Historical log of feed imports with validation outcomes and deduplication counts.")
 
             hist_df = pd.DataFrame(
                 [
                     {
-                        "Batch Identifier": h["filename"],
-                        "Accepted": h["accepted_records"],
+                        "Feed / Batch Identifier": h["filename"],
+                        "Accepted Records": h["accepted_records"],
                         "Duplicates Merged": h["duplicate_records"],
                         "Rejected": h["rejected_records"],
-                        "Import Timestamp": h["imported_at"][:19].replace("T", " ") + " UTC",
+                        "Ingestion Time": h["imported_at"][:19].replace("T", " ") + " UTC",
                     }
                 ]
                 for h in history

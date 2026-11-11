@@ -1,26 +1,12 @@
 """
-IntelGraph Design System - Dark Graphite Theme Stylesheet.
-Implements a coherent, professional threat intelligence and IOC relationship workbench aesthetic:
-- Palette:
-  - Canvas: #0D0F14 (Deep graphite)
-  - Surface: #161922 (Card and container background)
-  - Surface Elevated: #1E2230 (Hover, active, modal, inspector panels)
-  - Surface Secondary: #13161F (Nested cards, code blocks)
-  - Sidebar: #12141C (Left navigation sidebar)
-  - Sidebar Active: #1E2436 (Active route)
-  - Accent: #00E5A3 (Electric mint primary highlight)
-  - Accent Hover: #00C78E (Primary button hover)
-  - Borders: #252B3D (Subtle card border)
-  - Borders Subtle: #1D2230 (Nested divider)
-  - Primary Text: #F0F3FA (Crisp high-contrast silver-white)
-  - Secondary Text: #9BA3B8 (Readable cool-neutral explanations)
-  - Muted Text: #656D84 (Timestamps, hashes, metadata)
-  - Critical / Error: #EF4444
-  - Warning / Review: #E5A83B
-  - Positive / Verified: #00E5A3
-  - Informational / Slate: #38BDF8
-- Typography: Scoped IBM Plex Sans for interface text, IBM Plex Mono for observables and hashes.
-- Icon Preservation: Preserves Google Material Symbols/Icons font for Streamlit controls and DataFrames.
+IntelGraph Design System - Dark Graphite Theme Stylesheet (M9.3 Public Product Edition).
+Authoritative implementation of DESIGN.md specifications and Floating UI principles:
+- Surface Palette: #0D0F14 (Canvas), #161922 (Surface), #1E2230 (Elevated), #13161F (Subtle)
+- Accent: #00E5A3 (Electric Mint primary highlight), #00C78E (Hover)
+- Borders: #252B3D (Primary), #1D2230 (Subtle)
+- Text: #F0F3FA (Crisp high-contrast primary), #9BA3B8 (Readable secondary), #656D84 (Muted)
+- Floating UI: Popovers, dialogs, dropdowns, tooltips at z-index 99999 with viewport containment
+- Material Symbol & Icon Font Protection: Prevents ligature degradation
 """
 
 CUSTOM_CSS = """
@@ -28,11 +14,15 @@ CUSTOM_CSS = """
 /* Import IBM Plex Sans & IBM Plex Mono fonts */
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
 
-/* Base Canvas & Scoped Typography (NEVER apply font-family globally to generic spans or labels) */
+/* =============================================================================
+   1. Base Canvas & Global Resets
+   ============================================================================= */
 html, body, .stApp, [data-testid="stAppViewContainer"] {
     background-color: #0D0F14 !important;
     color: #F0F3FA !important;
     font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 [data-testid="stHeader"] {
@@ -40,15 +30,55 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {
     backdrop-filter: blur(8px);
 }
 
-/* Scoped Typography for Text & Headings */
+/* =============================================================================
+   2. Typography Discipline
+   ============================================================================= */
 h1, h2, h3, h4, h5, h6,
 .stMarkdown p, .stText, .ig-text {
     font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: #F0F3FA;
 }
 
-/* PRESERVE STREAMLIT AND BASEWEB MATERIAL SYMBOLS & ICONS
-   Do NOT override font-family on icons or data-testid="stIcon" */
+h2 {
+    font-size: 1.35rem !important;
+    font-weight: 700 !important;
+    margin-bottom: 4px !important;
+    letter-spacing: -0.01em;
+}
+
+h3 {
+    font-size: 1.05rem !important;
+    font-weight: 600 !important;
+    margin-bottom: 4px !important;
+}
+
+.ig-page-subtitle {
+    font-size: 0.88rem;
+    color: #9BA3B8;
+    margin-bottom: 18px;
+    line-height: 1.45;
+}
+
+/* Monospace overrides for observables, hashes, and identifiers */
+code, pre, .ig-mono, span[data-testid="stCode"] {
+    font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace !important;
+    font-size: 0.84rem !important;
+    letter-spacing: -0.01em;
+}
+
+code {
+    background-color: #13161F !important;
+    color: #00E5A3 !important;
+    border: 1px solid #252B3D !important;
+    border-radius: 3px !important;
+    padding: 2px 6px !important;
+    user-select: all !important;
+    word-break: break-all !important;
+}
+
+/* =============================================================================
+   3. Material Symbols & Icons Preservation (Floating UI Guard)
+   ============================================================================= */
 [data-testid*="stIcon"],
 [data-testid="stIconMaterial"],
 .material-symbols-rounded,
@@ -70,24 +100,9 @@ div[data-testid="stDataFrame"] span[class*="material-symbols"],
     -webkit-font-smoothing: antialiased !important;
 }
 
-/* Monospace overrides for technical observables, hashes, and code */
-code, pre, .ig-mono, span[data-testid="stCode"] {
-    font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace !important;
-    font-size: 0.84rem !important;
-    letter-spacing: -0.01em;
-}
-
-code {
-    background-color: #13161F !important;
-    color: #00E5A3 !important;
-    border: 1px solid #252B3D !important;
-    border-radius: 3px !important;
-    padding: 2px 6px !important;
-    user-select: all !important;
-    word-break: break-all !important;
-}
-
-/* Sidebar Navigation */
+/* =============================================================================
+   4. Sidebar & Public Navigation
+   ============================================================================= */
 section[data-testid="stSidebar"] {
     background-color: #12141C !important;
     border-right: 1px solid #252B3D !important;
@@ -98,7 +113,7 @@ section[data-testid="stSidebar"] .stRadio > label {
 }
 
 section[data-testid="stSidebar"] .stRadio > div {
-    gap: 4px;
+    gap: 3px;
 }
 
 section[data-testid="stSidebar"] .stRadio > div > label {
@@ -157,15 +172,17 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 }
 
 .ig-sidebar-sub {
-    font-size: 0.72rem;
+    font-size: 0.70rem;
     color: #656D84;
     font-weight: 600;
     margin-top: 6px;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
 }
 
-/* Streamlit Native Keyed Containers (st.container(border=True, key=...)) */
+/* =============================================================================
+   5. Keyed Containers & Card Surfaces
+   ============================================================================= */
 [data-testid="stVerticalBlockBorderWrapper"] {
     border-color: #252B3D !important;
     background-color: #161922 !important;
@@ -177,7 +194,6 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     background-color: #161922 !important;
 }
 
-/* Intelligence Surface Cards (for self-contained HTML elements) */
 .ig-card {
     background-color: #161922;
     border: 1px solid #252B3D;
@@ -191,7 +207,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     border: 1px solid #252B3D;
     border-radius: 6px;
     padding: 14px 16px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 /* Metric Cards */
@@ -230,7 +246,9 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     margin-top: 4px;
 }
 
-/* Semantic Badges */
+/* =============================================================================
+   6. Semantic Badges & Confidence Pills
+   ============================================================================= */
 .ig-badge {
     display: inline-block;
     padding: 2px 8px;
@@ -242,23 +260,20 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     white-space: nowrap;
 }
 
-/* Type Badges */
 .ig-badge-domain { background-color: rgba(56, 189, 248, 0.12); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.32); }
 .ig-badge-ipv4 { background-color: rgba(0, 229, 163, 0.12); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.32); }
 .ig-badge-ipv6 { background-color: rgba(129, 140, 248, 0.12); color: #818CF8; border: 1px solid rgba(129, 140, 248, 0.32); }
 .ig-badge-hash { background-color: rgba(229, 168, 59, 0.12); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.32); }
 
-/* Lifecycle & Aging Badges */
 .ig-badge-active { background-color: rgba(0, 229, 163, 0.12); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.32); }
 .ig-badge-aging { background-color: rgba(229, 168, 59, 0.12); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.32); }
 .ig-badge-stale { background-color: rgba(101, 109, 132, 0.16); color: #9BA3B8; border: 1px solid rgba(101, 109, 132, 0.32); }
 
-/* Confidence Assessment Pills */
 .ig-conf-pill {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 0.76rem;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 0.74rem;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 3px;
     display: inline-block;
 }
@@ -266,7 +281,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 .ig-conf-med { background-color: rgba(229, 168, 59, 0.14); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.35); }
 .ig-conf-low { background-color: rgba(239, 68, 68, 0.14); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.35); }
 
-/* Notice and Guardrail Callouts */
+/* Callout Notices */
 .ig-callout {
     border-left: 3px solid #00E5A3;
     background-color: #13161F;
@@ -279,56 +294,12 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     color: #F0F3FA;
     margin: 10px 0;
 }
+.ig-callout-warning { border-left-color: #E5A83B; background-color: rgba(229, 168, 59, 0.08); }
+.ig-callout-info { border-left-color: #38BDF8; background-color: rgba(56, 189, 248, 0.08); }
 
-.ig-callout-warning,
-.ig-callout-review {
-    border-left-color: #E5A83B;
-    background-color: rgba(229, 168, 59, 0.08);
-}
-
-.ig-callout-positive {
-    border-left-color: #00E5A3;
-    background-color: rgba(0, 229, 163, 0.08);
-}
-
-.ig-callout-info {
-    border-left-color: #38BDF8;
-    background-color: rgba(56, 189, 248, 0.08);
-}
-
-/* Streamlit Button Restyling */
-.stButton > button {
-    background-color: #161922 !important;
-    border: 1px solid #252B3D !important;
-    color: #F0F3FA !important;
-    border-radius: 4px !important;
-    font-size: 0.84rem !important;
-    font-weight: 500 !important;
-    padding: 7px 16px !important;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
-}
-
-.stButton > button:hover {
-    background-color: #1E2230 !important;
-    border-color: #00E5A3 !important;
-    color: #00E5A3 !important;
-}
-
-/* Primary Action Buttons */
-.stButton > button[kind="primary"] {
-    background-color: #00E5A3 !important;
-    border: 1px solid #00C78E !important;
-    color: #0D0F14 !important;
-    font-weight: 600 !important;
-}
-
-.stButton > button[kind="primary"]:hover {
-    background-color: #00C78E !important;
-    border-color: #00AB79 !important;
-    color: #0D0F14 !important;
-}
-
-/* Form Controls, Inputs & Selectors (Scoped without wildcard descendant selectors) */
+/* =============================================================================
+   7. Form Controls, Inputs & Search Fields
+   ============================================================================= */
 input, textarea {
     background-color: #13161F !important;
     color: #F0F3FA !important;
@@ -347,14 +318,25 @@ input, textarea {
     color: #F0F3FA !important;
 }
 
-/* BaseWeb Popover / Dropdown Menu / DataFrame Column Menu */
+/* Accessible Keyboard Focus Ring */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid #00E5A3 !important;
+    outline-offset: 2px !important;
+}
+
+/* =============================================================================
+   8. Floating UI: Popovers, Menus, Dialogs & Modals
+   ============================================================================= */
 [data-baseweb="popover"],
 [data-baseweb="menu"],
-div[role="listbox"] {
+div[role="listbox"],
+[data-testid="stPopoverBody"] {
     z-index: 99999 !important;
     background-color: #1E2230 !important;
     border: 1px solid #252B3D !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+    border-radius: 6px !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
+    max-width: 90vw !important;
 }
 
 [data-baseweb="popover"] li,
@@ -369,14 +351,56 @@ div[role="option"]:hover {
     color: #00E5A3 !important;
 }
 
-/* Streamlit DataFrames */
+/* Dialog / Modal Container */
+[data-testid="stModal"] > div {
+    background-color: #161922 !important;
+    border: 1px solid #252B3D !important;
+    border-radius: 8px !important;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* =============================================================================
+   9. Buttons & Actions
+   ============================================================================= */
+.stButton > button {
+    background-color: #161922 !important;
+    border: 1px solid #252B3D !important;
+    color: #F0F3FA !important;
+    border-radius: 4px !important;
+    font-size: 0.84rem !important;
+    font-weight: 500 !important;
+    padding: 7px 16px !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+}
+
+.stButton > button:hover {
+    background-color: #1E2230 !important;
+    border-color: #00E5A3 !important;
+    color: #00E5A3 !important;
+}
+
+.stButton > button[kind="primary"] {
+    background-color: #00E5A3 !important;
+    border: 1px solid #00C78E !important;
+    color: #0D0F14 !important;
+    font-weight: 600 !important;
+}
+
+.stButton > button[kind="primary"]:hover {
+    background-color: #00C78E !important;
+    border-color: #00AB79 !important;
+    color: #0D0F14 !important;
+}
+
+/* =============================================================================
+   10. Tables & DataFrames
+   ============================================================================= */
 div[data-testid="stDataFrame"] {
     border: 1px solid #252B3D !important;
     border-radius: 4px !important;
     background-color: #161922 !important;
 }
 
-/* Streamlit Static Table Styling */
 table {
     width: 100%;
     border-collapse: collapse;
@@ -407,37 +431,6 @@ table tr:hover td {
     background-color: rgba(30, 36, 54, 0.3) !important;
 }
 
-/* Headers */
-h2 {
-    font-size: 1.35rem !important;
-    margin-bottom: 4px !important;
-}
-
-h3 {
-    font-size: 1.08rem !important;
-    margin-bottom: 4px !important;
-}
-
-/* Page subtitle */
-.ig-page-subtitle {
-    font-size: 0.88rem;
-    color: #9BA3B8;
-    margin-bottom: 18px;
-}
-
-/* Captions */
-.stCaption, [data-testid="stCaptionContainer"] {
-    color: #9BA3B8 !important;
-    font-size: 0.80rem !important;
-}
-
-/* Accessibility: Keyboard focus and outline */
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
-    outline: 2px solid #00E5A3 !important;
-    outline-offset: 2px !important;
-}
-
-/* Horizontal Dividers */
 hr {
     border: 0;
     border-top: 1px solid #252B3D;
