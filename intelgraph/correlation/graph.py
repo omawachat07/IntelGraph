@@ -197,8 +197,8 @@ class IntelligenceGraph:
             rel_type = rel["relationship_type"]
             raw_class = rel.get("association_class")
 
-            # If unannotated or default, infer based on semantic relationship type
-            if not raw_class or raw_class == "LEGACY_UNVERIFIED":
+            # If unannotated, infer based on semantic relationship type; otherwise preserve explicit class
+            if not raw_class:
                 if rel_type in ("associated-with", "related-to", "co-located-with", "inferred", "attributed-to"):
                     assoc_class = "ANALYTICAL_HYPOTHESIS"
                 elif rel_type in ("corroborates", "corroborated-by"):

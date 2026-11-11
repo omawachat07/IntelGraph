@@ -55,6 +55,12 @@ class IndicatorRecord(BaseModel):
     )
     observation_count: int = 1
     confidence_score: float = Field(default=50.0, ge=0.0, le=100.0)
+    asserted_confidence: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Explicit creator certainty in the exported assertion (STIX confidence), or None if unasserted",
+    )
     tags: list[str] = Field(default_factory=list)
     is_synthetic: bool = False
     observations: list[Observation] = Field(default_factory=list)

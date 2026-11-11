@@ -2,6 +2,19 @@
 STIX 2.1 Threat Intelligence Export Engine.
 Serializes validated indicators, explicit relationships, and source provenance into
 RFC-compliant OASIS STIX 2.1 bundles using the official stix2 library.
+
+STIX 2.1 Confidence Semantics & Mapping:
+---------------------------------------
+- Standard STIX 2.1 'confidence' (integer 0-100) represents the creator's confidence
+  in the absolute correctness of the assertion.
+- IntelGraph heuristic scores represent dynamic Evidence Confidence (sufficiency of
+  observations, multi-source corroboration, and temporal recency). They do NOT represent
+  probability of maliciousness, compromise, or confirmed threat status.
+- To prevent semantic distortion, standard STIX 'confidence' is only populated when an
+  explicit creator assertion exists (e.g. asserted_confidence). Otherwise, standard
+  'confidence' is omitted from SDOs in accordance with the STIX 2.1 specification.
+- The dynamic calculated heuristic score is transparently exported in the custom property
+  'x_intelgraph_evidence_score', alongside 'x_intelgraph_rating_tier'.
 """
 
 import re
@@ -15,6 +28,7 @@ from intelgraph.config import config
 from intelgraph.indicators.models import IndicatorRecord
 from intelgraph.indicators.types import IOCType
 from intelgraph.logging_config import logger
+from intelgraph.scoring.model import confidence_scorer
 
 
 def build_stix_pattern(ioc_type: IOCType, value: str) -> str:
@@ -132,11 +146,15 @@ class STIXExporter:
                 if not primary_created_by_ref and obs.source_name in source_identity_map:
                     primary_created_by_ref = source_identity_map[obs.source_name]
 
-            score_int = int(round(ind.confidence_score))
+            # Dynamic Heuristic Evidence Assessment (never silently fall back to default stored 50.0)
+            assessment = confidence_scorer.calculate_score(ind)
+            calculated_score = float(round(assessment.score, 2))
+
             desc = (
                 f"IntelGraph indicator record with {ind.observation_count} observation(s). "
-                f"Confidence ({score_int}/100) derived from IntelGraph heuristic assessment; "
-                f"represents evidence consistency and corroboration, not verified adversary attribution.{timing_note}"
+                f"Evidence Corroboration Rating: {calculated_score:.1f}/100 ({assessment.rating_tier}). "
+                f"IntelGraph Evidence Confidence evaluates reporting reliability, multi-source corroboration, and recency; "
+                f"it does not represent probability of maliciousness, compromise, or an automated blocking threshold.{timing_note}"
             )
 
             # Construct STIX Indicator
@@ -147,15 +165,21 @@ class STIXExporter:
                 "pattern_type": "stix",
                 "pattern_version": "2.1",
                 "valid_from": stix_valid_from,
-                "confidence": score_int,
                 "labels": ind.tags if ind.tags else ["threat-intel"],
                 "allow_custom": True,
                 "custom_properties": {
-                    "x_intelgraph_evidence_score": float(round(ind.confidence_score, 2)),
+                    "x_intelgraph_evidence_score": calculated_score,
+                    "x_intelgraph_rating_tier": assessment.rating_tier,
                     "x_intelgraph_observation_count": ind.observation_count,
                     "x_intelgraph_synthetic": bool(ind.is_synthetic),
                 },
             }
+
+            # Semantics: Only populate standard STIX confidence if explicitly asserted by creator/analyst;
+            # otherwise omit standard confidence in favor of x_intelgraph_evidence_score.
+            if hasattr(ind, "asserted_confidence") and ind.asserted_confidence is not None:
+                kwargs["confidence"] = int(ind.asserted_confidence)
+
             if primary_created_by_ref:
                 kwargs["created_by_ref"] = primary_created_by_ref
             if ext_refs:
@@ -187,13 +211,16 @@ class STIXExporter:
                             "target_ref": stix_tgt_id,
                             "relationship_type": stix_rel_type,
                             "description": rel_desc,
-                            "confidence": int(round(float(rel.get("confidence", 50.0)))),
                             "allow_custom": True,
                             "custom_properties": {
                                 "x_intelgraph_association_class": rel.get("association_class", "DIRECT_EVIDENCE"),
                                 "x_intelgraph_synthetic": bool(rel.get("is_synthetic", False)),
                             },
                         }
+                        # Only populate standard confidence on relationship if explicitly asserted
+                        if "asserted_confidence" in rel and rel["asserted_confidence"] is not None:
+                            rel_kwargs["confidence"] = int(rel["asserted_confidence"])
+
                         if rel.get("source_ref"):
                             rel_kwargs["external_references"] = [
                                 stix2.ExternalReference(

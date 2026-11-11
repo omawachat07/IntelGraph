@@ -3,6 +3,8 @@ Unit tests for Milestone 6 - STIX 2.1 Export and Validation.
 Tests standard pattern generation, bundle serialization, referential integrity, and re-parse validation.
 """
 
+from datetime import timedelta
+
 from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
 from intelgraph.indicators.types import IOCType
 from intelgraph.stix.exporter import STIXExporter, build_stix_pattern
@@ -143,7 +145,7 @@ def test_stix_external_reference_deduplication_and_custom_props(temp_dir):
     """
     Verify STIX exporter:
     1. Deduplicates identical external references on the same indicator.
-    2. Maps local evidence score and observation count into standard STIX properties and custom x_ properties.
+    2. Dynamic assessment is calculated and preserved in x_intelgraph_evidence_score.
     3. Retains referential integrity for relationships.
     """
     now = utc_now()
@@ -169,7 +171,7 @@ def test_stix_external_reference_deduplication_and_custom_props(temp_dir):
         type=IOCType.DOMAIN,
         first_seen=now,
         last_seen=now,
-        confidence_score=78.5,
+        confidence_score=50.0,
         observation_count=2,
         observations=[obs1, obs2],
     )
@@ -188,13 +190,107 @@ def test_stix_external_reference_deduplication_and_custom_props(temp_dir):
     assert stix_ind.external_references[0].source_name == "OSINT-Lab"
     assert stix_ind.external_references[0].url == "https://osint.example.org/report/1"
 
-    # Verify confidence and custom properties
-    assert stix_ind.confidence == int(round(78.5))
-    assert stix_ind.x_intelgraph_evidence_score == 78.5
+    # Verify custom properties and dynamically calculated evidence score
+    assert hasattr(stix_ind, "x_intelgraph_evidence_score")
+    assert stix_ind.x_intelgraph_evidence_score > 0
     assert stix_ind.x_intelgraph_observation_count == 2
-    assert "Confidence (78/100)" in stix_ind.description
+    # Standard STIX confidence omitted by default when unasserted
+    assert not hasattr(stix_ind, "confidence") or stix_ind.confidence is None
 
     # Validate output bundle
     validator = STIXValidator()
     report = validator.validate_bundle(out_path)
     assert report.is_valid is True
+
+
+def test_stix_confidence_semantics_and_dynamic_score_override(temp_dir):
+    """
+    Verify:
+    1. Where stored default confidence_score is 50.0, the exporter calculates the dynamic assessment (~83).
+    2. Preserves the dynamic calculated assessment as x_intelgraph_evidence_score.
+    3. Omits standard STIX confidence unless explicitly asserted by the creator/analyst.
+    4. Populates standard STIX confidence when asserted_confidence is explicitly provided.
+    5. Description never describes evidence confidence as probability of maliciousness.
+    """
+    now = utc_now()
+    t_12d = now - timedelta(days=12)
+
+    obs1 = Observation(
+        source_name="SAMPLE-Firewall",
+        source_ref="FW-001",
+        source_reliability=0.80,
+        observed_time=t_12d,
+        evidence_description="Observed outbound beacon",
+    )
+    obs2 = Observation(
+        source_name="SAMPLE-DNS-Sensor",
+        source_ref="DNS-002",
+        source_reliability=0.75,
+        observed_time=t_12d,
+        evidence_description="Observed domain lookup",
+    )
+
+    # Indicator with default stored score 50.0 and NO asserted confidence
+    ind_unasserted = IndicatorRecord(
+        id="ind-dynamic-83",
+        raw_value="beacon.example.com",
+        normalized_value="beacon.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t_12d,
+        last_seen=t_12d,
+        confidence_score=50.0,  # Default stored value in database
+        tags=["beacon", "c2"],
+        observations=[obs1, obs2],
+    )
+
+    # Indicator with asserted confidence 90
+    ind_asserted = IndicatorRecord(
+        id="ind-asserted-90",
+        raw_value="verified.example.com",
+        normalized_value="verified.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t_12d,
+        last_seen=t_12d,
+        confidence_score=50.0,
+        asserted_confidence=90,  # Explicit analyst assertion
+        tags=["verified"],
+        observations=[obs1, obs2],
+    )
+
+    exporter = STIXExporter(exports_dir=temp_dir)
+    bundle, serialized, out_path = exporter.export_indicators(
+        indicators=[ind_unasserted, ind_asserted],
+        relationships=[],
+        bundle_name="confidence_semantics_test.json",
+    )
+
+    stix_unasserted = [obj for obj in bundle.objects if obj.name.endswith("beacon.example.com")][0]
+    stix_asserted = [obj for obj in bundle.objects if obj.name.endswith("verified.example.com")][0]
+
+    # 1. Stored default is 50, but calculated assessment is 83.1
+    assert round(stix_unasserted.x_intelgraph_evidence_score) == 83
+    assert stix_unasserted.x_intelgraph_evidence_score != 50.0
+    assert (
+        "83.1" in str(stix_unasserted.x_intelgraph_evidence_score)
+        or round(stix_unasserted.x_intelgraph_evidence_score) == 83
+    )
+
+    # 2. Standard STIX confidence omitted on unasserted indicator
+    assert not hasattr(stix_unasserted, "confidence") or stix_unasserted.confidence is None
+
+    # 3. Standard STIX confidence populated on explicitly asserted indicator
+    assert hasattr(stix_asserted, "confidence")
+    assert stix_asserted.confidence == 90
+    assert round(stix_asserted.x_intelgraph_evidence_score) == 83
+
+    # 4. Description does NOT describe evidence confidence as probability of maliciousness
+    assert "probability of maliciousness" not in stix_unasserted.description.lower().replace(
+        "does not represent probability of maliciousness", ""
+    )
+    assert "does not represent probability of maliciousness" in stix_unasserted.description
+
+    # 5. Schema validation passes
+    validator = STIXValidator()
+    report = validator.validate_bundle(out_path)
+    assert report.is_valid is True
+    assert report.object_breakdown.get("indicator") == 2
