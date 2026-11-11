@@ -4,16 +4,15 @@ Validates the complete threat intelligence lifecycle:
 Ingestion -> Normalization -> Persistence -> Provenance -> Scoring -> Graph Correlation -> STIX 2.1 Export & Re-Validation.
 """
 
-from pathlib import Path
 from datetime import datetime, timezone
-from intelgraph.config import IntelGraphConfig
-from intelgraph.indicators.types import IOCType
-from intelgraph.ingestion.parser import IngestionEngine
-from intelgraph.database.repository import DatabaseManager
-from intelgraph.scoring.model import ConfidenceScorer
+from pathlib import Path
+
 from intelgraph.aging.lifecycle import IndicatorAgingEngine
 from intelgraph.correlation.graph import IntelligenceGraph
 from intelgraph.correlation.seeder import seed_synthetic_relationships
+from intelgraph.database.repository import DatabaseManager
+from intelgraph.ingestion.parser import IngestionEngine
+from intelgraph.scoring.model import ConfidenceScorer
 from intelgraph.stix.exporter import STIXExporter
 from intelgraph.stix.validator import STIXValidator
 

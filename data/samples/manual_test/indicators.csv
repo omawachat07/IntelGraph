@@ -1,0 +1,6 @@
+indicator,type,source,reliability,observed_time,evidence_description,tags
+exfil-drop.example.net,domain,Sensor-Alpha,0.75,2026-10-15T08:30:00Z,HTTP POST exfiltration endpoint observed in sandbox logs,c2;exfil;rfc2606
+203.0.113.88,ipv4,Perimeter-Firewall,0.85,2026-10-16T12:00:00Z,Outbound SSH brute force probe against test boundary,scanner;bruteforce;rfc5737
+2001:db8:85a3::8a2e:370:7334,ipv6,Telemetry-Probe,0.90,2026-10-17T14:15:00Z,Repeated port scan targeting test honeypot listener,honeypot;scan;rfc3849
+098f6bcd4621d373cade4e832627b4f6,md5,Endpoint-Agent,0.80,2026-10-18T09:45:00Z,MD5 hash of test binary artifact discovered in temp directory,dropper;test;hash
+3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855f,sha256,AV-Telemetry,0.90,2026-10-19T17:00:00Z,SHA-256 signature of simulated ransomware note generator,ransomware;test;sha256

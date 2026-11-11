@@ -1,0 +1,34 @@
+[
+  {
+    "source_val": "c2-beacon.example.com",
+    "target_val": "192.0.2.10",
+    "relationship_type": "resolves-to",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "DNS A record resolution observed during sandbox network execution",
+    "confidence": 95.0
+  },
+  {
+    "source_val": "phish-portal.example.org",
+    "target_val": "44d88612fea8a8f36de82e1278abb02f",
+    "relationship_type": "drops-file",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "Dropper payload HTTP download captured by perimeter honeypot",
+    "confidence": 95.0
+  },
+  {
+    "source_val": "c2-beacon.example.com",
+    "target_val": "phish-portal.example.org",
+    "relationship_type": "associated-with",
+    "association_class": "ANALYTICAL_HYPOTHESIS",
+    "description": "Shared SSL certificate issuer and registration registrar observed by analyst",
+    "confidence": 70.0
+  },
+  {
+    "source_val": "44d88612fea8a8f36de82e1278abb02f",
+    "target_val": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+    "relationship_type": "drops-file",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "Second-stage payload dropped upon initial binary execution",
+    "confidence": 98.0
+  }
+]

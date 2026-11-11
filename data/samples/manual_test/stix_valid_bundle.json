@@ -1,0 +1,58 @@
+{
+  "type": "bundle",
+  "id": "bundle--8e7f8272-bfb2-4d56-b076-78ff952f4115",
+  "objects": [
+    {
+      "type": "identity",
+      "spec_version": "2.1",
+      "id": "identity--b35c05c6-7788-4444-a901-213123123123",
+      "created": "2026-10-20T00:00:00.000Z",
+      "modified": "2026-10-20T00:00:00.000Z",
+      "name": "Boundary-Sensor-A",
+      "identity_class": "system",
+      "description": "Perimeter network monitoring sensor"
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--d811b73e-be0d-451e-8f47-9759495758d4",
+      "created": "2026-10-20T10:30:00.000Z",
+      "modified": "2026-10-20T10:30:00.000Z",
+      "name": "DOMAIN - c2-beacon.example.com",
+      "description": "IntelGraph indicator record with 1 observation(s). Confidence (85/100) derived from IntelGraph heuristic assessment.",
+      "pattern": "[domain-name:value = 'c2-beacon.example.com']",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "2026-10-20T10:30:00Z",
+      "confidence": 85,
+      "created_by_ref": "identity--b35c05c6-7788-4444-a901-213123123123",
+      "labels": ["c2", "beacon", "rfc2606"]
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--12345678-be0d-451e-8f47-9759495758d4",
+      "created": "2026-10-22T08:15:00.000Z",
+      "modified": "2026-10-22T08:15:00.000Z",
+      "name": "IPV4 - 192.0.2.10",
+      "description": "IntelGraph indicator record with 1 observation(s). Confidence (90/100) derived from IntelGraph heuristic assessment.",
+      "pattern": "[ipv4-addr:value = '192.0.2.10']",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "2026-10-22T08:15:00Z",
+      "confidence": 90,
+      "labels": ["scanner", "rfc5737"]
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--44444444-be0d-451e-8f47-9759495758d4",
+      "created": "2026-10-22T10:00:00.000Z",
+      "modified": "2026-10-22T10:00:00.000Z",
+      "source_ref": "indicator--d811b73e-be0d-451e-8f47-9759495758d4",
+      "target_ref": "indicator--12345678-be0d-451e-8f47-9759495758d4",
+      "relationship_type": "resolves-to",
+      "description": "DNS A record resolution observed during sandbox execution"
+    }
+  ]
+}

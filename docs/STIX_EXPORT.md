@@ -22,16 +22,16 @@ IntelGraph indicators are mapped into standard STIX 2.1 Domain Objects (SDOs) us
 ## 2. STIX Indicator Properties
 
 Each generated `indicator` object preserves:
-- `id`: Deterministic UUID formatted identifier `indicator--<uuid>`.
+- `id`: UUID formatted identifier `indicator--<uuid>`.
 - `spec_version`: Explicitly set to `"2.1"`.
 - `pattern`: Exact RFC-compliant observable pattern string.
 - `pattern_type`: Set to `"stix"`.
 - `pattern_version`: Set to `"2.1"`.
-- `valid_from`: UTC timestamp matching the indicator's `first_seen`.
-- `confidence`: Heuristic score integer ($0 - 100$).
-- `labels`: Merged classification tags (e.g., `["c2", "cobalt-strike"]`).
+- `valid_from`: UTC timestamp matching the indicator's `first_seen`. If `first_seen` is undated, set to record ingestion creation time with explicit documentation in `description`.
+- `confidence`: Heuristic score integer ($0 - 100$). The description explicitly documents: *"Confidence derived from IntelGraph heuristic assessment; represents evidence consistency and corroboration, not verified adversary attribution."*
+- `labels`: Merged classification tags (e.g., `["c2", "rfc2606"]`).
 - `external_references`: Links back to reporting tickets, CVEs, or advisories.
-- `created_by_ref`: References the STIX `identity` object representing the reporting organization.
+- `created_by_ref`: References the STIX `identity` object representing the reporting sensor (`system`) or organization (`organization`).
 
 ---
 
@@ -40,16 +40,18 @@ Each generated `indicator` object preserves:
 Explicit relationships in the IntelGraph intelligence graph are exported as `relationship` SDOs:
 - `source_ref`: Resolves to the source `indicator--<uuid>`.
 - `target_ref`: Resolves to the target `indicator--<uuid>`.
-- `relationship_type`: Mapped to standard STIX vocabularies (`resolves-to`, `drops`, `communicates-with`, `related-to`).
+- `relationship_type`: Mapped to standard STIX vocabularies (`resolves-to`, `drops`, `communicates-with`, `related-to`, `corroborates`).
 - `description`: Contains the explicit forensic evidence string justifying the link.
 
 ---
 
-## 4. Automated Re-Parse Validation
+## 4. Security & Export Safeguards
 
-Prior to allowing analyst download or sharing, all generated bundles pass through the automated `STIXValidator`:
-1. Re-parses JSON string via `stix2.parse(bundle_json, allow_custom=True)`.
-2. Verifies top-level object is a valid `bundle` with spec version 2.1.
-3. Checks every indicator pattern for proper syntax and bracket enclosure.
-4. Validates referential integrity: ensures every `source_ref`, `target_ref`, and `created_by_ref` points to an existing object within the same bundle.
-5. Reports total object count, breakdown by type, valid patterns, and broken references.
+1. **Directory Traversal Protection**: Export filenames are strictly sanitized (`Path(name).name`, alphanumeric regex) and verified to resolve exclusively within the configured `data/exports/` directory.
+2. **Automated Re-Parse Validation**:
+   Prior to allowing analyst download or sharing, all generated bundles pass through the automated `STIXValidator`:
+   - Re-parses JSON string via `stix2.parse(bundle_json, allow_custom=True)`.
+   - Verifies top-level object is a valid `bundle` with spec version 2.1.
+   - Checks every indicator pattern for proper syntax and bracket enclosure.
+   - Validates referential integrity: ensures every `source_ref`, `target_ref`, and `created_by_ref` points to an existing object within the same bundle.
+   - Reports total object count, breakdown by type, valid patterns, and broken references.

@@ -4,14 +4,15 @@ Covers indicator classification, normalization, defanging, deduplication, and re
 """
 
 from pathlib import Path
+
 from intelgraph.indicators.types import (
     IOCType,
-    validate_and_normalize_domain,
-    validate_and_normalize_ipv4,
-    validate_and_normalize_ipv6,
-    validate_and_normalize_hash,
     detect_and_normalize_ioc,
     refang,
+    validate_and_normalize_domain,
+    validate_and_normalize_hash,
+    validate_and_normalize_ipv4,
+    validate_and_normalize_ipv6,
 )
 from intelgraph.ingestion.parser import IngestionEngine, parse_reliability
 
@@ -129,7 +130,10 @@ def test_auto_detection():
     assert detect_and_normalize_ioc("threat.example.com")[2] == IOCType.DOMAIN
     assert detect_and_normalize_ioc("44d88612fea8a8f36de82e1278abb02f")[2] == IOCType.MD5
     assert detect_and_normalize_ioc("3395856ce81f2b7382dee72602f798b642f14140")[2] == IOCType.SHA1
-    assert detect_and_normalize_ioc("275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f")[2] == IOCType.SHA256
+    assert (
+        detect_and_normalize_ioc("275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f")[2]
+        == IOCType.SHA256
+    )
 
 
 def test_reliability_parser():

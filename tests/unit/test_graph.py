@@ -3,12 +3,12 @@ Unit tests for Milestone 4 - Intelligence Correlation Graph.
 Tests NetworkX graph operations, evidence-backed edges, traversal, filtering, and PyVis rendering.
 """
 
-from intelgraph.indicators.types import IOCType
-from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
 from intelgraph.correlation.graph import IntelligenceGraph
-from intelgraph.correlation.visualizer import PyVisVisualizer
 from intelgraph.correlation.seeder import seed_synthetic_relationships
+from intelgraph.correlation.visualizer import PyVisVisualizer
 from intelgraph.database.repository import DatabaseManager
+from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
+from intelgraph.indicators.types import IOCType
 
 
 def create_sample_indicator(val: str, ioc_type: IOCType, confidence: float = 80.0) -> IndicatorRecord:

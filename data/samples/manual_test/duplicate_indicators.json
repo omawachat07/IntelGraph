@@ -1,0 +1,38 @@
+[
+  {
+    "indicator": "c2-beacon.example.com",
+    "type": "domain",
+    "source": "Boundary-Sensor-A",
+    "source_reliability": 0.85,
+    "observed_time": "2026-10-20T10:30:00Z",
+    "evidence_description": "Initial beaconing detection from Sensor A",
+    "tags": ["c2", "beacon"]
+  },
+  {
+    "indicator": "c2-beacon.example.com",
+    "type": "domain",
+    "source": "Threat-Feed-East",
+    "source_reliability": 0.90,
+    "observed_time": "2026-10-21T18:00:00Z",
+    "evidence_description": "Independent corroboration by Threat-Feed-East confirming C2 activity",
+    "tags": ["c2", "corroborated"]
+  },
+  {
+    "indicator": "192.0.2.10",
+    "type": "ipv4",
+    "source": "Perimeter-Honeypot",
+    "source_reliability": 0.90,
+    "observed_time": "2026-10-22T08:15:00Z",
+    "evidence_description": "Honeypot connection log entry",
+    "tags": ["scanner"]
+  },
+  {
+    "indicator": "192.0.2.10",
+    "type": "ipv4",
+    "source": "SOC-Analyst-Review",
+    "source_reliability": 0.95,
+    "observed_time": "2026-10-23T11:45:00Z",
+    "evidence_description": "Analyst confirmed repeated scanning against management interface",
+    "tags": ["verified", "scanner"]
+  }
+]

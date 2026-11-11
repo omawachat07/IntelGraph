@@ -1,19 +1,25 @@
 # IntelGraph — Known Limitations & Future Roadmap
 
-Honest transparency regarding current MVP architecture boundaries, technical constraints, and future planned enhancements.
+Honest transparency regarding current architecture boundaries, technical constraints, and future planned enhancements.
 
 ---
 
-## 1. Known MVP Limitations
+## 1. Architectural Boundaries & Operational Scope
 
-1. **Storage Backend**:
-   - IntelGraph currently utilizes local SQLite 3 with Write-Ahead Logging (`WAL`). While fast, highly portable, and zero-configuration for local analyst investigations (handling tens of thousands of indicators easily), enterprise deployments with millions of high-throughput streaming events will benefit from PostgreSQL or a dedicated graph database (Neo4j / Memgraph).
-2. **Dynamic In-Browser Network Layouts**:
-   - PyVis generates interactive Vis.js networks via client-side physics. Graphs with $> 2,000$ simultaneous active nodes may experience physics stabilization lag in older browsers. The UI includes subgraph filtering to mitigate this.
-3. **Passive DNS & Sandbox Integrations**:
-   - In accordance with cybersecurity safety guidelines, IntelGraph does NOT initiate live uncontrolled HTTP requests or DNS lookups against real malicious infrastructure. Graph correlations rely strictly on ingested evidence and explicit observations. Live enrichment sidecars (e.g. VirusTotal, Shodan, AlienVault OTX) require user API keys and sandboxed workers.
-4. **Admiralty Scale Granularity**:
-   - Source reliability currently supports Admiralty grades A through F mapped to numeric weights ($0.10 - 0.95$). While effective, it does not dynamically adjust based on individual feed historical false-positive rates over multi-year periods.
+1. **Analytical Research Workbench Scope**:
+   - IntelGraph is intentionally built as an individual threat intelligence and OSINT investigation workbench. It is not an enterprise Security Operations Center (SOC) platform, Security Information and Event Management (SIEM) system, digital forensics evidence locker, or automated endpoint detection and response (EDR) agent.
+2. **Storage Backend & Concurrency**:
+   - IntelGraph utilizes local SQLite 3 with Write-Ahead Logging (`WAL`). SQLite provides exceptional query speeds, zero-configuration portability, and atomic transaction guarantees for desktop investigations up to hundreds of thousands of indicators. Multi-tenant public hosting utilizes session-scoped databases to prevent cross-analyst interference, but enterprise teams with concurrent write-heavy multi-user collaboration would require client-server databases such as PostgreSQL.
+3. **Graph Rendering Boundaries**:
+   - Vis.js interactive physics rendering is optimized for investigation clusters up to 1,500 active nodes. Graphs exceeding this scale should use the built-in observable type and association class filters to isolate specific infrastructure clusters and prevent client-side WebGL/DOM performance degradation.
+4. **Graph Traversal vs. Attack Chains**:
+   - The graph engine's shortest-path analysis traces *structural recorded associations* in the intelligence repository. A discovered path does not constitute a proven adversary attack chain or automated attribution unless verified by direct, chronological telemetry across every individual hop.
+5. **Passive & External Lookups**:
+   - In accordance with cybersecurity safety principles, IntelGraph never performs automated or unmonitored DNS/HTTP lookups against untrusted indicators during feed ingestion. The AlienVault OTX adapter is strictly analyst-initiated, read-only, bounded (512 KB ceiling, 5s timeout), rate-limit aware, and cached in memory.
+6. **Heuristic Confidence vs. Attribution**:
+   - The 0–100 Confidence Score is an explainable heuristic measure of evidence sufficiency, multi-source corroboration, source reliability (Admiralty A–F), and observation recency. It must never be used as an automated blocking threshold or conflated with formal adversary attribution.
+7. **Observation Freshness vs. Maliciousness**:
+   - Indicator observation recency reflects when an observable was reported by a sensor or feed. It does not measure whether adversary infrastructure remains active or benign. Dormant domains or long-lived C2 servers can remain active threats regardless of observation aging.
 
 ---
 
@@ -23,7 +29,7 @@ Honest transparency regarding current MVP architecture boundaries, technical con
    - Provide a native TAXII 2.1 API endpoint for automated threat intelligence push/pull subscriptions.
 2. **Distributed Graph Backend**:
    - Optional Cypher query interface for Neo4j backends to support sub-second traversal over billions of edges.
-3. **Automated Threat Actor / Campaign Attribution Engine**:
-   - Advanced clustering models leveraging MITRE ATT&CK enterprise technique tags to group disparate indicators into cohesive threat actor profiles.
-4. **Role-Based Access Control (RBAC) & TLP Markings**:
-   - Traffic Light Protocol (TLP:RED, TLP:AMBER, TLP:GREEN, TLP:CLEAR) enforcement with analyst compartmentalization.
+3. **Advanced MITRE ATT&CK Mapping**:
+   - Direct STIX 2.1 mapping to ATT&CK Enterprise technique IDs and attack patterns.
+4. **Traffic Light Protocol (TLP) Enforcement**:
+   - TLP:RED, TLP:AMBER+STRICT, TLP:AMBER, TLP:GREEN, and TLP:CLEAR tagging with role-based export filtering.

@@ -1,0 +1,65 @@
+[
+  {
+    "indicator": "c2-beacon.example.com",
+    "type": "domain",
+    "source": "Boundary-Sensor-A",
+    "source_reliability": 0.85,
+    "observed_time": "2026-10-20T10:30:00Z",
+    "evidence_description": "Beaconing HTTP traffic detected originating from internal test subnet",
+    "tags": ["c2", "beacon", "rfc2606"]
+  },
+  {
+    "indicator": "phish-portal.example.org",
+    "type": "domain",
+    "source": "Threat-Feed-North",
+    "source_reliability": 0.75,
+    "observed_time": "2026-10-21T14:45:00Z",
+    "evidence_description": "Credential harvesting landing page hosted on test domain",
+    "tags": ["phishing", "credential-harvest", "rfc2606"]
+  },
+  {
+    "indicator": "192.0.2.10",
+    "type": "ipv4",
+    "source": "Perimeter-Honeypot",
+    "source_reliability": 0.90,
+    "observed_time": "2026-10-22T08:15:00Z",
+    "evidence_description": "Inbound TCP connection attempt on port 443 to honeypot listener",
+    "tags": ["test-net-1", "rfc5737", "scanner"]
+  },
+  {
+    "indicator": "198.51.100.25",
+    "type": "ipv4",
+    "source": "Network-Probe-B",
+    "source_reliability": 0.80,
+    "observed_time": "2026-10-23T16:20:00Z",
+    "evidence_description": "DNS resolution endpoint for c2-beacon.example.com",
+    "tags": ["test-net-2", "rfc5737", "c2-infra"]
+  },
+  {
+    "indicator": "2001:db8::dead:beef",
+    "type": "ipv6",
+    "source": "IPv6-Telemetry-Sensor",
+    "source_reliability": 0.85,
+    "observed_time": "2026-10-24T11:00:00Z",
+    "evidence_description": "SYN scan observed targeting IPv6 documentation test prefix",
+    "tags": ["rfc3849", "ipv6-test"]
+  },
+  {
+    "indicator": "44d88612fea8a8f36de82e1278abb02f",
+    "type": "md5",
+    "source": "Sandbox-Execution-Report",
+    "source_reliability": 0.95,
+    "observed_time": "2026-10-25T13:30:00Z",
+    "evidence_description": "MD5 hash of dropped test payload extracted during sandbox run",
+    "tags": ["dropper", "test-binary"]
+  },
+  {
+    "indicator": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+    "type": "sha256",
+    "source": "Malware-Analysis-Unit",
+    "source_reliability": 0.95,
+    "observed_time": "2026-10-26T09:10:00Z",
+    "evidence_description": "SHA-256 cryptographic digest of second-stage test loader",
+    "tags": ["loader", "sha256-digest"]
+  }
+]

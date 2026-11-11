@@ -3,11 +3,12 @@ Unit tests for Milestone 5 - Confidence Scoring and Indicator Aging.
 Verifies explainability, factor weights, corroboration boost, recency decay, and aging lifecycle thresholds.
 """
 
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+
+from intelgraph.aging.lifecycle import AgingStatus, IndicatorAgingEngine
+from intelgraph.indicators.models import IndicatorRecord, Observation
 from intelgraph.indicators.types import IOCType
-from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
-from intelgraph.scoring.model import ConfidenceScorer, ScoreFactor
-from intelgraph.aging.lifecycle import IndicatorAgingEngine, AgingStatus
+from intelgraph.scoring.model import ConfidenceScorer
 
 
 def test_confidence_scorer_explainability():
@@ -72,10 +73,7 @@ def test_corroboration_score_boost():
     res2 = scorer.calculate_score(ind2, as_of=now)
 
     assert res2.score > res1.score
-    assert (
-        res2.factors["source_corroboration"].points_awarded
-        > res1.factors["source_corroboration"].points_awarded
-    )
+    assert res2.factors["source_corroboration"].points_awarded > res1.factors["source_corroboration"].points_awarded
 
 
 def test_recency_decay():
@@ -106,8 +104,7 @@ def test_recency_decay():
 
     assert recent_res.score > old_res.score
     assert (
-        recent_res.factors["observation_recency"].points_awarded
-        > old_res.factors["observation_recency"].points_awarded
+        recent_res.factors["observation_recency"].points_awarded > old_res.factors["observation_recency"].points_awarded
     )
 
 

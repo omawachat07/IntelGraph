@@ -1,0 +1,18 @@
+[client]
+showSidebarNavigation = false
+
+[theme]
+base = "dark"
+primaryColor = "#00E5A3"
+backgroundColor = "#111318"
+secondaryBackgroundColor = "#1A1D26"
+textColor = "#E2E4EC"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+enableCORS = false
+enableXsrfProtection = true

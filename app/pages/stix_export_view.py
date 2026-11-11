@@ -1,38 +1,49 @@
 """
-STIX Export Center Page for IntelGraph.
+STIX Export Page for IntelGraph.
 Provides standards-based OASIS STIX 2.1 export, live validation reporting,
-and bundle downloads within a research workbench aesthetic.
+and bundle downloads within a dark graphite research workbench aesthetic.
 """
 
-from pathlib import Path
-from datetime import datetime, timezone
 import streamlit as st
 
 from intelgraph.config import config
-from intelgraph.database.repository import db_manager
+from intelgraph.database.repository import get_active_db_manager
 from intelgraph.stix.exporter import stix_exporter
 from intelgraph.stix.validator import stix_validator
-from app.components.ui_cards import render_empty_state
 
 
 def render_stix_export_page():
-    st.markdown("""
-    <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #282C3D; font-weight: 700; font-size: 1.5rem;">STIX 2.1 Export & Sharing Center</h2>
-        <p style="color: #666B7C; margin: 4px 0 0 0; font-size: 0.92rem;">
+    st.markdown(
+        """
+    <div>
+        <h2>STIX 2.1 Export & Sharing Center</h2>
+        <div class="ig-page-subtitle">
             Generate OASIS STIX 2.1 compliant bundles with observable patterns, identity attribution, and automated schema validation.
-        </p>
+        </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
-    indicators = db_manager.list_indicators(limit=1000)
-    relationships = db_manager.get_relationships()
+    db = get_active_db_manager()
+    indicators = db.list_indicators(limit=1000)
+    relationships = db.get_relationships()
 
     if not indicators:
-        render_empty_state(
-            title="No indicators available for STIX export",
-            description="Import threat data or load the synthetic dataset to generate standard STIX 2.1 bundles."
+        st.markdown(
+            """
+        <div class="ig-card" style="text-align: center; padding: 48px 24px;">
+            <h3 style="margin-bottom: 8px; color: #F0F3FA;">No indicators available for STIX export</h3>
+            <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
+                Import threat intelligence data to generate standardized STIX 2.1 bundles.
+            </p>
+        </div>
+        """,
+            unsafe_allow_html=True,
         )
+        if st.button("Go to Data Import", type="primary"):
+            st.session_state["nav_page"] = "Data Import"
+            st.rerun()
         return
 
     # Export Configuration Panel
@@ -58,10 +69,10 @@ def render_stix_export_page():
     export_relationships = relationships if inc_relationships else []
 
     st.markdown(
-        f"<p style='color: #666B7C; font-size: 0.88rem; margin: 8px 0 16px 0;'>"
-        f"Export candidate scope: <b>{len(export_indicators)}</b> indicator(s) and <b>{len(export_relationships)}</b> relationship(s)."
+        f"<p style='color: #9BA3B8; font-size: 0.88rem; margin: 8px 0 16px 0;'>"
+        f"Export scope: <b style='color:#00E5A3;'>{len(export_indicators)}</b> indicator(s) and <b style='color:#00E5A3;'>{len(export_relationships)}</b> relationship(s)."
         f"</p>",
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
     if st.button("Generate & Validate STIX 2.1 Bundle", type="primary"):
@@ -81,7 +92,7 @@ def render_stix_export_page():
 
             st.toast("STIX 2.1 Bundle successfully generated and validated.")
 
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
     # Display Validation Results and Download Button if generated
     if "latest_stix_report" in st.session_state:
@@ -95,7 +106,7 @@ def render_stix_export_page():
         if report.is_valid:
             st.success(f"STIX 2.1 Bundle validation passed. Bundle ID: {report.bundle_id}")
         else:
-            st.error(f"STIX 2.1 Validation Warnings: {', '.join(report.errors)}")
+            st.error(f"STIX 2.1 Validation Notices: {', '.join(report.errors)}")
 
         v1, v2, v3, v4 = st.columns(4)
         with v1:
@@ -106,6 +117,8 @@ def render_stix_export_page():
             st.metric("Relationships", report.object_breakdown.get("relationship", 0))
         with v4:
             st.metric("Valid Patterns", report.valid_patterns)
+
+        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
         # Download button
         st.download_button(
@@ -118,11 +131,14 @@ def render_stix_export_page():
 
         # JSON Preview Expander
         with st.expander("Inspect Raw STIX 2.1 JSON"):
-            st.code(bundle_text[:2500] + ("\n... [truncated for display]" if len(bundle_text) > 2500 else ""), language="json")
+            st.code(
+                bundle_text[:2500] + ("\n... [truncated for display]" if len(bundle_text) > 2500 else ""),
+                language="json",
+            )
 
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
-    # Saved Exports in data/exports/
+    # Previous Generated Exports in data/exports/
     exports_dir = config.exports_dir
     if exports_dir.exists():
         export_files = list(exports_dir.glob("*.json"))
@@ -132,13 +148,16 @@ def render_stix_export_page():
             for f in sorted(export_files, key=lambda x: x.stat().st_mtime, reverse=True)[:5]:
                 col_name, col_btn = st.columns([3, 1])
                 with col_name:
-                    st.markdown(f"<span style='font-size: 0.88rem;'><code class='ig-mono'>{f.name}</code> ({f.stat().st_size / 1024:.1f} KB)</span>", unsafe_allow_html=True)
+                    st.markdown(
+                        f"<span style='font-size: 0.88rem;'><code class='ig-mono'>{f.name}</code> ({f.stat().st_size / 1024:.1f} KB)</span>",
+                        unsafe_allow_html=True,
+                    )
                 with col_btn:
                     st.download_button(
                         label="Download",
                         data=f.read_text(encoding="utf-8"),
                         file_name=f.name,
                         mime="application/json",
-                        key=f"dl_{f.name}"
+                        key=f"dl_{f.name}",
                     )
-            st.markdown('</div>', unsafe_allow_html=True)
+            st.markdown("</div>", unsafe_allow_html=True)

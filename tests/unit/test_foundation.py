@@ -3,9 +3,12 @@ Unit tests for Milestone 1 - Foundation and Architecture.
 """
 
 import logging
-from intelgraph.config import IntelGraphConfig
-from intelgraph.logging_config import setup_logging, StructuredJsonFormatter, ConsoleColorFormatter
+
 from intelgraph.health import check_health
+from intelgraph.logging_config import (
+    StructuredJsonFormatter,
+    setup_logging,
+)
 
 
 def test_config_defaults(test_config):

@@ -1,36 +1,50 @@
 """
 Source & Evidence Explorer Page for IntelGraph.
 Provides deep provenance inspection, Admiralty source reliability analysis,
-and multi-source corroboration metrics within a research workbench aesthetic.
+and multi-source corroboration metrics within a dark graphite research workbench aesthetic.
 """
 
 import pandas as pd
 import streamlit as st
-from intelgraph.database.repository import db_manager
-from app.components.ui_cards import render_observation_provenance_card, render_empty_state
+
+from intelgraph.database.repository import get_active_db_manager
 
 
 def render_sources_page():
-    st.markdown("""
-    <div style="margin-bottom: 20px;">
-        <h2 style="margin: 0; color: #282C3D; font-weight: 700; font-size: 1.5rem;">Source & Evidence Explorer</h2>
-        <p style="color: #666B7C; margin: 4px 0 0 0; font-size: 0.92rem;">
-            Inspect reporting entities, telemetry sensors, Admiralty reliability scores, and observation provenance.
-        </p>
+    st.markdown(
+        """
+    <div>
+        <h2>Source & Evidence Explorer</h2>
+        <div class="ig-page-subtitle">
+            Inspect reporting entities, collection telemetry, Admiralty reliability scores, and observation provenance.
+        </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
-    indicators = db_manager.list_indicators(limit=1000)
+    db = get_active_db_manager()
+    indicators = db.list_indicators(limit=1000)
     all_observations = []
     for ind in indicators:
         for obs in ind.observations:
             all_observations.append((ind, obs))
 
     if not all_observations:
-        render_empty_state(
-            title="No source observations recorded",
-            description="Import a threat feed or load the synthetic dataset to inspect source reliability and provenance."
+        st.markdown(
+            """
+        <div class="ig-card" style="text-align: center; padding: 48px 24px;">
+            <h3 style="margin-bottom: 8px; color: #F0F3FA;">No source observations recorded</h3>
+            <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
+                Import a threat feed or load test fixtures to inspect source reliability and provenance.
+            </p>
+        </div>
+        """,
+            unsafe_allow_html=True,
         )
+        if st.button("Go to Data Import", type="primary"):
+            st.session_state["nav_page"] = "Data Import"
+            st.rerun()
         return
 
     # Aggregate by source
@@ -43,39 +57,74 @@ def render_sources_page():
                 "reliabilities": [],
                 "indicators": set(),
                 "latest_seen": obs.observed_time,
+                "latest_ingested": obs.ingested_at,
             }
         sources_data[src]["count"] += 1
-        sources_data[src]["reliabilities"].append(obs.source_reliability)
+        if obs.source_reliability is not None:
+            sources_data[src]["reliabilities"].append(obs.source_reliability)
         sources_data[src]["indicators"].add(ind.normalized_value)
-        if obs.observed_time > sources_data[src]["latest_seen"]:
-            sources_data[src]["latest_seen"] = obs.observed_time
+        if obs.observed_time:
+            if sources_data[src]["latest_seen"] is None or obs.observed_time > sources_data[src]["latest_seen"]:
+                sources_data[src]["latest_seen"] = obs.observed_time
 
     # Summary table of sources
     st.markdown('<div class="ig-card">', unsafe_allow_html=True)
-    st.subheader("Intelligence Source Registry & Reliability Ratings")
-    st.caption("Admiralty Scale: A (0.90–1.00) Completely reliable | B (0.75–0.89) Usually reliable | C (0.55–0.74) Fairly reliable | D (0.35–0.54) Not usually reliable | E (0.15–0.34) Unreliable | F (<0.15) Reliability cannot be judged")
+    st.subheader("Intelligence Source Registry & Admiralty Reliability Ratings")
+    st.caption(
+        "Source Reliability Scale (NATO / Admiralty Code): "
+        "A (0.90–1.00) Completely reliable | B (0.75–0.89) Usually reliable | C (0.55–0.74) Fairly reliable | "
+        "D (0.35–0.54) Not usually reliable | E (0.15–0.34) Unreliable | F (Unrated) Reliability cannot be judged"
+    )
 
     table_rows = []
     for src, data in sorted(sources_data.items(), key=lambda x: x[1]["count"], reverse=True):
-        avg_rel = sum(data["reliabilities"]) / len(data["reliabilities"])
-        grade = "A" if avg_rel >= 0.9 else ("B" if avg_rel >= 0.75 else ("C" if avg_rel >= 0.55 else ("D" if avg_rel >= 0.35 else ("E" if avg_rel >= 0.15 else "F"))))
-        table_rows.append({
-            "Source Entity": src,
-            "Observations": data["count"],
-            "Unique Indicators": len(data["indicators"]),
-            "Reliability Rating": f"{avg_rel * 100:.0f}% (Grade {grade})",
-            "Latest Activity": data["latest_seen"].strftime("%Y-%m-%d %H:%M UTC"),
-        })
+        if data["reliabilities"]:
+            avg_rel = sum(data["reliabilities"]) / len(data["reliabilities"])
+            if avg_rel >= 0.9:
+                grade = "A"
+            elif avg_rel >= 0.75:
+                grade = "B"
+            elif avg_rel >= 0.55:
+                grade = "C"
+            elif avg_rel >= 0.35:
+                grade = "D"
+            elif avg_rel >= 0.15:
+                grade = "E"
+            else:
+                grade = "F"
+            rel_str = f"{avg_rel * 100:.0f}% (Grade {grade})"
+        else:
+            rel_str = "Unassessed (Grade F)"
+
+        if data["latest_seen"]:
+            latest_str = data["latest_seen"].strftime("%Y-%m-%d %H:%M UTC")
+        else:
+            latest_str = "Undated observations"
+
+        table_rows.append(
+            {
+                "Reporting Entity": src,
+                "Observations": data["count"],
+                "Unique Indicators": len(data["indicators"]),
+                "Reliability Rating": rel_str,
+                "Latest Activity": latest_str,
+            }
+        )
 
     st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
 
-    st.markdown("""
-    <div class="ig-callout" style="margin-top: 12px;">
-        <b>Analytical Principle — Source Reliability vs. Information Credibility:</b> Source reliability assesses the reporting entity's historical track record and telemetry fidelity (Admiralty Grades A–F). Information credibility is evaluated independently through multi-source corroboration and temporal recency in the Intelligence Assessment view.
+    st.markdown(
+        """
+    <div class="ig-callout" style="margin-top: 14px;">
+        <b>Analytical Principle — Source Reliability vs. Information Credibility:</b>
+        <br>• <b>Source Reliability (A–F):</b> Assesses the reporting entity's historical veracity and collection authenticity, independently of any specific indicator report. Grade F indicates an unrated source whose reliability cannot yet be judged.
+        <br>• <b>Information Credibility (1–6):</b> Assesses the specific intelligence claim itself through independent corroboration, cross-feed validation, and temporal recency (1: Confirmed by other sources, 2: Probably true, 3: Possibly true, 4: Doubtful, 5: Improbable, 6: Truth cannot be judged).
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
     # Detailed Observation Log & Filtering
     st.markdown('<div class="ig-card">', unsafe_allow_html=True)
@@ -97,33 +146,50 @@ def render_sources_page():
 
     st.caption(f"Showing {len(filtered_obs)} observation(s) with full provenance.")
 
-    for ind, obs in filtered_obs[:25]:
-        admiralty_grade = "A" if obs.source_reliability >= 0.9 else (
-            "B" if obs.source_reliability >= 0.75 else (
-                "C" if obs.source_reliability >= 0.55 else (
-                    "D" if obs.source_reliability >= 0.35 else (
-                        "E" if obs.source_reliability >= 0.15 else "F"
-                    )
-                )
-            )
-        )
-        st.markdown(f"""
-        <div style="background-color: #FFFFFF; border: 1px solid #DCDDE7; border-radius: 4px; padding: 12px 16px; margin-bottom: 10px;">
+    for ind, obs in filtered_obs[:30]:
+        if obs.source_reliability is not None:
+            if obs.source_reliability >= 0.9:
+                admiralty_grade = "A"
+            elif obs.source_reliability >= 0.75:
+                admiralty_grade = "B"
+            elif obs.source_reliability >= 0.55:
+                admiralty_grade = "C"
+            elif obs.source_reliability >= 0.35:
+                admiralty_grade = "D"
+            elif obs.source_reliability >= 0.15:
+                admiralty_grade = "E"
+            else:
+                admiralty_grade = "F"
+            badge_text = f"{obs.source_name} (Grade {admiralty_grade} - {obs.source_reliability * 100:.0f}%)"
+        else:
+            badge_text = f"{obs.source_name} (Grade F - Unassessed)"
+
+        if obs.observed_time:
+            time_display = obs.observed_time.strftime("%Y-%m-%d %H:%M UTC")
+        else:
+            raw_tag = f" [Raw: {obs.raw_observed_time}]" if obs.raw_observed_time else ""
+            time_display = f"Undated{raw_tag} (Ingested: {obs.ingested_at.strftime('%Y-%m-%d %H:%M UTC')})"
+
+        st.markdown(
+            f"""
+        <div style="background-color: #13161F; border: 1px solid #252B3D; border-radius: 4px; padding: 12px 16px; margin-bottom: 10px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <div>
-                    <code class="ig-mono" style="font-weight: 600; font-size: 0.90rem; color: #282C3D;">{ind.normalized_value}</code>
-                    <span style="color: #666B7C; font-size: 0.78rem; margin-left: 6px;">({ind.type.value.upper()})</span>
+                    <code class="ig-mono" style="font-weight: 600; font-size: 0.90rem; color: #00E5A3;">{ind.normalized_value}</code>
+                    <span style="color: #9BA3B8; font-size: 0.78rem; margin-left: 6px;">({ind.type.value.upper()})</span>
                 </div>
-                <span class="ig-badge ig-badge-domain">{obs.source_name} (Grade {admiralty_grade} - {obs.source_reliability*100:.0f}%)</span>
+                <span class="ig-badge ig-badge-domain">{badge_text}</span>
             </div>
-            <div style="font-size: 0.78rem; color: #666B7C; margin-bottom: 6px;">
-                Reference: <code class="ig-mono">{obs.source_ref or 'None'}</code> &nbsp;|&nbsp; 
-                Timestamp: <span class="ig-mono">{obs.observed_time.strftime('%Y-%m-%d %H:%M UTC')}</span>
+            <div style="font-size: 0.78rem; color: #9BA3B8; margin-bottom: 6px;">
+                Reference: <code class="ig-mono">{obs.source_ref or "None"}</code> &nbsp;|&nbsp;
+                Timestamp: <span class="ig-mono">{time_display}</span>
             </div>
-            <div style="font-size: 0.84rem; color: #282C3D; background-color: #F8F9FC; border: 1px solid #E9EAF2; padding: 8px 12px; border-radius: 4px;">
-                {obs.evidence_description or 'No contextual evidence string recorded.'}
+            <div style="font-size: 0.84rem; color: #F0F3FA; background-color: #161922; border: 1px solid #252B3D; padding: 8px 12px; border-radius: 4px;">
+                {obs.evidence_description or "No contextual evidence string recorded."}
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """,
+            unsafe_allow_html=True,
+        )
 
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)

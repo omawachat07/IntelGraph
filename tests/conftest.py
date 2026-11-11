@@ -3,8 +3,10 @@ Pytest configuration and shared fixtures for IntelGraph.
 """
 
 import tempfile
-import pytest
 from pathlib import Path
+
+import pytest
+
 from intelgraph.config import IntelGraphConfig
 
 
@@ -24,7 +26,7 @@ def test_config(temp_dir):
         samples_dir=temp_dir / "data" / "samples",
         exports_dir=temp_dir / "data" / "exports",
         db_path=temp_dir / "data" / "test_intelgraph.db",
-        env="testing"
+        env="testing",
     )
     cfg.ensure_directories()
     return cfg

@@ -4,9 +4,15 @@ Verifies persistence, foreign key cascades, deduplication, search, and provenanc
 """
 
 from datetime import datetime, timezone
-from intelgraph.indicators.types import IOCType
-from intelgraph.indicators.models import IndicatorRecord, Observation, IngestionSummary, utc_now
+
 from intelgraph.database.repository import DatabaseManager
+from intelgraph.indicators.models import (
+    IndicatorRecord,
+    IngestionSummary,
+    Observation,
+    utc_now,
+)
+from intelgraph.indicators.types import IOCType
 
 
 def test_db_initialization(temp_dir):

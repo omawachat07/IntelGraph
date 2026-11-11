@@ -3,9 +3,8 @@ Unit tests for Milestone 6 - STIX 2.1 Export and Validation.
 Tests standard pattern generation, bundle serialization, referential integrity, and re-parse validation.
 """
 
-import json
-from intelgraph.indicators.types import IOCType
 from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
+from intelgraph.indicators.types import IOCType
 from intelgraph.stix.exporter import STIXExporter, build_stix_pattern
 from intelgraph.stix.validator import STIXValidator
 

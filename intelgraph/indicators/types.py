@@ -3,14 +3,14 @@ Indicator of Compromise (IOC) Types and Validation Logic.
 Supports Domain, IPv4, IPv6, MD5, SHA-1, SHA-256 with defanging and normalization.
 """
 
-import re
 import ipaddress
+import re
 from enum import Enum
-from typing import Tuple, Optional
 
 
 class IOCType(str, Enum):
     """Supported Indicator Types."""
+
     DOMAIN = "domain"
     IPV4 = "ipv4"
     IPV6 = "ipv6"
@@ -22,9 +22,7 @@ class IOCType(str, Enum):
 # Regex definitions
 HEX_REGEX = re.compile(r"^[0-9a-fA-F]+$")
 # RFC 1035 / RFC 1123 compliant domain regex
-DOMAIN_REGEX = re.compile(
-    r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
-)
+DOMAIN_REGEX = re.compile(r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$")
 
 
 def refang(value: str) -> str:
@@ -45,7 +43,7 @@ def refang(value: str) -> str:
     return cleaned.strip()
 
 
-def validate_and_normalize_ipv4(value: str) -> Tuple[bool, str, Optional[str]]:
+def validate_and_normalize_ipv4(value: str) -> tuple[bool, str, str | None]:
     """
     Validate and normalize IPv4 address using Python's ipaddress library.
     Returns: (is_valid, normalized_value, error_message)
@@ -64,7 +62,7 @@ def validate_and_normalize_ipv4(value: str) -> Tuple[bool, str, Optional[str]]:
         return False, value, f"Invalid IPv4 address: {e}"
 
 
-def validate_and_normalize_ipv6(value: str) -> Tuple[bool, str, Optional[str]]:
+def validate_and_normalize_ipv6(value: str) -> tuple[bool, str, str | None]:
     """
     Validate and normalize IPv6 address using Python's ipaddress library.
     Returns: (is_valid, normalized_value, error_message)
@@ -81,7 +79,7 @@ def validate_and_normalize_ipv6(value: str) -> Tuple[bool, str, Optional[str]]:
         return False, value, f"Invalid IPv6 address: {e}"
 
 
-def validate_and_normalize_domain(value: str) -> Tuple[bool, str, Optional[str]]:
+def validate_and_normalize_domain(value: str) -> tuple[bool, str, str | None]:
     """
     Validate and normalize Domain name safely.
     Removes trailing dots, lowercases, verifies label lengths and RFC syntax.
@@ -120,9 +118,8 @@ def validate_and_normalize_domain(value: str) -> Tuple[bool, str, Optional[str]]
 
 
 def validate_and_normalize_hash(
-    value: str,
-    expected_type: Optional[IOCType] = None
-) -> Tuple[bool, str, Optional[IOCType], Optional[str]]:
+    value: str, expected_type: IOCType | None = None
+) -> tuple[bool, str, IOCType | None, str | None]:
     """
     Validate and normalize MD5, SHA-1, or SHA-256 hash.
     Preserves exact hex characters in lower-case canonical form.
@@ -132,11 +129,7 @@ def validate_and_normalize_hash(
     if not HEX_REGEX.match(cleaned):
         return False, value, None, "Hash must contain only hexadecimal characters (0-9, a-f)"
 
-    length_map = {
-        32: IOCType.MD5,
-        40: IOCType.SHA1,
-        64: IOCType.SHA256
-    }
+    length_map = {32: IOCType.MD5, 40: IOCType.SHA1, 64: IOCType.SHA256}
 
     detected_type = length_map.get(len(cleaned))
     if not detected_type:
@@ -144,7 +137,7 @@ def validate_and_normalize_hash(
             False,
             value,
             None,
-            f"Invalid hash length ({len(cleaned)} chars). Expected 32 (MD5), 40 (SHA-1), or 64 (SHA-256)"
+            f"Invalid hash length ({len(cleaned)} chars). Expected 32 (MD5), 40 (SHA-1), or 64 (SHA-256)",
         )
 
     if expected_type and detected_type != expected_type:
@@ -152,16 +145,15 @@ def validate_and_normalize_hash(
             False,
             value,
             detected_type,
-            f"Provided type '{expected_type.value}' does not match hash length for {detected_type.value}"
+            f"Provided type '{expected_type.value}' does not match hash length for {detected_type.value}",
         )
 
     return True, cleaned, detected_type, None
 
 
 def detect_and_normalize_ioc(
-    value: str,
-    suggested_type: Optional[str] = None
-) -> Tuple[bool, str, Optional[IOCType], Optional[str]]:
+    value: str, suggested_type: str | None = None
+) -> tuple[bool, str, IOCType | None, str | None]:
     """
     Detect indicator type and normalize value.
     If suggested_type is provided, validates strictly against it;
@@ -173,7 +165,7 @@ def detect_and_normalize_ioc(
         return False, value, None, "Indicator value is empty"
 
     # Normalize suggested_type string
-    target_type: Optional[IOCType] = None
+    target_type: IOCType | None = None
     if suggested_type:
         st = suggested_type.strip().lower().replace("-", "")
         for t in IOCType:

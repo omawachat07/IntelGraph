@@ -2,19 +2,21 @@
 Transparent Heuristic Confidence Scoring Model for Threat Intelligence.
 Provides explainable 0-100 scores based on source reliability, independent corroboration,
 temporal recency, and evidence completeness.
-NOTE: Confidence score measures evidence quality and reliability; it does NOT measure maliciousness.
+NOTE: Evidence Confidence measures analytical evidence sufficiency; it does NOT measure maliciousness.
 """
 
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from intelgraph.config import config
-from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
+from intelgraph.indicators.models import IndicatorRecord, utc_now
 
 
 class ScoreFactor(BaseModel):
     """Detailed breakdown of a single scoring component."""
+
     name: str
     weight: float
     raw_value: Any
@@ -26,13 +28,16 @@ class ScoreFactor(BaseModel):
 
 class ConfidenceAssessment(BaseModel):
     """Complete, transparent confidence evaluation with full explainability."""
+
     score: float = Field(..., ge=0.0, le=100.0)
+    score_name: str = "Evidence Confidence — Heuristic"
     rating_tier: str  # "Very High", "High", "Moderate", "Low", "Minimal"
     summary_explanation: str
-    factors: Dict[str, ScoreFactor]
+    factors: dict[str, ScoreFactor]
     disclaimer: str = (
-        "Confidence reflects analytical evidence sufficiency and source reliability. "
-        "It is a heuristic quality score, not a statistical probability of malicious activity."
+        "Evidence Confidence — Heuristic measures analytical evidence sufficiency and source reliability. "
+        "It is not a probability of maliciousness, compromise, or confirmed threat, and should not be used "
+        "as an automated blocking threshold without analyst review."
     )
 
 
@@ -41,10 +46,10 @@ class ConfidenceScorer:
 
     def __init__(
         self,
-        weight_reliability: Optional[float] = None,
-        weight_corroboration: Optional[float] = None,
-        weight_recency: Optional[float] = None,
-        weight_completeness: Optional[float] = None,
+        weight_reliability: float | None = None,
+        weight_corroboration: float | None = None,
+        weight_recency: float | None = None,
+        weight_completeness: float | None = None,
     ):
         self.w_rel = weight_reliability if weight_reliability is not None else config.weight_reliability
         self.w_cor = weight_corroboration if weight_corroboration is not None else config.weight_corroboration
@@ -54,7 +59,7 @@ class ConfidenceScorer:
     def calculate_score(
         self,
         indicator: IndicatorRecord,
-        as_of: Optional[datetime] = None,
+        as_of: datetime | None = None,
     ) -> ConfidenceAssessment:
         """Calculate explainable confidence score with full factor breakdown."""
         ref_time = as_of or utc_now()
@@ -64,16 +69,32 @@ class ConfidenceScorer:
         observations = indicator.observations or []
 
         # 1. Source Reliability Factor (0.0 to 1.0)
-        if observations:
-            reliabilities = [obs.source_reliability for obs in observations]
-            # Use maximum reliability achieved plus average boost
-            max_rel = max(reliabilities)
-            avg_rel = sum(reliabilities) / len(reliabilities)
+        assessed_reliabilities = [obs.source_reliability for obs in observations if obs.source_reliability is not None]
+
+        if assessed_reliabilities:
+            max_rel = max(assessed_reliabilities)
+            avg_rel = sum(assessed_reliabilities) / len(assessed_reliabilities)
             rel_ratio = min(1.0, (max_rel * 0.7) + (avg_rel * 0.3))
-            rel_rationale = f"Evaluated from {len(observations)} observation(s); max source reliability {max_rel:.2f}"
+            unrated_count = len(observations) - len(assessed_reliabilities)
+            if unrated_count > 0:
+                rel_rationale = (
+                    f"Evaluated from {len(assessed_reliabilities)} assessed source(s) (max {max_rel:.2f}); "
+                    f"{unrated_count} source(s) unrated (Admiralty Grade F - reliability cannot be judged)"
+                )
+            else:
+                rel_rationale = (
+                    f"Evaluated from {len(observations)} observation(s); max source reliability {max_rel:.2f}"
+                )
         else:
-            rel_ratio = 0.5
-            rel_rationale = "No explicit observations recorded; defaulted to baseline neutral reliability (0.50)"
+            # Conservative baseline for unassessed sources (Grade F), distinct from confirmed unreliable (Grade E = 0.20)
+            rel_ratio = 0.35
+            if observations:
+                rel_rationale = (
+                    f"All {len(observations)} reporting source(s) are unassessed (Admiralty Grade F); "
+                    "source reliability cannot be judged without verified track record"
+                )
+            else:
+                rel_rationale = "No explicit observations recorded; reliability unassessed (Admiralty Grade F)"
 
         rel_pts = round(self.w_rel * 100 * rel_ratio, 2)
         factor_rel = ScoreFactor(
@@ -86,18 +107,24 @@ class ConfidenceScorer:
             rationale=rel_rationale,
         )
 
-        # 2. Independent Source Corroboration Factor (0.0 to 1.0)
+        # 2. Source Corroboration Factor (0.0 to 1.0)
         unique_sources = {obs.source_name for obs in observations} if observations else set()
         src_count = len(unique_sources)
         if src_count <= 1:
             cor_ratio = 0.40  # Single source reporting
             cor_rationale = "Reported by a single source without independent corroboration"
         elif src_count == 2:
-            cor_ratio = 0.75  # Corroborated by 2 distinct sources
-            cor_rationale = f"Corroborated across 2 distinct sources ({', '.join(sorted(unique_sources))})"
+            cor_ratio = 0.70  # Corroborated by 2 distinct source labels
+            cor_rationale = (
+                f"Corroborated across 2 distinct source labels ({', '.join(sorted(unique_sources))}). "
+                "Distinct source labels detected; independence has not been independently verified."
+            )
         else:
-            cor_ratio = 1.00  # Multi-source high corroboration
-            cor_rationale = f"Highly corroborated across {src_count} independent sources"
+            cor_ratio = 0.90  # Multi-source reporting
+            cor_rationale = (
+                f"Corroborated across {src_count} distinct source labels. "
+                "Distinct source labels detected; independence has not been independently verified."
+            )
 
         cor_pts = round(self.w_cor * 100 * cor_ratio, 2)
         factor_cor = ScoreFactor(
@@ -112,29 +139,36 @@ class ConfidenceScorer:
 
         # 3. Observation Recency Factor (0.0 to 1.0)
         last_seen = indicator.last_seen
-        if last_seen.tzinfo is None:
-            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        if last_seen is not None:
+            if last_seen.tzinfo is None:
+                last_seen = last_seen.replace(tzinfo=timezone.utc)
 
-        delta_days = max(0, (ref_time - last_seen).total_seconds() / 86400.0)
+            delta_days = max(0, (ref_time - last_seen).total_seconds() / 86400.0)
 
-        if delta_days <= 7:
-            rec_ratio = 1.0
-            rec_rationale = f"Observed recently ({delta_days:.1f} days ago; <= 7 days)"
-        elif delta_days <= 30:
-            rec_ratio = 1.0 - (0.4 * ((delta_days - 7) / 23.0))
-            rec_rationale = f"Moderately recent observation ({delta_days:.1f} days ago)"
-        elif delta_days <= 90:
-            rec_ratio = 0.6 - (0.4 * ((delta_days - 30) / 60.0))
-            rec_rationale = f"Aging observation ({delta_days:.1f} days ago; temporal decay applied)"
+            if delta_days <= 7:
+                rec_ratio = 1.0
+                rec_rationale = f"Observed recently ({delta_days:.1f} days ago; <= 7 days)"
+            elif delta_days <= 30:
+                rec_ratio = 1.0 - (0.4 * ((delta_days - 7) / 23.0))
+                rec_rationale = f"Moderately recent observation ({delta_days:.1f} days ago)"
+            elif delta_days <= 90:
+                rec_ratio = 0.6 - (0.4 * ((delta_days - 30) / 60.0))
+                rec_rationale = f"Aging observation ({delta_days:.1f} days ago; temporal decay applied)"
+            else:
+                rec_ratio = 0.15
+                rec_rationale = f"Historic observation ({delta_days:.1f} days ago; > 90 days)"
         else:
-            rec_ratio = 0.15
-            rec_rationale = f"Historic observation ({delta_days:.1f} days ago; > 90 days)"
+            delta_days = -1.0
+            rec_ratio = 0.20
+            rec_rationale = (
+                "Observation timestamp unavailable from reporting source; temporal recency cannot be verified"
+            )
 
         rec_pts = round(self.w_rec * 100 * rec_ratio, 2)
         factor_rec = ScoreFactor(
             name="Observation Recency",
             weight=self.w_rec,
-            raw_value=round(delta_days, 1),
+            raw_value=round(delta_days, 1) if delta_days >= 0 else "Unavailable",
             normalized_ratio=round(rec_ratio, 3),
             points_awarded=rec_pts,
             max_points=self.w_rec * 100,
@@ -153,7 +187,7 @@ class ConfidenceScorer:
             details.append("external reference verified")
         if has_desc:
             cmp_points += 0.40
-            details.append("forensic description provided")
+            details.append("context description provided")
         if has_tags:
             cmp_points += 0.25
             details.append(f"{len(indicator.tags)} classification tags present")
@@ -192,6 +226,7 @@ class ConfidenceScorer:
 
         return ConfidenceAssessment(
             score=total_score,
+            score_name="Evidence Confidence — Heuristic",
             rating_tier=tier,
             summary_explanation=summary,
             factors={

@@ -4,8 +4,9 @@ Renders responsive, dark-mode force-directed network graphs with glassmorphic ac
 """
 
 from pathlib import Path
-from typing import Optional, Union
+
 from pyvis.network import Network
+
 from intelgraph.correlation.graph import IntelligenceGraph
 
 
@@ -16,8 +17,8 @@ class PyVisVisualizer:
         self,
         height: str = "600px",
         width: str = "100%",
-        bgcolor: str = "#FFFFFF",
-        font_color: str = "#282C3D",
+        bgcolor: str = "#0D0F14",
+        font_color: str = "#F0F3FA",
     ):
         self.height = height
         self.width = width
@@ -71,20 +72,21 @@ class PyVisVisualizer:
                 color=data.get("color", "#526D98"),
                 shape=data.get("shape", "dot"),
                 size=20,
-                font={"size": 12, "color": "#282C3D", "face": "IBM Plex Mono, monospace"},
+                font={"size": 12, "color": "#F0F3FA", "face": "IBM Plex Mono, monospace"},
             )
 
         # Add edges
         for u, v, key, edge_data in intel_graph.graph.edges(keys=True, data=True):
+            dashes = edge_data.get("dashes", False)
             net.add_edge(
                 source=u,
                 to=v,
                 label=edge_data.get("relationship_type", ""),
                 title=edge_data.get("title", ""),
-                color=edge_data.get("color", "#48775E"),
-                dashes=edge_data.get("dashes", False),
-                font={"size": 10, "color": "#666B7C", "align": "horizontal", "face": "IBM Plex Sans, sans-serif"},
-                width=1.5,
+                color=edge_data.get("color", "#00E5A3"),
+                dashes=dashes,
+                font={"size": 10, "color": "#9BA3B8", "align": "horizontal", "face": "IBM Plex Sans, sans-serif"},
+                width=edge_data.get("width", 1.5),
             )
 
         return net
@@ -92,7 +94,7 @@ class PyVisVisualizer:
     def render_to_html(
         self,
         intel_graph: IntelligenceGraph,
-        output_file: Optional[Union[str, Path]] = None,
+        output_file: str | Path | None = None,
     ) -> str:
         """
         Generate standalone HTML.

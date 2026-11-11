@@ -14,13 +14,13 @@ CREATE TABLE IF NOT EXISTS indicators (
     raw_value TEXT NOT NULL,
     normalized_value TEXT NOT NULL,
     type TEXT NOT NULL,
-    first_seen TEXT NOT NULL,
-    last_seen TEXT NOT NULL,
+    first_seen TEXT,
+    last_seen TEXT,
     created_at TEXT NOT NULL,
     observation_count INTEGER NOT NULL DEFAULT 1,
     confidence_score REAL NOT NULL DEFAULT 50.0,
     tags TEXT NOT NULL DEFAULT '[]',
-    is_synthetic INTEGER NOT NULL DEFAULT 1,
+    is_synthetic INTEGER NOT NULL DEFAULT 0,
     UNIQUE(normalized_value, type)
 );
 
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS sources (
     id TEXT PRIMARY KEY,
     name TEXT UNIQUE NOT NULL,
     reference TEXT,
-    default_reliability REAL NOT NULL DEFAULT 0.5,
+    default_reliability REAL DEFAULT NULL,
     created_at TEXT NOT NULL
 );
 
@@ -39,11 +39,13 @@ CREATE TABLE IF NOT EXISTS observations (
     indicator_id TEXT NOT NULL,
     source_name TEXT NOT NULL,
     source_ref TEXT,
-    source_reliability REAL NOT NULL DEFAULT 0.5,
-    observed_time TEXT NOT NULL,
+    source_reliability REAL DEFAULT NULL,
+    observed_time TEXT,
+    raw_observed_time TEXT,
+    ingested_at TEXT NOT NULL,
     evidence_description TEXT,
     raw_payload TEXT,
-    is_synthetic INTEGER NOT NULL DEFAULT 1,
+    is_synthetic INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (indicator_id) REFERENCES indicators(id) ON DELETE CASCADE
 );
 
@@ -53,10 +55,12 @@ CREATE TABLE IF NOT EXISTS relationships (
     source_indicator_id TEXT NOT NULL,
     target_indicator_id TEXT NOT NULL,
     relationship_type TEXT NOT NULL,
+    association_class TEXT NOT NULL DEFAULT 'LEGACY_UNVERIFIED',
     description TEXT,
+    source_ref TEXT,
     confidence REAL NOT NULL DEFAULT 50.0,
     created_at TEXT NOT NULL,
-    is_synthetic INTEGER NOT NULL DEFAULT 1,
+    is_synthetic INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (source_indicator_id) REFERENCES indicators(id) ON DELETE CASCADE,
     FOREIGN KEY (target_indicator_id) REFERENCES indicators(id) ON DELETE CASCADE,
     UNIQUE(source_indicator_id, target_indicator_id, relationship_type)

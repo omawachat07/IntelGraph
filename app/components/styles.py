@@ -1,29 +1,50 @@
 """
-IntelGraph Design System - Theme Stylesheet.
-Implements the intelligence research design language:
-- Palette: Canvas #F2F3F8, Surface #FFFFFF, Secondary #E9EAF2, Sidebar #272C47.
-- Accents: Brand #665F98 (hover #554F82), Review #A87935, Positive #48775E, Informational #526D98, Critical #A43E45.
-- Typography: IBM Plex Sans for interface, IBM Plex Mono for technical identifiers.
-- Principles: High analytical density, zero decorative glow, full copyability, disciplined evidence presentation.
+IntelGraph Design System - Dark Graphite Theme Stylesheet.
+Implements a coherent, professional threat intelligence and IOC relationship workbench aesthetic:
+- Palette:
+  - Canvas: #0D0F14 (Deep graphite)
+  - Surface: #161922 (Card and container background)
+  - Surface Elevated: #1E2230 (Hover, active, modal, inspector panels)
+  - Surface Secondary: #13161F (Nested cards, code blocks)
+  - Sidebar: #12141C (Left navigation sidebar)
+  - Sidebar Active: #1E2436 (Active route)
+  - Accent: #00E5A3 (Electric mint primary highlight)
+  - Accent Hover: #00C78E (Primary button hover)
+  - Borders: #252B3D (Subtle card border)
+  - Borders Subtle: #1D2230 (Nested divider)
+  - Primary Text: #F0F3FA (Crisp high-contrast silver-white)
+  - Secondary Text: #9BA3B8 (Readable cool-neutral explanations)
+  - Muted Text: #656D84 (Timestamps, hashes, metadata)
+  - Critical / Error: #EF4444
+  - Warning / Review: #E5A83B
+  - Positive / Verified: #00E5A3
+  - Informational / Slate: #38BDF8
+- Typography: IBM Plex Sans for interface, IBM Plex Mono for observables, hashes, and technical IDs.
+- Principles: High analytical density, zero sci-fi clutter, clear visual hierarchy, WCAG AA contrast.
 """
 
 CUSTOM_CSS = """
 <style>
-/* Import IBM Plex Sans & IBM Plex Mono */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+/* Import IBM Plex Sans & IBM Plex Mono fonts */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
 
-/* Root reset and base typography */
-html, body, [class*="css"], .stMarkdown, .stText {
+/* Global Reset & Base Typography */
+html, body, [class*="css"], .stMarkdown, .stText, p, span, label {
     font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-    color: #282C3D !important;
+    color: #F0F3FA !important;
 }
 
-/* Base Canvas */
-.stApp {
-    background-color: #F2F3F8 !important;
+/* Base Canvas & Backgrounds */
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: #0D0F14 !important;
+    color: #F0F3FA !important;
 }
 
-/* Monospace overrides for technical tokens and code */
+[data-testid="stToolbar"] {
+    display: none !important;
+}
+
+/* Monospace overrides for technical observables, hashes, and code */
 code, pre, .ig-mono, span[data-testid="stCode"] {
     font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace !important;
     font-size: 0.84rem !important;
@@ -31,9 +52,9 @@ code, pre, .ig-mono, span[data-testid="stCode"] {
 }
 
 code {
-    background-color: #E9EAF2 !important;
-    color: #282C3D !important;
-    border: 1px solid #DCDDE7 !important;
+    background-color: #13161F !important;
+    color: #00E5A3 !important;
+    border: 1px solid #252B3D !important;
     border-radius: 3px !important;
     padding: 2px 6px !important;
     user-select: all !important;
@@ -42,12 +63,12 @@ code {
 
 /* Sidebar Navigation */
 section[data-testid="stSidebar"] {
-    background-color: #272C47 !important;
-    border-right: 1px solid #3B4162 !important;
+    background-color: #12141C !important;
+    border-right: 1px solid #252B3D !important;
 }
 
 section[data-testid="stSidebar"] * {
-    color: #F2F3F8 !important;
+    color: #F0F3FA !important;
 }
 
 section[data-testid="stSidebar"] .stRadio > label {
@@ -60,82 +81,92 @@ section[data-testid="stSidebar"] .stRadio > div {
 
 section[data-testid="stSidebar"] .stRadio > div > label {
     background-color: transparent !important;
-    padding: 8px 12px !important;
-    border-radius: 4px !important;
+    padding: 9px 14px !important;
+    border-radius: 5px !important;
     border-left: 3px solid transparent !important;
-    color: #DCDDE7 !important;
+    color: #9BA3B8 !important;
     font-size: 0.88rem !important;
     font-weight: 500 !important;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 section[data-testid="stSidebar"] .stRadio > div > label:hover {
-    background-color: rgba(59, 65, 98, 0.45) !important;
-    color: #FFFFFF !important;
+    background-color: rgba(30, 36, 54, 0.6) !important;
+    color: #F0F3FA !important;
 }
 
 section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"],
 section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
-    background-color: #3B4162 !important;
-    border-left: 3px solid #665F98 !important;
-    color: #FFFFFF !important;
+    background-color: #1E2436 !important;
+    border-left: 3px solid #00E5A3 !important;
+    color: #00E5A3 !important;
     font-weight: 600 !important;
 }
 
-/* Sidebar Info Box */
-.ig-sidebar-meta {
-    background-color: #1E2338;
-    border: 1px solid #3B4162;
-    border-radius: 6px;
-    padding: 12px 14px;
-    margin-bottom: 14px;
+/* Sidebar Wordmark Header */
+.ig-sidebar-header {
+    padding: 16px 8px 18px 8px;
+    border-bottom: 1px solid #252B3D;
+    margin-bottom: 16px;
 }
 
 .ig-sidebar-title {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: #A6ABC0;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 4px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #F0F3FA;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-.ig-sidebar-value {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: #FFFFFF;
+.ig-sidebar-title-badge {
+    color: #00E5A3;
+    font-weight: 800;
 }
 
 .ig-sidebar-sub {
+    font-size: 0.76rem;
+    color: #656D84;
+    font-weight: 500;
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+/* Workspace Pill */
+.ig-workspace-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #161922;
+    border: 1px solid #252B3D;
+    padding: 4px 10px;
+    border-radius: 4px;
     font-size: 0.74rem;
-    color: #A6ABC0;
-    margin-top: 2px;
+    color: #9BA3B8;
+    margin-top: 14px;
 }
 
-/* Accessibility: Keyboard focus and caption contrast */
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
-    outline: 2px solid #665F98 !important;
-    outline-offset: 2px !important;
-}
-
-.stCaption, [data-testid="stCaptionContainer"] {
-    color: #666B7C !important;
-    font-size: 0.82rem !important;
+.ig-workspace-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #00E5A3;
 }
 
 /* Intelligence Surface Cards */
 .ig-card {
-    background-color: #FFFFFF;
-    border: 1px solid #DCDDE7;
+    background-color: #161922;
+    border: 1px solid #252B3D;
     border-radius: 6px;
     padding: 18px 20px;
     margin-bottom: 18px;
-    box-shadow: 0 1px 3px rgba(40, 44, 61, 0.04);
 }
 
 .ig-card-secondary {
-    background-color: #E9EAF2;
-    border: 1px solid #DCDDE7;
+    background-color: #13161F;
+    border: 1px solid #252B3D;
     border-radius: 6px;
     padding: 14px 16px;
     margin-bottom: 14px;
@@ -143,21 +174,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* Metric Cards */
 .ig-metric-card {
-    background-color: #FFFFFF;
-    border: 1px solid #DCDDE7;
-    border-top: 3px solid #665F98;
+    background-color: #161922;
+    border: 1px solid #252B3D;
+    border-top: 2px solid #00E5A3;
     border-radius: 6px;
     padding: 14px 16px;
-    box-shadow: 0 1px 2px rgba(40, 44, 61, 0.03);
     height: 100%;
 }
 
 .ig-metric-title {
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 600;
-    color: #666B7C;
+    color: #9BA3B8;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     margin-bottom: 4px;
     display: flex;
     justify-content: space-between;
@@ -165,16 +195,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .ig-metric-value {
-    font-size: 1.6rem;
+    font-size: 1.65rem;
     font-weight: 700;
-    color: #282C3D;
+    color: #F0F3FA;
     line-height: 1.2;
     font-family: 'IBM Plex Mono', monospace;
 }
 
 .ig-metric-subtitle {
     font-size: 0.78rem;
-    color: #898EA0;
+    color: #656D84;
     margin-top: 4px;
 }
 
@@ -191,15 +221,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 /* Type Badges */
-.ig-badge-domain { background-color: rgba(82, 109, 152, 0.12); color: #526D98; border: 1px solid rgba(82, 109, 152, 0.28); }
-.ig-badge-ipv4 { background-color: rgba(102, 95, 152, 0.12); color: #665F98; border: 1px solid rgba(102, 95, 152, 0.28); }
-.ig-badge-ipv6 { background-color: rgba(85, 79, 130, 0.12); color: #554F82; border: 1px solid rgba(85, 79, 130, 0.28); }
-.ig-badge-hash { background-color: rgba(168, 121, 53, 0.12); color: #A87935; border: 1px solid rgba(168, 121, 53, 0.28); }
+.ig-badge-domain { background-color: rgba(56, 189, 248, 0.12); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.32); }
+.ig-badge-ipv4 { background-color: rgba(0, 229, 163, 0.12); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.32); }
+.ig-badge-ipv6 { background-color: rgba(129, 140, 248, 0.12); color: #818CF8; border: 1px solid rgba(129, 140, 248, 0.32); }
+.ig-badge-hash { background-color: rgba(229, 168, 59, 0.12); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.32); }
 
 /* Lifecycle & Aging Badges */
-.ig-badge-active { background-color: rgba(72, 119, 94, 0.12); color: #48775E; border: 1px solid rgba(72, 119, 94, 0.28); }
-.ig-badge-aging { background-color: rgba(168, 121, 53, 0.12); color: #A87935; border: 1px solid rgba(168, 121, 53, 0.28); }
-.ig-badge-stale { background-color: rgba(137, 142, 160, 0.14); color: #666B7C; border: 1px solid rgba(137, 142, 160, 0.3); }
+.ig-badge-active { background-color: rgba(0, 229, 163, 0.12); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.32); }
+.ig-badge-aging { background-color: rgba(229, 168, 59, 0.12); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.32); }
+.ig-badge-stale { background-color: rgba(101, 109, 132, 0.16); color: #9BA3B8; border: 1px solid rgba(101, 109, 132, 0.32); }
 
 /* Confidence Assessment Pills */
 .ig-conf-pill {
@@ -210,87 +240,95 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     border-radius: 3px;
     display: inline-block;
 }
-.ig-conf-high { background-color: rgba(72, 119, 94, 0.12); color: #48775E; border: 1px solid rgba(72, 119, 94, 0.28); }
-.ig-conf-med { background-color: rgba(168, 121, 53, 0.12); color: #A87935; border: 1px solid rgba(168, 121, 53, 0.28); }
-.ig-conf-low { background-color: rgba(183, 93, 76, 0.12); color: #B75D4C; border: 1px solid rgba(183, 93, 76, 0.28); }
+.ig-conf-high { background-color: rgba(0, 229, 163, 0.14); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.35); }
+.ig-conf-med { background-color: rgba(229, 168, 59, 0.14); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.35); }
+.ig-conf-low { background-color: rgba(239, 68, 68, 0.14); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.35); }
 
 /* Notice and Guardrail Callouts */
 .ig-callout {
-    border-left: 3px solid #665F98;
-    background-color: #E9EAF2;
+    border-left: 3px solid #00E5A3;
+    background-color: #13161F;
+    border-top: 1px solid #252B3D;
+    border-right: 1px solid #252B3D;
+    border-bottom: 1px solid #252B3D;
     padding: 10px 14px;
     border-radius: 0 4px 4px 0;
     font-size: 0.84rem;
-    color: #282C3D;
+    color: #F0F3FA;
     margin: 10px 0;
 }
 
 .ig-callout-warning,
 .ig-callout-review {
-    border-left-color: #A87935;
-    background-color: rgba(168, 121, 53, 0.08);
+    border-left-color: #E5A83B;
+    background-color: rgba(229, 168, 59, 0.08);
 }
 
 .ig-callout-positive {
-    border-left-color: #48775E;
-    background-color: rgba(72, 119, 94, 0.08);
+    border-left-color: #00E5A3;
+    background-color: rgba(0, 229, 163, 0.08);
 }
 
 .ig-callout-info {
-    border-left-color: #526D98;
-    background-color: rgba(82, 109, 152, 0.08);
+    border-left-color: #38BDF8;
+    background-color: rgba(56, 189, 248, 0.08);
 }
 
 /* Streamlit Button Restyling */
 .stButton > button {
-    background-color: #FFFFFF !important;
-    border: 1px solid #DCDDE7 !important;
-    color: #282C3D !important;
+    background-color: #161922 !important;
+    border: 1px solid #252B3D !important;
+    color: #F0F3FA !important;
     border-radius: 4px !important;
     font-size: 0.84rem !important;
     font-weight: 500 !important;
-    padding: 6px 14px !important;
-    box-shadow: 0 1px 2px rgba(40, 44, 61, 0.03) !important;
+    padding: 7px 16px !important;
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
 }
 
 .stButton > button:hover {
-    background-color: #E9EAF2 !important;
-    border-color: #665F98 !important;
-    color: #665F98 !important;
+    background-color: #1E2230 !important;
+    border-color: #00E5A3 !important;
+    color: #00E5A3 !important;
 }
 
 /* Primary Action Buttons */
 .stButton > button[kind="primary"] {
-    background-color: #665F98 !important;
-    border: 1px solid #554F82 !important;
-    color: #FFFFFF !important;
+    background-color: #00E5A3 !important;
+    border: 1px solid #00C78E !important;
+    color: #0D0F14 !important;
+    font-weight: 600 !important;
 }
 
 .stButton > button[kind="primary"]:hover {
-    background-color: #554F82 !important;
-    border-color: #433D6B !important;
-    color: #FFFFFF !important;
+    background-color: #00C78E !important;
+    border-color: #00AB79 !important;
+    color: #0D0F14 !important;
 }
 
-/* Form Controls & Inputs */
-input, textarea, select, [data-baseweb="select"] {
-    background-color: #FFFFFF !important;
-    color: #282C3D !important;
-    border-color: #DCDDE7 !important;
+/* Form Controls, Inputs & Selectors */
+input, textarea, select, [data-baseweb="select"], [data-baseweb="input"] {
+    background-color: #13161F !important;
+    color: #F0F3FA !important;
+    border-color: #252B3D !important;
     border-radius: 4px !important;
+}
+
+[data-baseweb="select"] * {
+    background-color: #13161F !important;
+    color: #F0F3FA !important;
 }
 
 /* Streamlit DataFrames */
 div[data-testid="stDataFrame"] {
-    border: 1px solid #DCDDE7;
-    border-radius: 4px;
-    background-color: #FFFFFF;
+    border: 1px solid #252B3D !important;
+    border-radius: 4px !important;
+    background-color: #161922 !important;
 }
 
 /* Headers */
 h1, h2, h3, h4 {
-    color: #282C3D !important;
+    color: #F0F3FA !important;
     font-weight: 600 !important;
     letter-spacing: -0.015em !important;
 }
@@ -301,29 +339,43 @@ h2 {
 }
 
 h3 {
-    font-size: 1.1rem !important;
+    font-size: 1.08rem !important;
+    margin-bottom: 4px !important;
 }
 
 /* Page subtitle */
 .ig-page-subtitle {
     font-size: 0.88rem;
-    color: #666B7C;
+    color: #9BA3B8;
     margin-bottom: 18px;
+}
+
+/* Captions */
+.stCaption, [data-testid="stCaptionContainer"] {
+    color: #9BA3B8 !important;
+    font-size: 0.80rem !important;
+}
+
+/* Accessibility: Keyboard focus and outline */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid #00E5A3 !important;
+    outline-offset: 2px !important;
 }
 
 /* Table header text styling */
 th {
-    background-color: #E9EAF2 !important;
-    color: #282C3D !important;
+    background-color: #1A1E2B !important;
+    color: #9BA3B8 !important;
     font-size: 0.78rem !important;
     text-transform: uppercase !important;
     letter-spacing: 0.04em !important;
+    border-bottom: 1px solid #252B3D !important;
 }
 
-/* Dividers */
+/* Horizontal Dividers */
 hr {
     border: 0;
-    border-top: 1px solid #DCDDE7;
+    border-top: 1px solid #252B3D;
     margin: 16px 0;
 }
 </style>

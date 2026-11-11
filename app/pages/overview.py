@@ -5,33 +5,54 @@ observational freshness lifecycles, and collection source coverage.
 """
 
 from datetime import datetime, timezone
+
 import pandas as pd
 import streamlit as st
-from intelgraph.database.repository import db_manager
-from intelgraph.aging.lifecycle import aging_engine, AgingStatus
-from app.components.ui_cards import (
-    render_metric_card,
-    get_type_badge,
-    get_confidence_pill,
-    get_aging_badge,
-)
+
+from app.components.ui_cards import render_metric_card
+from intelgraph.aging.lifecycle import aging_engine
+from intelgraph.database.repository import get_active_db_manager
 
 
 def render_overview_page():
-    st.markdown("""
+    st.markdown(
+        """
     <div>
         <h2>Intelligence Overview</h2>
         <div class="ig-page-subtitle">
-            Repository status, observable distribution, collection freshness, and source telemetry.
+            Repository metrics, observable distribution, collection freshness, and source coverage.
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
-    indicators = db_manager.list_indicators(limit=1000)
+    db = get_active_db_manager()
+    indicators = db.list_indicators(limit=1000)
     total_count = len(indicators)
 
+    # Empty State when database contains no indicators
     if total_count == 0:
-        st.info("No indicators currently loaded. Use the Data Import Center or initialize the synthetic dataset from the navigation sidebar.")
+        st.markdown(
+            """
+        <div class="ig-card" style="text-align: center; padding: 50px 24px; margin-top: 12px;">
+            <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 16px;">
+                ◎
+            </div>
+            <h3 style="margin-bottom: 8px; color: #F0F3FA;">No intelligence collected yet.</h3>
+            <p style="color: #9BA3B8; max-width: 540px; margin: 0 auto 24px auto; font-size: 0.92rem; line-height: 1.5;">
+                Import an authorized threat intelligence feed to begin your investigation, or load test fixtures to explore observable correlations.
+            </p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+        col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+        with col_btn:
+            if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
+                st.session_state["nav_page"] = "Data Import"
+                st.rerun()
         return
 
     # Count by IOC types
@@ -53,9 +74,9 @@ def render_overview_page():
     if first_observed_list and last_observed_list:
         min_date = min(first_observed_list).strftime("%Y-%m-%d")
         max_date = max(last_observed_list).strftime("%Y-%m-%d")
-        time_span_str = f"Observation span: {min_date} to {max_date}"
+        time_span_str = f"Span: {min_date} to {max_date}"
 
-    # Metric Row
+    # Top Metric Cards
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         render_metric_card(
@@ -69,15 +90,15 @@ def render_overview_page():
         render_metric_card(
             title="Domains",
             value=f"{domains_count:,}",
-            subtitle=f"{domains_count/total_count*100:.1f}% of total observables",
-            badge_text="DNS/Host",
+            subtitle=f"{domains_count / total_count * 100:.1f}% of observables",
+            badge_text="DNS / Host",
             badge_class="ig-badge-domain",
         )
     with c3:
         render_metric_card(
             title="IP Addresses",
             value=f"{ips_count:,}",
-            subtitle=f"{ips_count/total_count*100:.1f}% routing infrastructure",
+            subtitle=f"{ips_count / total_count * 100:.1f}% routing infrastructure",
             badge_text="Network",
             badge_class="ig-badge-ipv4",
         )
@@ -85,51 +106,55 @@ def render_overview_page():
         render_metric_card(
             title="File Hashes",
             value=f"{hashes_count:,}",
-            subtitle=f"{hashes_count/total_count*100:.1f}% cryptographic payloads",
+            subtitle=f"{hashes_count / total_count * 100:.1f}% cryptographic payloads",
             badge_text="Payload",
             badge_class="ig-badge-hash",
         )
 
-    st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
-
-    # Middle Row: Freshness Lifecycle & Source Coverage
+    # Middle Row: Freshness Lifecycle & Source Coverage (No empty gap containers)
     col_fresh, col_sources = st.columns([1, 1])
 
     with col_fresh:
         st.markdown('<div class="ig-card">', unsafe_allow_html=True)
         st.markdown("<h3>Observational Freshness Lifecycle</h3>", unsafe_allow_html=True)
-        st.caption("Classified by days elapsed since last verified observation. Freshness measures recency, not confirmed hostility.")
+        st.caption(
+            "Freshness measures observation recency, not confirmed maliciousness. Aging or dormant assets may remain active adversary infrastructure."
+        )
 
-        fresh_df = pd.DataFrame([
-            {
-                "Lifecycle State": "Active",
-                "Window": "<= 14 days",
-                "Count": aging_counts["active"],
-                "Share": f"{aging_counts['active']/total_count*100:.1f}%",
-                "Operational Disposition": "Active operational monitoring candidate",
-            },
-            {
-                "Lifecycle State": "Aging",
-                "Window": "15 to 60 days",
-                "Count": aging_counts["aging"],
-                "Share": f"{aging_counts['aging']/total_count*100:.1f}%",
-                "Operational Disposition": "Requires corroboration before blocking",
-            },
-            {
-                "Lifecycle State": "Stale",
-                "Window": "> 60 days",
-                "Count": aging_counts["stale"],
-                "Share": f"{aging_counts['stale']/total_count*100:.1f}%",
-                "Operational Disposition": "Retrospective hunting / historic reference",
-            },
-        ])
+        fresh_df = pd.DataFrame(
+            [
+                {
+                    "Lifecycle State": "Recently Observed",
+                    "Window": "<= 14 days",
+                    "Count": aging_counts["active"],
+                    "Share": f"{aging_counts['active'] / total_count * 100:.1f}%",
+                    "Operational Context": "Active monitoring candidate",
+                },
+                {
+                    "Lifecycle State": "Aging Observation",
+                    "Window": "15 to 60 days",
+                    "Count": aging_counts["aging"],
+                    "Share": f"{aging_counts['aging'] / total_count * 100:.1f}%",
+                    "Operational Context": "Corroborate before operational blocking",
+                },
+                {
+                    "Lifecycle State": "Stale Observation",
+                    "Window": "> 60 days",
+                    "Count": aging_counts["stale"],
+                    "Share": f"{aging_counts['stale'] / total_count * 100:.1f}%",
+                    "Operational Context": "Historical reference / retrospective hunting",
+                },
+            ]
+        )
         st.dataframe(fresh_df, use_container_width=True, hide_index=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
     with col_sources:
         st.markdown('<div class="ig-card">', unsafe_allow_html=True)
         st.markdown("<h3>Source Intelligence Coverage</h3>", unsafe_allow_html=True)
-        st.caption("Verified reporting entities contributing collected telemetry.")
+        st.caption(
+            "Reporting entities contributing observations. Distinct feed names do not guarantee source independence without lineage verification."
+        )
 
         source_counts = {}
         source_indicators = {}
@@ -142,19 +167,22 @@ def render_overview_page():
                 source_indicators[src].add(ind.normalized_value)
 
         src_rows = []
+        total_obs = sum(source_counts.values()) or 1
         for src, count in sorted(source_counts.items(), key=lambda x: x[1], reverse=True):
-            src_rows.append({
-                "Source Entity": src,
-                "Observations": count,
-                "Unique Indicators": len(source_indicators.get(src, set())),
-                "Coverage Share": f"{count / sum(source_counts.values()) * 100:.1f}%",
-            })
+            src_rows.append(
+                {
+                    "Reporting Source": src,
+                    "Observations": count,
+                    "Unique Indicators": len(source_indicators.get(src, set())),
+                    "Contribution Share": f"{count / total_obs * 100:.1f}%",
+                }
+            )
 
         if src_rows:
             st.dataframe(pd.DataFrame(src_rows), use_container_width=True, hide_index=True)
         else:
-            st.write("No distinct reporting sources recorded.")
-        st.markdown('</div>', unsafe_allow_html=True)
+            st.caption("No distinct reporting sources recorded.")
+        st.markdown("</div>", unsafe_allow_html=True)
 
     # Bottom Row: Recent Observations
     st.markdown('<div class="ig-card">', unsafe_allow_html=True)
@@ -165,39 +193,46 @@ def render_overview_page():
     for ind in indicators[:15]:
         for obs in ind.observations[:2]:
             assessment = aging_engine.evaluate_timestamp(obs.observed_time, as_of=now)
-            recent_rows.append({
-                "Indicator Value": ind.normalized_value,
-                "Type": ind.type.value.upper(),
-                "Source": obs.source_name,
-                "Reference": obs.source_ref or "-",
-                "Observation Time": obs.observed_time.strftime("%Y-%m-%d %H:%M UTC"),
-                "Freshness": assessment.status_label,
-                "Contextual Evidence": obs.evidence_description or "General observation telemetry",
-            })
+            obs_time_str = (
+                obs.observed_time.strftime("%Y-%m-%d %H:%M UTC") if obs.observed_time else "Undated observation"
+            )
+            recent_rows.append(
+                {
+                    "Indicator Value": ind.normalized_value,
+                    "Type": ind.type.value.upper(),
+                    "Reporting Source": obs.source_name,
+                    "Source Reference": obs.source_ref or "-",
+                    "Observation Time": obs_time_str,
+                    "Freshness State": assessment.status_label,
+                    "Evidence Summary": obs.evidence_description or "General observation telemetry",
+                }
+            )
 
     if recent_rows:
         st.dataframe(pd.DataFrame(recent_rows), use_container_width=True, hide_index=True)
     else:
-        st.write("No observation records available.")
+        st.caption("No observation records available.")
 
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
-    # Batch Ingestion Audit Log
-    history = db_manager.get_import_history(limit=5)
+    # Batch Ingestion Audit Log (Only shown when import history exists)
+    history = db.get_import_history(limit=5)
     if history:
         st.markdown('<div class="ig-card">', unsafe_allow_html=True)
         st.markdown("<h3>Batch Ingestion Audit Log</h3>", unsafe_allow_html=True)
         st.caption("Historical log of feed imports with validation outcomes and deduplication counts.")
 
-        hist_df = pd.DataFrame([
-            {
-                "Batch Identifier": h["filename"],
-                "Accepted": h["accepted_records"],
-                "Duplicates Merged": h["duplicate_records"],
-                "Rejected": h["rejected_records"],
-                "Import Timestamp": h["imported_at"][:19].replace("T", " ") + " UTC",
-            }
-            for h in history
-        ])
+        hist_df = pd.DataFrame(
+            [
+                {
+                    "Batch Identifier": h["filename"],
+                    "Accepted": h["accepted_records"],
+                    "Duplicates Merged": h["duplicate_records"],
+                    "Rejected": h["rejected_records"],
+                    "Import Timestamp": h["imported_at"][:19].replace("T", " ") + " UTC",
+                }
+                for h in history
+            ]
+        )
         st.dataframe(hist_df, use_container_width=True, hide_index=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)

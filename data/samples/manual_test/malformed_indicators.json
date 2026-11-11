@@ -1,0 +1,32 @@
+[
+  {
+    "indicator": "999.999.999.999",
+    "type": "ipv4",
+    "source": "Invalid-Test-Sensor",
+    "evidence_description": "IP address with invalid octets exceeding 255"
+  },
+  {
+    "indicator": "invalid_domain_with_illegal_characters_!@#$.com",
+    "type": "domain",
+    "source": "Invalid-Test-Sensor",
+    "evidence_description": "Domain containing forbidden special characters"
+  },
+  {
+    "indicator": "12345deadbeef",
+    "type": "md5",
+    "source": "Invalid-Test-Sensor",
+    "evidence_description": "Truncated hash string with insufficient hexadecimal length"
+  },
+  {
+    "indicator": "",
+    "type": "ipv4",
+    "source": "Invalid-Test-Sensor",
+    "evidence_description": "Empty indicator string"
+  },
+  {
+    "indicator": "2001:xyz::123",
+    "type": "ipv6",
+    "source": "Invalid-Test-Sensor",
+    "evidence_description": "Malformed IPv6 address containing non-hex characters"
+  }
+]

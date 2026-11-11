@@ -3,18 +3,18 @@ Structured Logging Configuration for IntelGraph.
 Provides consistent, informative logging across all platform components.
 """
 
-import sys
-import logging
 import json
+import logging
+import sys
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any
 
 
 class StructuredJsonFormatter(logging.Formatter):
     """Formats log records as JSON lines for structured ingestion."""
 
     def format(self, record: logging.LogRecord) -> str:
-        log_obj: Dict[str, Any] = {
+        log_obj: dict[str, Any] = {
             "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
@@ -32,10 +32,10 @@ class ConsoleColorFormatter(logging.Formatter):
 
     COLOR_RESET = "\033[0m"
     COLORS = {
-        logging.DEBUG: "\033[36m",     # Cyan
-        logging.INFO: "\033[32m",      # Green
-        logging.WARNING: "\033[33m",   # Yellow
-        logging.ERROR: "\033[31m",     # Red
+        logging.DEBUG: "\033[36m",  # Cyan
+        logging.INFO: "\033[32m",  # Green
+        logging.WARNING: "\033[33m",  # Yellow
+        logging.ERROR: "\033[31m",  # Red
         logging.CRITICAL: "\033[35m",  # Magenta
     }
 
@@ -46,10 +46,7 @@ class ConsoleColorFormatter(logging.Formatter):
         return f"{prefix} {record.getMessage()}"
 
 
-def setup_logging(
-    level: str = "INFO",
-    json_format: bool = False
-) -> logging.Logger:
+def setup_logging(level: str = "INFO", json_format: bool = False) -> logging.Logger:
     """Configure root and intelgraph logger."""
     numeric_level = getattr(logging, level.upper(), logging.INFO)
 

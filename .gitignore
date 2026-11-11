@@ -52,7 +52,8 @@ htmlcov/
 Thumbs.db
 
 # Playwright & Streamlit caches
-.streamlit/
 playwright-report/
 test-results/
+.streamlit/secrets.toml
 data/*.db*
+data/exports/*.json

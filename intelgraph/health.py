@@ -3,19 +3,19 @@ Health check and diagnostics module for IntelGraph.
 Verifies system dependencies, directory permissions, and database health.
 """
 
-import sys
 import platform
 import sqlite3
-from typing import Dict, Any
-from pathlib import Path
+import sys
+from typing import Any
+
 from intelgraph.config import config
 from intelgraph.logging_config import logger
 
 
-def check_health() -> Dict[str, Any]:
+def check_health() -> dict[str, Any]:
     """Execute comprehensive health checks across platform components."""
     status = "healthy"
-    checks: Dict[str, Any] = {}
+    checks: dict[str, Any] = {}
 
     # 1. Environment and Python runtime
     checks["python_version"] = sys.version.split()[0]
@@ -50,10 +50,11 @@ def check_health() -> Dict[str, Any]:
     # 4. Libraries check
     try:
         import networkx
+        import pandas
+        import pyvis
         import stix2
         import streamlit
-        import pyvis
-        import pandas
+
         checks["libraries"] = {
             "networkx": networkx.__version__,
             "stix2": stix2.__version__,
@@ -82,5 +83,6 @@ def check_health() -> Dict[str, Any]:
 
 if __name__ == "__main__":
     import json
+
     report = check_health()
     print(json.dumps(report, indent=2))

@@ -1,0 +1,24 @@
+{
+  "type": "invalid-bundle-type",
+  "id": "not-a-valid-stix-id",
+  "objects": [
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--malformed-uuid",
+      "name": "Invalid Pattern Indicator",
+      "pattern": "domain-name:value = missing_brackets_and_quotes",
+      "pattern_type": "stix",
+      "pattern_version": "2.1",
+      "valid_from": "not-a-date"
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--orphan-reference",
+      "source_ref": "indicator--non-existent-source",
+      "target_ref": "indicator--non-existent-target",
+      "relationship_type": "invalid_rel"
+    }
+  ]
+}

@@ -8,19 +8,15 @@ Provides clean, accessible, non-emojified intelligence presentation components:
 - Empty states with actionable guidance
 """
 
-from typing import Optional, List
 import streamlit as st
+
+from intelgraph.aging.lifecycle import AgingStatus
+from intelgraph.indicators.models import Observation
 from intelgraph.indicators.types import IOCType
-from intelgraph.indicators.models import IndicatorRecord, Observation
-from intelgraph.aging.lifecycle import AgingStatus, AgingAssessment
 
 
 def render_metric_card(
-    title: str,
-    value: str,
-    subtitle: str,
-    badge_text: Optional[str] = None,
-    badge_class: str = "ig-badge-domain"
+    title: str, value: str, subtitle: str, badge_text: str | None = None, badge_class: str = "ig-badge-domain"
 ) -> None:
     """Render an analytical metric card with clean typography and explicit context."""
     badge_html = f'<span class="ig-badge {badge_class}">{badge_text}</span>' if badge_text else ""
@@ -83,13 +79,13 @@ def get_aging_badge(status: AgingStatus, days: int) -> str:
 def render_empty_state(
     title: str = "No records located",
     description: str = "No indicators match the selected criteria. Adjust filters or import a dataset.",
-    action_button: Optional[str] = None
+    action_button: str | None = None,
 ) -> bool:
     """Render a clean, restrained empty state notification."""
     html = f"""
-    <div class="ig-card" style="text-align: center; padding: 36px 20px;">
-        <h3 style="margin-bottom: 6px; color: #282C3D;">{title}</h3>
-        <p style="color: #666B7C; max-width: 500px; margin: 0 auto 16px auto; font-size: 0.88rem;">
+    <div class="ig-card" style="text-align: center; padding: 40px 24px;">
+        <h3 style="margin-bottom: 6px; color: #F0F3FA;">{title}</h3>
+        <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
             {description}
         </p>
     </div>
@@ -102,32 +98,55 @@ def render_empty_state(
 
 def render_observation_provenance_card(obs: Observation, index: int = 1) -> None:
     """Render an individual observation record with explicit collection time and source provenance."""
-    admiralty_grade = "A" if obs.source_reliability >= 0.9 else (
-        "B" if obs.source_reliability >= 0.75 else (
-            "C" if obs.source_reliability >= 0.55 else (
-                "D" if obs.source_reliability >= 0.35 else (
-                    "E" if obs.source_reliability >= 0.15 else "F"
-                )
-            )
-        )
+    if obs.source_reliability is not None:
+        if obs.source_reliability >= 0.9:
+            admiralty_grade = "A"
+        elif obs.source_reliability >= 0.75:
+            admiralty_grade = "B"
+        elif obs.source_reliability >= 0.55:
+            admiralty_grade = "C"
+        elif obs.source_reliability >= 0.35:
+            admiralty_grade = "D"
+        elif obs.source_reliability >= 0.15:
+            admiralty_grade = "E"
+        else:
+            admiralty_grade = "F"
+        reliability_badge = f"Reliability: {obs.source_reliability * 100:.0f}% (Grade {admiralty_grade})"
+    else:
+        admiralty_grade = "F"
+        reliability_badge = "Reliability: Unassessed (Grade F)"
+
+    if obs.observed_time:
+        observed_display = obs.observed_time.strftime("%Y-%m-%d %H:%M:%S UTC")
+    else:
+        ingest_str = obs.ingested_at.strftime("%Y-%m-%d %H:%M:%S UTC") if obs.ingested_at else "Recorded"
+        raw_note = f" (Raw: '{obs.raw_observed_time}')" if obs.raw_observed_time else ""
+        observed_display = f"Undated observation{raw_note} — Ingested: {ingest_str}"
+
+    synthetic_badge = (
+        '<span class="ig-badge ig-badge-aging" style="margin-left:6px;">Sample Data</span>' if obs.is_synthetic else ""
     )
-    st.markdown(f"""
+
+    st.markdown(
+        f"""
     <div class="ig-card-secondary" style="margin-bottom: 10px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 600; color: #282C3D; font-size: 0.88rem;">
-                Observation #{index}: {obs.source_name}
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span style="font-weight: 600; color: #F0F3FA; font-size: 0.88rem;">
+                Observation #{index}: {obs.source_name} {synthetic_badge}
             </span>
             <span class="ig-badge ig-badge-domain">
-                Reliability: {obs.source_reliability * 100:.0f}% (Grade {admiralty_grade})
+                {reliability_badge}
             </span>
         </div>
-        <div style="font-size: 0.78rem; color: #666B7C; margin-bottom: 6px;">
-            <span>Reference: <code class="ig-mono">{obs.source_ref or 'None'}</code></span>
+        <div style="font-size: 0.78rem; color: #9BA3B8; margin-bottom: 6px;">
+            <span>Reference: <code class="ig-mono">{obs.source_ref or "None"}</code></span>
             <span style="margin: 0 8px;">|</span>
-            <span>Observed: <span class="ig-mono">{obs.observed_time.strftime('%Y-%m-%d %H:%M:%S UTC')}</span></span>
+            <span>Observed: <span class="ig-mono">{observed_display}</span></span>
         </div>
-        <div style="font-size: 0.84rem; color: #282C3D; background-color: #FFFFFF; border: 1px solid #DCDDE7; padding: 8px 12px; border-radius: 4px;">
-            {obs.evidence_description or 'No contextual description provided with observation.'}
+        <div style="font-size: 0.84rem; color: #F0F3FA; background-color: #161922; border: 1px solid #252B3D; padding: 8px 12px; border-radius: 4px;">
+            {obs.evidence_description or "No contextual description provided with observation."}
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )

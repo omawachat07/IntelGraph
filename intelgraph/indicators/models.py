@@ -4,8 +4,9 @@ Ensures rigorous typing, validation, and forensic traceability.
 """
 
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, field_validator
+
+from pydantic import BaseModel, Field
+
 from intelgraph.indicators.types import IOCType
 
 
@@ -16,54 +17,67 @@ def utc_now() -> datetime:
 
 class Observation(BaseModel):
     """An individual recorded observation of an indicator with provenance."""
-    id: Optional[str] = None
-    indicator_id: Optional[str] = None
+
+    id: str | None = None
+    indicator_id: str | None = None
     source_name: str = Field(..., min_length=1, description="Name of reporting source")
-    source_ref: Optional[str] = Field(None, description="External reference URL, feed name, or ticket")
-    source_reliability: float = Field(0.5, ge=0.0, le=1.0, description="Source reliability score (0.0 - 1.0)")
-    observed_time: datetime = Field(default_factory=utc_now)
-    evidence_description: Optional[str] = Field(None, description="Context, payload, or observation note")
-    raw_payload: Optional[str] = Field(None, description="Raw feed line or original payload")
-    is_synthetic: bool = True
+    source_ref: str | None = Field(None, description="External reference URL, feed name, or ticket")
+    source_reliability: float | None = Field(
+        None, ge=0.0, le=1.0, description="Source reliability score (0.0 - 1.0), or None if unassessed / unknown"
+    )
+    observed_time: datetime | None = Field(
+        None, description="When the source reported observing the indicator (UTC), or None if unavailable"
+    )
+    raw_observed_time: str | None = Field(
+        None, description="Original verbatim timestamp string supplied by the source feed"
+    )
+    ingested_at: datetime = Field(default_factory=utc_now, description="When IntelGraph ingested this observation")
+    evidence_description: str | None = Field(None, description="Context, payload, or observation note")
+    raw_payload: str | None = Field(None, description="Raw feed line or original payload")
+    is_synthetic: bool = False
 
 
 class IndicatorRecord(BaseModel):
     """Normalized indicator entity preserving forensic origin and metadata."""
-    id: Optional[str] = None
+
+    id: str | None = None
     raw_value: str = Field(..., description="Original raw indicator text before normalization")
     normalized_value: str = Field(..., description="Normalized canonical indicator value")
     type: IOCType
-    first_seen: datetime = Field(default_factory=utc_now)
-    last_seen: datetime = Field(default_factory=utc_now)
-    created_at: datetime = Field(default_factory=utc_now)
+    first_seen: datetime | None = Field(
+        None, description="Earliest known observation timestamp, or None if no timestamps reported"
+    )
+    last_seen: datetime | None = Field(
+        None, description="Latest known observation timestamp, or None if no timestamps reported"
+    )
+    created_at: datetime = Field(
+        default_factory=utc_now, description="Internal record creation timestamp in IntelGraph"
+    )
     observation_count: int = 1
     confidence_score: float = Field(default=50.0, ge=0.0, le=100.0)
-    tags: List[str] = Field(default_factory=list)
-    is_synthetic: bool = True
-    observations: List[Observation] = Field(default_factory=list)
-
-    @field_validator("last_seen")
-    @classmethod
-    def validate_timestamps(cls, v: datetime, values: Any) -> datetime:
-        # Pydantic v2 validation logic
-        return v
+    tags: list[str] = Field(default_factory=list)
+    is_synthetic: bool = False
+    observations: list[Observation] = Field(default_factory=list)
 
 
 class RejectedRecord(BaseModel):
     """Details for a record rejected during ingestion."""
+
     raw_value: str
-    provided_type: Optional[str] = None
+    provided_type: str | None = None
     reason: str
-    source_name: Optional[str] = None
-    line_number: Optional[int] = None
+    source_name: str | None = None
+    line_number: int | None = None
 
 
 class IngestionSummary(BaseModel):
     """Summary of batch ingestion results."""
+
     total_records: int = 0
     accepted_records: int = 0
     rejected_records: int = 0
     duplicate_records: int = 0
-    accepted_by_type: Dict[str, int] = Field(default_factory=dict)
-    rejections: List[RejectedRecord] = Field(default_factory=list)
+    accepted_by_type: dict[str, int] = Field(default_factory=dict)
+    rejections: list[RejectedRecord] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
     ingestion_time: datetime = Field(default_factory=utc_now)

@@ -6,39 +6,36 @@ and validates referential integrity.
 
 import json
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Union
+from typing import Any
+
 import stix2
 from pydantic import BaseModel, Field
-
-from intelgraph.logging_config import logger
 
 
 class STIXValidationReport(BaseModel):
     """Validation report detailing bundle compliance."""
+
     is_valid: bool
     stix_version: str
     bundle_id: str
     total_objects: int
-    object_breakdown: Dict[str, int] = Field(default_factory=dict)
+    object_breakdown: dict[str, int] = Field(default_factory=dict)
     valid_patterns: int = 0
     invalid_patterns: int = 0
-    broken_references: List[str] = Field(default_factory=list)
-    errors: List[str] = Field(default_factory=list)
-    warnings: List[str] = Field(default_factory=list)
+    broken_references: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class STIXValidator:
     """Validates STIX 2.1 JSON bundles."""
 
-    def validate_bundle(
-        self,
-        bundle_content_or_path: Union[str, Path, dict]
-    ) -> STIXValidationReport:
+    def validate_bundle(self, bundle_content_or_path: str | Path | dict) -> STIXValidationReport:
         """
         Validate STIX 2.1 bundle from JSON string, file path, or dictionary.
         """
         raw_text = ""
-        data: Optional[Dict[str, Any]] = None
+        data: dict[str, Any] | None = None
 
         try:
             if isinstance(bundle_content_or_path, (str, Path)) and Path(bundle_content_or_path).is_file():
@@ -90,11 +87,11 @@ class STIXValidator:
 
         bundle_id = getattr(parsed_bundle, "id", "unknown")
         objects = parsed_bundle.objects
-        object_map: Dict[str, Any] = {obj.id: obj for obj in objects if hasattr(obj, "id")}
+        object_map: dict[str, Any] = {obj.id: obj for obj in objects if hasattr(obj, "id")}
 
-        breakdown: Dict[str, int] = {}
-        broken_refs: List[str] = []
-        errors: List[str] = []
+        breakdown: dict[str, int] = {}
+        broken_refs: list[str] = []
+        errors: list[str] = []
         valid_patterns = 0
         invalid_patterns = 0
 
