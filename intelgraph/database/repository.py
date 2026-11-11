@@ -401,12 +401,16 @@ class DatabaseManager:
         search_term: str | None = None,
         limit: int = 200,
         offset: int = 0,
+        include_synthetic: bool = True,
     ) -> list[IndicatorRecord]:
         """Filter and search indicators with pagination."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
             query = "SELECT id FROM indicators WHERE 1=1"
             params: list[Any] = []
+
+            if not include_synthetic:
+                query += " AND is_synthetic = 0"
 
             if type_filter and type_filter.lower() != "all":
                 query += " AND type = ?"
@@ -434,11 +438,14 @@ class DatabaseManager:
                     indicators.append(ind)
             return indicators
 
-    def count_indicators(self) -> int:
+    def count_indicators(self, include_synthetic: bool = True) -> int:
         """Count total indicators in database."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM indicators")
+            if include_synthetic:
+                cursor.execute("SELECT COUNT(*) FROM indicators")
+            else:
+                cursor.execute("SELECT COUNT(*) FROM indicators WHERE is_synthetic = 0")
             return cursor.fetchone()[0]
 
     def delete_indicator(self, indicator_id: str) -> bool:
@@ -518,36 +525,32 @@ class DatabaseManager:
             conn.commit()
             return rel_id
 
-    def get_relationships(self, indicator_id: str | None = None) -> list[dict[str, Any]]:
+    def get_relationships(
+        self,
+        indicator_id: str | None = None,
+        include_synthetic: bool = True,
+    ) -> list[dict[str, Any]]:
         """Retrieve relationships, optionally filtered by associated indicator."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
+            query = """
+                SELECT r.*,
+                       s.normalized_value as source_value, s.type as source_type,
+                       t.normalized_value as target_value, t.type as target_type
+                FROM relationships r
+                JOIN indicators s ON r.source_indicator_id = s.id
+                JOIN indicators t ON r.target_indicator_id = t.id
+                WHERE 1=1
+            """
+            params: list[Any] = []
+            if not include_synthetic:
+                query += " AND r.is_synthetic = 0"
             if indicator_id:
-                cursor.execute(
-                    """
-                    SELECT r.*,
-                           s.normalized_value as source_value, s.type as source_type,
-                           t.normalized_value as target_value, t.type as target_type
-                    FROM relationships r
-                    JOIN indicators s ON r.source_indicator_id = s.id
-                    JOIN indicators t ON r.target_indicator_id = t.id
-                    WHERE r.source_indicator_id = ? OR r.target_indicator_id = ?
-                    ORDER BY r.created_at DESC
-                    """,
-                    (indicator_id, indicator_id),
-                )
-            else:
-                cursor.execute(
-                    """
-                    SELECT r.*,
-                           s.normalized_value as source_value, s.type as source_type,
-                           t.normalized_value as target_value, t.type as target_type
-                    FROM relationships r
-                    JOIN indicators s ON r.source_indicator_id = s.id
-                    JOIN indicators t ON r.target_indicator_id = t.id
-                    ORDER BY r.created_at DESC
-                    """
-                )
+                query += " AND (r.source_indicator_id = ? OR r.target_indicator_id = ?)"
+                params.append(indicator_id)
+                params.append(indicator_id)
+            query += " ORDER BY r.created_at DESC"
+            cursor.execute(query, params)
             rows = cursor.fetchall()
             return [dict(r) for r in rows]
 

@@ -18,9 +18,9 @@ def render_overview_page():
     st.markdown(
         """
     <div>
-        <h2>Intelligence Overview</h2>
+        <h2>IntelGraph Dashboard</h2>
         <div class="ig-page-subtitle">
-            Repository metrics, observable distribution, collection freshness, and source coverage.
+            Your threat intelligence workspace at a glance.
         </div>
     </div>
     """,
@@ -28,31 +28,65 @@ def render_overview_page():
     )
 
     db = get_active_db_manager()
-    indicators = db.list_indicators(limit=1000)
+    include_sample = st.session_state.get("include_sample_data", False)
+    indicators = db.list_indicators(limit=1000, include_synthetic=include_sample)
     total_count = len(indicators)
+    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
 
-    # Empty State when database contains no indicators
+    # If sample data is active, show informative banner
+    if include_sample and total_count > 0:
+        st.markdown(
+            """
+            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
+                <strong>Sample Data Mode Active:</strong> Displaying synthetic test fixtures (RFC 5737 / RFC 2606) for workbench demonstration. Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to view operational intelligence exclusively.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    # Empty State when database contains no indicators under current scope
     if total_count == 0:
         with st.container(border=True, key="overview-empty-card"):
+            empty_msg = (
+                "No operational intelligence collected yet."
+                if not include_sample and synthetic_count > 0
+                else "No intelligence collected yet."
+            )
+            empty_desc = (
+                "IntelGraph is currently filtered to operational intelligence. You can import an authorized threat feed from the Data Import Center, or enable sample test data to evaluate workbench capabilities."
+                if not include_sample and synthetic_count > 0
+                else "Import an authorized threat intelligence feed to begin your investigation, or load test fixtures to explore observable correlations."
+            )
             st.markdown(
-                """
+                f"""
                 <div style="text-align: center; padding: 36px 16px;">
                     <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 12px;">
                         ◎
                     </div>
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No intelligence collected yet.</h3>
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_msg}</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem; line-height: 1.5;">
-                        Import an authorized threat intelligence feed to begin your investigation, or load test fixtures to explore observable correlations.
+                        {empty_desc}
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-            with col_btn:
-                if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
-                    st.session_state["nav_page"] = "Data Import"
-                    st.rerun()
+            if not include_sample and synthetic_count > 0:
+                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
+                with col_btn1:
+                    if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
+                        st.session_state["nav_page"] = "Data Import"
+                        st.rerun()
+                with col_btn2:
+                    if st.button("View Sample Test Data", use_container_width=True):
+                        st.session_state["include_sample_data"] = True
+                        st.rerun()
+            else:
+                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+                with col_btn:
+                    if st.button("Import Threat Intelligence Feed", type="primary", use_container_width=True):
+                        st.session_state["nav_page"] = "Data Import"
+                        st.rerun()
         return
 
     # Count by IOC types

@@ -32,7 +32,7 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 # Navigation Options
 NAV_OPTIONS = [
-    "Overview",
+    "Dashboard",
     "Indicator Explorer",
     "Intelligence Graph",
     "Source & Evidence",
@@ -43,7 +43,7 @@ NAV_OPTIONS = [
 
 # Initialize navigation session state
 if "nav_page" not in st.session_state or st.session_state["nav_page"] not in NAV_OPTIONS:
-    st.session_state["nav_page"] = "Overview"
+    st.session_state["nav_page"] = "Dashboard"
 
 # Sidebar Navigation with Genuine Brand Logo
 with st.sidebar:
@@ -95,10 +95,25 @@ with st.sidebar:
         st.session_state["nav_page"] = selected_page
         st.rerun()
 
+    # Scope Filter: operational intelligence vs sample test fixtures
+    st.markdown('<hr style="margin: 16px 0 12px 0; border-color: #252B3D;">', unsafe_allow_html=True)
+    if "include_sample_data" not in st.session_state:
+        st.session_state["include_sample_data"] = False
+
+    sample_toggle = st.checkbox(
+        "Include sample test data",
+        value=st.session_state["include_sample_data"],
+        key="global_sample_data_checkbox",
+        help="Include synthetic RFC 5737 / RFC 2606 test fixtures alongside operational intelligence.",
+    )
+    if sample_toggle != st.session_state["include_sample_data"]:
+        st.session_state["include_sample_data"] = sample_toggle
+        st.rerun()
+
 # Main Workspace Route Dispatcher
 current_page = st.session_state["nav_page"]
 
-if current_page == "Overview":
+if current_page == "Dashboard":
     render_overview_page()
 elif current_page == "Indicator Explorer":
     render_explorer_page()

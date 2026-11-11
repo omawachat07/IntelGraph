@@ -26,31 +26,64 @@ def render_graph_page():
     )
 
     db = get_active_db_manager()
+    include_sample = st.session_state.get("include_sample_data", False)
+    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
 
     # Hydrate NetworkX graph from database
     intel_graph = IntelligenceGraph()
-    intel_graph.build_from_database(db)
+    intel_graph.build_from_database(db, include_synthetic=include_sample)
 
     node_count = intel_graph.graph.number_of_nodes()
 
+    if include_sample and node_count > 0:
+        st.markdown(
+            """
+            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
+                <strong>Sample Data Mode Active:</strong> Displaying synthetic relationship graph (RFC 5737 / RFC 2606). Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to view operational intelligence exclusively.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
     if node_count == 0:
         with st.container(border=True, key="graph-empty-card"):
+            empty_title = (
+                "No operational relationship graph"
+                if not include_sample and synthetic_count > 0
+                else "Intelligence graph is empty"
+            )
+            empty_desc = (
+                "IntelGraph is currently filtered to operational indicators. Import an authorized threat feed or enable sample test data in the sidebar."
+                if not include_sample and synthetic_count > 0
+                else "No indicators currently exist in the database. Import threat intelligence feeds to explore relationship topology."
+            )
             st.markdown(
-                """
+                f"""
                 <div style="text-align: center; padding: 32px 16px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">Intelligence graph is empty</h3>
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_title}</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        No indicators currently exist in the database. Import threat intelligence feeds to explore relationship topology.
+                        {empty_desc}
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-            with col_btn:
-                if st.button("Go to Data Import", type="primary", use_container_width=True):
-                    st.session_state["nav_page"] = "Data Import"
-                    st.rerun()
+            if not include_sample and synthetic_count > 0:
+                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
+                with col_btn1:
+                    if st.button("Go to Data Import", type="primary", use_container_width=True):
+                        st.session_state["nav_page"] = "Data Import"
+                        st.rerun()
+                with col_btn2:
+                    if st.button("View Sample Test Data", use_container_width=True):
+                        st.session_state["include_sample_data"] = True
+                        st.rerun()
+            else:
+                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+                with col_btn:
+                    if st.button("Go to Data Import", type="primary", use_container_width=True):
+                        st.session_state["nav_page"] = "Data Import"
+                        st.rerun()
         return
 
     # Graph Control Toolbar

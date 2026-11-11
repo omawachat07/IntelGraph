@@ -179,14 +179,14 @@ class IntelligenceGraph:
             title=tooltip_html,
         )
 
-    def build_from_database(self, db: DatabaseManager) -> None:
+    def build_from_database(self, db: DatabaseManager, include_synthetic: bool = True) -> None:
         """Hydrate complete graph from database indicators and explicit relationships."""
         self.graph.clear()
-        indicators = db.list_indicators(limit=1000)
+        indicators = db.list_indicators(limit=1000, include_synthetic=include_synthetic)
         for ind in indicators:
             self.add_indicator_node(ind)
 
-        relationships = db.get_relationships()
+        relationships = db.get_relationships(include_synthetic=include_synthetic)
         for rel in relationships:
             rel_type = rel["relationship_type"]
             raw_class = rel.get("association_class")

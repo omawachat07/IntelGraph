@@ -26,27 +26,60 @@ def render_stix_export_page():
     )
 
     db = get_active_db_manager()
-    indicators = db.list_indicators(limit=1000)
-    relationships = db.get_relationships()
+    include_sample = st.session_state.get("include_sample_data", False)
+    indicators = db.list_indicators(limit=1000, include_synthetic=include_sample)
+    relationships = db.get_relationships(include_synthetic=include_sample)
+    synthetic_count = db.count_indicators(include_synthetic=True) - db.count_indicators(include_synthetic=False)
+
+    if include_sample and indicators:
+        st.markdown(
+            """
+            <div class="ig-callout ig-callout-info" style="margin-bottom: 16px;">
+                <strong>Sample Data Mode Active:</strong> Exporting synthetic fixtures (RFC 5737 / RFC 2606). Uncheck &ldquo;Include sample test data&rdquo; in the sidebar to export operational intelligence exclusively.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     if not indicators:
         with st.container(border=True, key="stix-empty-card"):
+            empty_title = (
+                "No operational indicators available for STIX export"
+                if not include_sample and synthetic_count > 0
+                else "No indicators available for STIX export"
+            )
+            empty_desc = (
+                "IntelGraph is currently filtered to operational indicators. Import an authorized threat feed or enable sample test data in the sidebar."
+                if not include_sample and synthetic_count > 0
+                else "Import threat intelligence data to generate standardized STIX 2.1 bundles."
+            )
             st.markdown(
-                """
+                f"""
                 <div style="text-align: center; padding: 32px 16px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No indicators available for STIX export</h3>
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">{empty_title}</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        Import threat intelligence data to generate standardized STIX 2.1 bundles.
+                        {empty_desc}
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
-            with col_btn:
-                if st.button("Go to Data Import", type="primary", use_container_width=True):
-                    st.session_state["nav_page"] = "Data Import"
-                    st.rerun()
+            if not include_sample and synthetic_count > 0:
+                col_l, col_btn1, col_btn2, col_r = st.columns([1, 1.2, 1.2, 1])
+                with col_btn1:
+                    if st.button("Go to Data Import", type="primary", use_container_width=True):
+                        st.session_state["nav_page"] = "Data Import"
+                        st.rerun()
+                with col_btn2:
+                    if st.button("View Sample Test Data", use_container_width=True):
+                        st.session_state["include_sample_data"] = True
+                        st.rerun()
+            else:
+                col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+                with col_btn:
+                    if st.button("Go to Data Import", type="primary", use_container_width=True):
+                        st.session_state["nav_page"] = "Data Import"
+                        st.rerun()
         return
 
     # Export Configuration Panel
