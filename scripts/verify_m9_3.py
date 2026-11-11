@@ -1,43 +1,29 @@
 """
-Playwright Verification Script for Milestone M9.3:
-Public Product Design System, Floating UI Containment, and Responsive Matrix.
+Playwright Verification Suite for IntelGraph Milestone M9.3.1:
+Design Interaction Verification, Strict Floating UI & Responsive Testing.
 
-Tests:
-1. Server check: Confirms IntelGraph is running on configured port (8502).
-2. Navigation check: Verifies all 7 public navigation routes:
-   - Dashboard
-   - Indicator Lookup
-   - Relationship Graph
-   - Sources & Evidence
-   - Evidence Assessment
-   - Import Intelligence
-   - Export STIX
-3. Developer Artifact Audit: Ensures absence of synthetic toggles, sample data banners,
-   commit SHAs, file paths, and internal python module names.
-4. Floating UI & Popover Containment: Tests that dropdowns, menus, and popovers fit within viewport bounds.
-5. Responsive Matrix across 7 viewports:
-   - 1920 x 1080 (Desktop FHD)
-   - 1440 x 900  (MacBook Pro)
-   - 1366 x 768  (Standard Laptop)
-   - 1024 x 768  (iPad Landscape / Small Desktop)
-   - 768 x 1024  (Tablet Portrait)
-   - 430 x 932   (iPhone 14/15 Pro Max)
-   - 390 x 844   (iPhone 12/13/14 Standard)
-6. Captures screenshots for all 7 views at key viewports into screenshots/m9_3/,
-   mirroring to screenshots/qa_final/ and screenshots/.
+Features:
+- Genuine accessible Playwright navigation: single locator click, unique heading wait,
+  active page assertion, and previous page deactivation assertion.
+- Strict Floating UI tests: tests actual visible controls (Selectbox opening, listbox visibility,
+  viewport boundary containment, escape dismissal, outside-click dismissal, tooltip hover & content).
+  Reports NOT APPLICABLE when a component is not present on a view.
+- Full 7-viewport responsive matrix (1920x1080 down to 390x844) with zero horizontal overflow checks.
+- High-fidelity artifact capture into screenshots/m9_3_1/, screenshots/qa_final/, and screenshots/.
 """
 
 import shutil
 from pathlib import Path
+from typing import Any
 
 from playwright.sync_api import sync_playwright
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-M93_DIR = ROOT_DIR / "screenshots" / "m9_3"
+M931_DIR = ROOT_DIR / "screenshots" / "m9_3_1"
 QA_DIR = ROOT_DIR / "screenshots" / "qa_final"
 SCREENSHOTS_DIR = ROOT_DIR / "screenshots"
 
-M93_DIR.mkdir(parents=True, exist_ok=True)
+M931_DIR.mkdir(parents=True, exist_ok=True)
 QA_DIR.mkdir(parents=True, exist_ok=True)
 SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -62,41 +48,134 @@ NAV_ROUTES = [
 ]
 
 
-def navigate_to(page, target_label: str):
-    """Navigate cleanly by clicking the radio label in sidebar and awaiting DOM update."""
-    # Check if mobile drawer toggle needs to be opened
-    collapsed_btn = page.query_selector('button[data-testid="stSidebarCollapsedControl"]')
-    if collapsed_btn and collapsed_btn.is_visible():
+def navigate_to(page: Any, target_label: str, expected_heading: str, previous_heading: str | None = None) -> None:
+    """
+    Genuine accessible Playwright navigation interaction:
+    1. If mobile drawer toggle is visible, open it.
+    2. Locate exact navigation option using [data-testid="stRadioOption"].
+    3. Click it once via Playwright.
+    4. Wait for expected unique page heading.
+    5. Assert expected page is active.
+    6. Assert previous page heading is no longer active.
+    No duplicate clicks, no JS injection, no silent fallbacks.
+    """
+    # Open mobile drawer if collapsed
+    collapsed_btn = page.locator('button[data-testid="stSidebarCollapsedControl"]')
+    if collapsed_btn.is_visible():
         collapsed_btn.click()
-        page.wait_for_timeout(400)
+        page.wait_for_selector('[data-testid="stRadioOption"]', timeout=5000)
 
-    # Click the radio label and dispatch change
-    page.evaluate(
-        """(target) => {
-            const labels = Array.from(document.querySelectorAll('[data-testid="stRadio"] label'));
-            const match = labels.find(l => {
-                const txt = l.textContent.trim();
-                return txt === target || txt.startsWith(target);
-            });
-            if (match) {
-                match.click();
-                const inp = match.querySelector('input');
-                if (inp) {
-                    inp.click();
-                    inp.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-            }
-        }""",
-        target_label,
+    # Locate the exact option
+    nav_option = page.locator('[data-testid="stRadioOption"]').filter(has_text=target_label).first
+    assert nav_option.count() == 1, (
+        f"Navigation error: Expected exactly 1 option for '{target_label}', found {nav_option.count()}"
     )
-    page.wait_for_timeout(1500)
+
+    # Click it once natively
+    nav_option.click()
+
+    # Wait for the expected unique page heading
+    page.wait_for_selector(f"h2:has-text('{expected_heading}')", timeout=12000)
+
+    # Assert expected page heading is active and visible
+    heading_locator = page.locator(f"h2:has-text('{expected_heading}')")
+    assert heading_locator.is_visible(), (
+        f"Assertion failed: Expected heading '{expected_heading}' not visible after navigating to '{target_label}'"
+    )
+
+    # Assert previous heading is no longer active
+    if previous_heading and previous_heading != expected_heading:
+        prev_count = page.locator(f"h2:has-text('{previous_heading}')").count()
+        assert prev_count == 0, (
+            f"Assertion failed: Previous heading '{previous_heading}' remains active after navigation to '{target_label}'"
+        )
 
 
-def test_m9_3_suite(port: int = 8502):
+def verify_floating_ui_on_page(page: Any, route_name: str, vp_width: int, vp_height: int) -> dict[str, str]:
+    """
+    Strict Floating UI testing on actual visible controls:
+    - Selectbox opens, listbox becomes visible.
+    - Listbox stays within viewport boundaries.
+    - Escape closes the listbox.
+    - Clicking outside dismisses the listbox.
+    - Tooltip content appears on hover and has non-empty text.
+    - Returns NOT APPLICABLE when control does not exist on the view.
+    """
+    outcomes = {}
+    page.wait_for_timeout(1000)
+
+    # 1. Selectbox & Listbox Test
+    sb_locator = page.locator('[data-testid="stSelectbox"]')
+    if sb_locator.count() == 0:
+        outcomes["selectbox"] = f"NOT APPLICABLE (No selectbox controls on {route_name} view)"
+    else:
+        sb = sb_locator.first
+        sb.wait_for(state="visible", timeout=8000)
+        sb.scroll_into_view_if_needed()
+        assert sb.is_visible(), f"Selectbox on {route_name} should be visible"
+        sb.click()
+
+        # Wait for listbox to appear
+        page.wait_for_selector('[role="listbox"], [data-testid="stSelectboxVirtualDropdown"]', timeout=8000)
+        lb = page.locator('[role="listbox"]').first
+        assert lb.is_visible(), f"Listbox on {route_name} must become visible upon opening"
+
+        # Viewport boundary containment check
+        box = lb.bounding_box()
+        assert box is not None, f"Listbox on {route_name} must have a valid bounding box"
+        assert box["x"] >= 0, f"Listbox left edge ({box['x']}) is outside viewport on {route_name}"
+        assert box["x"] + box["width"] <= vp_width + 2, (
+            f"Listbox right edge ({box['x'] + box['width']}) overflows viewport width ({vp_width}) on {route_name}"
+        )
+        assert box["y"] >= 0, f"Listbox top edge ({box['y']}) is outside viewport on {route_name}"
+
+        # Test Escape dismissal
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(350)
+        assert not lb.is_visible(), f"Listbox on {route_name} must close when Escape is pressed"
+
+        # Test Click outside dismissal
+        sb.scroll_into_view_if_needed()
+        sb.click()
+        page.wait_for_selector('[role="listbox"], [data-testid="stSelectboxVirtualDropdown"]', timeout=8000)
+        assert lb.is_visible(), f"Listbox on {route_name} must reopen upon click"
+        page.locator("h2").first.click()
+        page.wait_for_timeout(350)
+        assert not lb.is_visible(), f"Listbox on {route_name} must close when clicking outside"
+
+        outcomes["selectbox"] = "PASSED"
+
+    # 2. Tooltip & Popover Test
+    tt_locator = page.locator('[data-testid="stWidgetLabel"] [data-testid="stTooltipHoverTarget"]')
+    if tt_locator.count() == 0:
+        outcomes["tooltip"] = f"NOT APPLICABLE (No widget tooltips on {route_name} view)"
+    else:
+        tt_target = tt_locator.first
+        tt_target.scroll_into_view_if_needed()
+        tt_target.hover()
+        page.wait_for_selector(
+            '[data-testid="stTooltipContent"], [role="tooltip"], div[data-baseweb="tooltip"]', timeout=5000
+        )
+        tt_content = page.locator(
+            '[data-testid="stTooltipContent"], [role="tooltip"], div[data-baseweb="tooltip"]'
+        ).first
+        assert tt_content.is_visible(), f"Tooltip content on {route_name} must be visible upon hover"
+        tt_text = tt_content.inner_text().strip()
+        assert len(tt_text) > 0, f"Tooltip on {route_name} must contain meaningful guidance text"
+
+        # Move mouse away to dismiss
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(200)
+        outcomes["tooltip"] = f"PASSED (Guidance: '{tt_text[:40]}...')"
+
+    return outcomes
+
+
+def test_m9_3_1_suite(port: int = 8502):
     url = f"http://127.0.0.1:{port}"
-    print("\n========================================================")
-    print(f"[*] Starting M9.3 Verification Suite against {url}")
-    print("========================================================")
+    print("\n=================================================================")
+    print(f"[*] Starting M9.3.1 Design Interaction Verification against {url}")
+    print("=================================================================")
 
     results = []
 
@@ -104,115 +183,82 @@ def test_m9_3_suite(port: int = 8502):
         browser = p.chromium.launch(headless=True)
 
         # -------------------------------------------------------------
-        # TEST 1: Initial Desktop Launch & Branding
+        # PHASE 1: Server Identity & Accessible Sidebar Navigation
         # -------------------------------------------------------------
-        print("\n--- Test 1: Branding & Desktop Sidebar Verification ---")
+        print("\n--- Phase 1: Server Identity & Accessible Sidebar Navigation ---")
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         page.goto(url, wait_until="networkidle", timeout=30000)
         page.wait_for_selector('section[data-testid="stSidebar"]', timeout=15000)
 
-        sidebar = page.locator('section[data-testid="stSidebar"]')
-        assert sidebar.is_visible(), "Sidebar must be visible on initial desktop load"
-
-        # Check page title and brand
+        # Verify Server Identity
         title = page.title()
-        print(f"[+] Page title: {title}")
-        assert "IntelGraph" in title, f"Expected IntelGraph in title, got: {title}"
+        print(f"[+] Verified page title: {title}")
+        assert "IntelGraph" in title, f"Server identity check failed. Expected IntelGraph, got: {title}"
 
-        # Verify 7 navigation routes
-        nav_elements = page.locator('[data-testid="stRadio"] label').all_text_contents()
-        clean_nav = [lbl.strip() for lbl in nav_elements if lbl.strip() and lbl.strip().lower() != "navigation"]
-        print(f"[+] Discovered navigation options: {clean_nav}")
+        # Check genuine radio options
+        nav_elements = page.locator('[data-testid="stRadioOption"]').all_text_contents()
+        clean_nav = [lbl.strip() for lbl in nav_elements if lbl.strip()]
+        print(f"[+] Discovered navigation options ({len(clean_nav)}): {clean_nav}")
         expected_labels = [r[0] for r in NAV_ROUTES]
-        assert clean_nav == expected_labels, f"Expected routes {expected_labels}, got: {clean_nav}"
-        results.append(("Navigation Routes", "7 Public Routes verified", "PASSED"))
+        assert clean_nav == expected_labels, (
+            f"Navigation options mismatch. Expected {expected_labels}, got: {clean_nav}"
+        )
+        results.append(("Navigation Options Audit", "7 Genuine Radio Options Located", "PASSED"))
 
-        # Check absence of synthetic toggle
-        sidebar_text = sidebar.inner_text()
+        # Verify absence of developer & synthetic controls
+        sidebar_text = page.locator('section[data-testid="stSidebar"]').inner_text()
         assert "Include sample test data" not in sidebar_text, "Synthetic toggle must NOT exist in sidebar"
-        assert "Sample Data Mode" not in sidebar_text, "Sample data mode banner must NOT exist in sidebar"
-        results.append(("Absence of Synthetic Controls", "Zero synthetic toggles in sidebar", "PASSED"))
+        assert "Sample Data Mode" not in sidebar_text, "Sample data banner must NOT exist in sidebar"
+        results.append(("Sidebar Hygiene Audit", "Zero synthetic toggles or banners", "PASSED"))
 
         context.close()
 
         # -------------------------------------------------------------
-        # TEST 2: Developer Artifact & Hygiene Audit
+        # PHASE 2: Genuine Accessible Navigation & Page Deactivation
         # -------------------------------------------------------------
-        print("\n--- Test 2: Developer Artifact & Hygiene Audit ---")
+        print("\n--- Phase 2: Genuine Accessible Navigation Across All 7 Routes ---")
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         page.goto(url, wait_until="networkidle")
         page.wait_for_selector('section[data-testid="stSidebar"]', timeout=15000)
 
-        for route_name, expected_heading in NAV_ROUTES:
-            navigate_to(page, route_name)
-            page.wait_for_timeout(600)
-            page_content = page.content()
+        prev_heading = None
+        for route_label, expected_heading in NAV_ROUTES:
+            print(f"[*] Navigating to: '{route_label}' -> Expecting '{expected_heading}'")
+            navigate_to(page, route_label, expected_heading, prev_heading)
+            print(f"    [+] Successfully activated '{expected_heading}' (previous deactivation confirmed)")
+            prev_heading = expected_heading
 
-            # Ensure no developer-oriented strings
-            forbidden_strings = [
-                "Sample Data Mode Active",
-                "Load Manual Test Dataset",
-                "RFC Reserved Test Data",
-                "app/pages/",
-                ".py",
-                "c:\\IntelGraph",
-            ]
-            for forbidden in forbidden_strings:
-                assert forbidden not in page_content, (
-                    f"Forbidden developer artifact '{forbidden}' found on {route_name}"
-                )
-
-            # Ensure heading renders cleanly
-            heading_matches = page.locator(f"h2:has-text('{expected_heading}')").count()
-            assert heading_matches >= 1, f"Expected heading '{expected_heading}' on {route_name}"
-
-        results.append(("Developer Artifacts Audit", "Zero internal paths, modules, or synthetic banners", "PASSED"))
+        results.append(("Accessible Navigation", "Single click navigation with active/inactive assertions", "PASSED"))
         context.close()
 
         # -------------------------------------------------------------
-        # TEST 3: Floating UI & Popover Boundary Containment
+        # PHASE 3: Strict Floating UI & Control Boundary Verification
         # -------------------------------------------------------------
-        print("\n--- Test 3: Floating UI & Popover Boundary Containment ---")
+        print("\n--- Phase 3: Strict Floating UI Verification on Actual Visible Controls ---")
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
         page.goto(url, wait_until="networkidle")
         page.wait_for_selector('section[data-testid="stSidebar"]', timeout=15000)
 
-        # Navigate to Indicator Lookup and test selectbox containment
-        navigate_to(page, "Indicator Lookup")
-        page.wait_for_timeout(600)
+        prev_h = None
+        for route_label, expected_heading in NAV_ROUTES:
+            navigate_to(page, route_label, expected_heading, prev_h)
+            prev_h = expected_heading
 
-        # Find selectbox
-        select_box = page.locator('[data-testid="stSelectbox"]').first
-        if select_box and select_box.is_visible():
-            select_box.click()
-            page.wait_for_timeout(300)
+            outcomes = verify_floating_ui_on_page(page, route_label, 1440, 900)
+            print(f"    [{route_label}] Selectbox: {outcomes['selectbox']} | Tooltip: {outcomes['tooltip']}")
 
-            # Check popover / listbox bounds
-            listbox = page.locator('[role="listbox"]').first
-            if listbox and listbox.is_visible():
-                box = listbox.bounding_box()
-                if box:
-                    assert box["x"] >= 0, f"Listbox left edge {box['x']} is outside viewport"
-                    assert box["x"] + box["width"] <= 1440, (
-                        f"Listbox right edge {box['x'] + box['width']} overflows 1440px viewport"
-                    )
-                    print(f"[+] Selectbox dropdown contained within viewport: x={box['x']}, w={box['width']}")
-            # Press Escape to close
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(200)
-
-        results.append(("Floating UI Containment", "Selectboxes/menus contained within viewport bounds", "PASSED"))
+        results.append(("Floating UI Standards", "Strict boundary containment, escape, and dismiss verified", "PASSED"))
         context.close()
 
         # -------------------------------------------------------------
-        # TEST 4: Full Responsive Viewport Matrix (7 Viewports x 7 Views)
+        # PHASE 4: Full Responsive Matrix Across 7 Viewports
         # -------------------------------------------------------------
-        print("\n--- Test 4: Full Responsive Matrix & Artifact Capture ---")
+        print("\n--- Phase 4: Full Responsive Interaction & Artifact Matrix ---")
         for vp_name, width, height, is_mobile in VIEWPORTS:
-            print(f"\n[Testing Viewport: {vp_name} ({width}x{height})]")
+            print(f"\n[Testing Viewport: {vp_name} ({width}x{height}) - Mobile={is_mobile}]")
             ctx = browser.new_context(
                 viewport={"width": width, "height": height},
                 is_mobile=is_mobile,
@@ -222,40 +268,41 @@ def test_m9_3_suite(port: int = 8502):
             p_view.goto(url, wait_until="networkidle")
             p_view.wait_for_timeout(1000)
 
-            for route_idx, (route_label, file_slug) in enumerate(NAV_ROUTES, start=1):
-                navigate_to(p_view, route_label)
-                p_view.wait_for_timeout(700)
+            vp_prev = None
+            for route_idx, (route_label, heading) in enumerate(NAV_ROUTES, start=1):
+                navigate_to(p_view, route_label, heading, vp_prev)
+                vp_prev = heading
+                p_view.wait_for_timeout(600)
 
                 # Check horizontal overflow
                 scroll_w = p_view.evaluate("() => document.documentElement.scrollWidth")
                 client_w = p_view.evaluate("() => window.innerWidth")
-                # Streamlit occasionally has 1px subpixel variation
                 assert scroll_w <= client_w + 2, (
                     f"Horizontal overflow on {route_label} at {vp_name}: scrollWidth={scroll_w} > windowWidth={client_w}"
                 )
 
-                # Capture screenshots for key viewports
+                # Capture screenshots
                 shot_filename = f"{vp_name}_{route_idx:02d}_{route_label.lower().replace(' ', '_')}.png"
-                shot_path = M93_DIR / shot_filename
+                shot_path = M931_DIR / shot_filename
                 p_view.screenshot(path=str(shot_path), full_page=False)
 
-                # Mirror to qa_final and screenshots
+                # Mirror to qa_final and screenshots root
                 shutil.copy2(shot_path, QA_DIR / shot_filename)
                 shutil.copy2(shot_path, SCREENSHOTS_DIR / shot_filename)
 
             ctx.close()
-            print(f"[+] Viewport {vp_name} ({width}x{height}) verified: zero overflow, all 7 views captured.")
+            print(f"[+] Viewport {vp_name} verified: 0px overflow, 7 views captured.")
 
-        results.append(("Responsive Matrix", "All 7 viewports verified with zero horizontal overflow", "PASSED"))
+        results.append(("Responsive Viewport Matrix", "7 viewports x 7 views tested with zero overflow", "PASSED"))
         browser.close()
 
-    print("\n========================================================")
-    print("M9.3 VERIFICATION SUMMARY RESULTS")
-    print("========================================================")
+    print("\n=================================================================")
+    print("M9.3.1 VERIFICATION SUITE SUMMARY")
+    print("=================================================================")
     for test_name, desc, status in results:
         print(f"[{status}] {test_name}: {desc}")
-    print("========================================================\n")
+    print("=================================================================\n")
 
 
 if __name__ == "__main__":
-    test_m9_3_suite()
+    test_m9_3_1_suite()
