@@ -1,0 +1,19 @@
+{
+  "pack_name": "IntelGraph Manual Test Pack",
+  "version": "1.0.0",
+  "classification": "SYNTHETIC_TEST_DATA",
+  "never_present_as_real_intelligence": true,
+  "baseline": {
+    "raw_rows": 17,
+    "unique_indicators": 15,
+    "duplicate_observations": 2,
+    "invalid_rows": 0,
+    "relationships": 7
+  },
+  "safe_ranges": {
+    "domains": "RFC 2606 example.com/example.net/example.org",
+    "ipv4": "RFC 5737 TEST-NET",
+    "ipv6": "RFC 3849 2001:db8::/32",
+    "hashes": "generated from harmless placeholder strings"
+  }
+}

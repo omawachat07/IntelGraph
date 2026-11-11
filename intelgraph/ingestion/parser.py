@@ -148,6 +148,11 @@ class IngestionEngine:
         effective_synthetic = self.is_synthetic if is_synthetic is None else is_synthetic
         summary = IngestionSummary(total_records=len(raw_records))
         indicators_by_key: dict[tuple[str, IOCType], IndicatorRecord] = {}
+        clean_override = (
+            source_override.strip()
+            if (source_override and isinstance(source_override, str) and source_override.strip())
+            else None
+        )
 
         for idx, item in enumerate(raw_records, start=1):
             # Extract indicator string
@@ -161,7 +166,10 @@ class IngestionEngine:
                         raw_value="",
                         provided_type=item.get("type"),
                         reason="Missing or empty indicator value",
-                        source_name=source_override or item.get("source") or item.get("source_name"),
+                        source_name=clean_override
+                        or item.get("source_name")
+                        or item.get("source")
+                        or self.default_source,
                         line_number=idx,
                     )
                 )
@@ -177,14 +185,17 @@ class IngestionEngine:
                         raw_value=raw_val,
                         provided_type=suggested_type,
                         reason=err or "Validation failed",
-                        source_name=source_override or item.get("source") or item.get("source_name"),
+                        source_name=clean_override
+                        or item.get("source_name")
+                        or item.get("source")
+                        or self.default_source,
                         line_number=idx,
                     )
                 )
                 continue
 
             # Extract source and provenance metadata
-            source_name = source_override or item.get("source_name") or item.get("source") or self.default_source
+            source_name = clean_override or item.get("source_name") or item.get("source") or self.default_source
             source_ref = item.get("source_ref") or item.get("reference") or item.get("url")
             reliability = parse_reliability(item.get("source_reliability") or item.get("reliability"))
             evidence = item.get("evidence_description") or item.get("evidence") or item.get("description")

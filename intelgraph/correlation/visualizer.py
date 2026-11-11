@@ -36,7 +36,7 @@ class PyVisVisualizer:
             notebook=False,
         )
 
-        # Physics and layout options for fluid interaction
+        # Physics and layout options for fluid interaction and auto-fit to canvas
         net.set_options("""
         {
           "physics": {
@@ -48,13 +48,15 @@ class PyVisVisualizer:
               "damping": 0.4
             },
             "solver": "forceAtlas2Based",
-            "stabilization": { "iterations": 150 }
+            "stabilization": { "enabled": true, "iterations": 150, "fit": true }
           },
           "interaction": {
             "hover": true,
             "tooltipDelay": 120,
             "navigationButtons": true,
-            "keyboard": true
+            "keyboard": true,
+            "zoomView": true,
+            "dragView": true
           },
           "edges": {
             "smooth": { "type": "continuous", "roundness": 0.2 },
@@ -63,11 +65,20 @@ class PyVisVisualizer:
         }
         """)
 
-        # Add nodes
+        # Add nodes with shortened labels for hashes / long values
         for node_id, data in intel_graph.graph.nodes(data=True):
+            raw_label = str(data.get("label", node_id))
+            val = str(data.get("value", ""))
+            node_type = str(data.get("type", "")).lower()
+
+            if (node_type in ("md5", "sha1", "sha256") or len(val) > 28) and len(raw_label) > 18:
+                short_label = f"{val[:8]}...{val[-6:]}"
+            else:
+                short_label = raw_label
+
             net.add_node(
                 n_id=node_id,
-                label=data.get("label", node_id),
+                label=short_label,
                 title=data.get("title", ""),
                 color=data.get("color", "#526D98"),
                 shape=data.get("shape", "dot"),

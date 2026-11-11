@@ -1,0 +1,266 @@
+{
+  "feed_metadata": {
+    "feed_name": "IntelGraph Manual QA Dataset",
+    "version": "1.0",
+    "classification": "SYNTHETIC_TEST_DATA",
+    "description": "Entirely synthetic manual QA fixture. Uses RFC documentation domains and IP ranges; hash values are generated from harmless placeholder strings. Not real threat intelligence."
+  },
+  "indicators": [
+    {
+      "indicator": "c2-node.example.org",
+      "type": "domain",
+      "source_name": "SAMPLE-CERT-Lab",
+      "source_ref": "SAMPLE-ADVISORY-001",
+      "source_reliability": "A",
+      "observed_time": "2026-11-11T09:20:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: controlled lab DNS telemetry recorded a lookup for the example C2 hostname.",
+      "tags": [
+        "sample",
+        "domain",
+        "c2",
+        "recent"
+      ]
+    },
+    {
+      "indicator": "c2-node.example.org",
+      "type": "domain",
+      "source_name": "SAMPLE-DNS-Sensor",
+      "source_ref": "SAMPLE-DNS-OBS-002",
+      "source_reliability": "B",
+      "observed_time": "2026-11-10T16:10:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: a second simulated sensor recorded the same example hostname; this is a test of multi-source provenance, not real-world independent corroboration.",
+      "tags": [
+        "sample",
+        "domain",
+        "c2",
+        "second-observation"
+      ]
+    },
+    {
+      "indicator": "payload-stage.example.net",
+      "type": "domain",
+      "source_name": "SAMPLE-Phishing-Lab",
+      "source_ref": "SAMPLE-CASE-010",
+      "source_reliability": "A",
+      "observed_time": "2026-10-21T13:15:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: example landing host associated with a simulated payload delivery exercise.",
+      "tags": [
+        "sample",
+        "domain",
+        "delivery",
+        "aging"
+      ]
+    },
+    {
+      "indicator": "update-check.example.com",
+      "type": "domain",
+      "source_name": "SAMPLE-DNS-Sensor",
+      "source_ref": "SAMPLE-DNS-OBS-011",
+      "source_reliability": "B",
+      "observed_time": "2026-11-09T07:45:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: simulated DNS observation for an example update-check hostname.",
+      "tags": [
+        "sample",
+        "domain",
+        "recent"
+      ]
+    },
+    {
+      "indicator": "telemetry-gateway.example.org",
+      "type": "domain",
+      "source_name": "SAMPLE-EDR-Lab",
+      "source_ref": "SAMPLE-EDR-012",
+      "source_reliability": "A",
+      "observed_time": "2026-10-18T05:40:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: simulated endpoint telemetry referenced this example gateway during a lab exercise.",
+      "tags": [
+        "sample",
+        "domain",
+        "telemetry",
+        "aging"
+      ]
+    },
+    {
+      "indicator": "historical-scan.example.net",
+      "type": "domain",
+      "source_name": "SAMPLE-Community-OSINT",
+      "source_ref": "SAMPLE-OSINT-013",
+      "source_reliability": "D",
+      "observed_time": "2026-08-12T11:00:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: historical unverified community observation retained to exercise stale evidence handling.",
+      "tags": [
+        "sample",
+        "domain",
+        "historical",
+        "stale"
+      ]
+    },
+    {
+      "indicator": "download-check.example.net",
+      "type": "domain",
+      "source_name": "SAMPLE-Sandbox-Lab",
+      "source_ref": "SAMPLE-SANDBOX-014",
+      "source_reliability": "B",
+      "observed_time": "2026-11-06T12:30:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: example download hostname seen in a simulated sandbox trace.",
+      "tags": [
+        "sample",
+        "domain",
+        "download",
+        "recent"
+      ]
+    },
+    {
+      "indicator": "192.0.2.41",
+      "type": "ipv4",
+      "source_name": "SAMPLE-Firewall-Lab",
+      "source_ref": "SAMPLE-FW-020",
+      "source_reliability": "B",
+      "observed_time": "2026-11-10T08:30:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: TEST-NET-1 destination recorded in a simulated firewall event.",
+      "tags": [
+        "sample",
+        "ipv4",
+        "test-net-1",
+        "recent"
+      ]
+    },
+    {
+      "indicator": "192.0.2.41",
+      "type": "ipv4",
+      "source_name": "SAMPLE-EDR-Lab",
+      "source_ref": "SAMPLE-EDR-021",
+      "source_reliability": "A",
+      "observed_time": "2026-11-11T10:05:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: another simulated telemetry record references the same TEST-NET-1 address.",
+      "tags": [
+        "sample",
+        "ipv4",
+        "test-net-1",
+        "duplicate-observation"
+      ]
+    },
+    {
+      "indicator": "198.51.100.27",
+      "type": "ipv4",
+      "source_name": "SAMPLE-Network-Probe",
+      "source_ref": "SAMPLE-NET-022",
+      "source_reliability": "B",
+      "observed_time": "2026-10-20T19:25:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: TEST-NET-2 address used to test an aging network indicator.",
+      "tags": [
+        "sample",
+        "ipv4",
+        "test-net-2",
+        "aging"
+      ]
+    },
+    {
+      "indicator": "203.0.113.86",
+      "type": "ipv4",
+      "source_name": "SAMPLE-Community-OSINT",
+      "source_ref": "SAMPLE-OSINT-023",
+      "source_reliability": "F",
+      "observed_time": "2026-08-15T06:00:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: unrated historical claim against a TEST-NET-3 address; included to test unknown reliability and stale handling.",
+      "tags": [
+        "sample",
+        "ipv4",
+        "test-net-3",
+        "stale",
+        "unrated"
+      ]
+    },
+    {
+      "indicator": "2001:db8::41",
+      "type": "ipv6",
+      "source_name": "SAMPLE-IPv6-Sensor",
+      "source_ref": "SAMPLE-IPV6-030",
+      "source_reliability": "B",
+      "observed_time": "2026-10-17T15:00:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: RFC 3849 documentation IPv6 address in a simulated network event.",
+      "tags": [
+        "sample",
+        "ipv6",
+        "rfc3849",
+        "aging"
+      ]
+    },
+    {
+      "indicator": "2001:db8:42::99",
+      "type": "ipv6",
+      "source_name": "SAMPLE-IPv6-Sensor",
+      "source_ref": "SAMPLE-IPV6-031",
+      "source_reliability": "A",
+      "observed_time": "2026-11-11T14:00:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: recent observation for a second RFC 3849 documentation IPv6 address.",
+      "tags": [
+        "sample",
+        "ipv6",
+        "rfc3849",
+        "recent"
+      ]
+    },
+    {
+      "indicator": "9157f19e92e61f71015b6684593c6e4d",
+      "type": "md5",
+      "source_name": "SAMPLE-Sandbox-Lab",
+      "source_ref": "SAMPLE-HASH-040",
+      "source_reliability": "A",
+      "observed_time": "2026-10-20T08:20:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: MD5 digest generated from a non-malicious placeholder string for parser and graph testing only.",
+      "tags": [
+        "sample",
+        "md5",
+        "payload",
+        "aging"
+      ]
+    },
+    {
+      "indicator": "d746e64a018290f1a33ab8bdd6258584e3240244",
+      "type": "sha1",
+      "source_name": "SAMPLE-Sandbox-Lab",
+      "source_ref": "SAMPLE-HASH-041",
+      "source_reliability": "B",
+      "observed_time": "2026-10-20T08:25:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: SHA-1 digest generated from a non-malicious placeholder string for parser and graph testing only.",
+      "tags": [
+        "sample",
+        "sha1",
+        "payload",
+        "aging"
+      ]
+    },
+    {
+      "indicator": "761f23395fee5d83c6de708727847b883d429e39256d27323ad7d09cdc0794c4",
+      "type": "sha256",
+      "source_name": "SAMPLE-CERT-Lab",
+      "source_ref": "SAMPLE-HASH-042",
+      "source_reliability": "A",
+      "observed_time": "2026-11-10T08:20:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: SHA-256 digest generated from a non-malicious placeholder string for parser and export testing.",
+      "tags": [
+        "sample",
+        "sha256",
+        "payload",
+        "recent"
+      ]
+    },
+    {
+      "indicator": "1cc84af138c496812a7379e242252cb81730ec64576da91cc22012ddc01fd794",
+      "type": "sha256",
+      "source_name": "SAMPLE-Community-OSINT",
+      "source_ref": "SAMPLE-HASH-043",
+      "source_reliability": "F",
+      "observed_time": "2026-08-05T08:20:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: historical SHA-256-like test digest generated from a non-malicious placeholder string.",
+      "tags": [
+        "sample",
+        "sha256",
+        "historical",
+        "stale",
+        "unrated"
+      ]
+    }
+  ]
+}

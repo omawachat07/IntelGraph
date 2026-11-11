@@ -99,27 +99,36 @@ class STIXExporter:
         for ind in indicators:
             pattern = build_stix_pattern(ind.type, ind.normalized_value)
 
-            # Honest handling of nullable first_seen
+            # Honest handling of nullable first_seen with documented export-time validity
             if ind.first_seen:
                 stix_valid_from = ind.first_seen.strftime("%Y-%m-%dT%H:%M:%SZ")
-                timing_note = ""
+                last_seen_str = ind.last_seen.strftime("%Y-%m-%dT%H:%M:%SZ") if ind.last_seen else "undated"
+                timing_note = f" (validity begins at earliest observation: {stix_valid_from}; latest observation: {last_seen_str})"
             else:
                 stix_valid_from = ind.created_at.strftime("%Y-%m-%dT%H:%M:%SZ")
                 timing_note = " (valid_from assigned from record creation timestamp; original observation was undated)"
 
-            # Collect external references from observations
-            ext_refs = []
+            # Collect and deduplicate external references from observations
+            ext_refs: list[stix2.ExternalReference] = []
+            seen_refs: set[tuple[str, str]] = set()
             primary_created_by_ref = None
 
             for obs in ind.observations:
                 if obs.source_ref:
-                    ext_refs.append(
-                        stix2.ExternalReference(
-                            source_name=obs.source_name,
-                            external_id=obs.source_ref,
-                            description=obs.evidence_description or "Observation provenance",
-                        )
-                    )
+                    clean_src = (obs.source_name or "Unknown").strip()
+                    clean_ref = str(obs.source_ref).strip()
+                    ref_key = (clean_src, clean_ref)
+                    if ref_key not in seen_refs:
+                        seen_refs.add(ref_key)
+                        ref_kwargs: dict[str, Any] = {
+                            "source_name": clean_src,
+                            "description": obs.evidence_description or "Observation provenance",
+                        }
+                        if clean_ref.startswith(("http://", "https://")):
+                            ref_kwargs["url"] = clean_ref
+                        else:
+                            ref_kwargs["external_id"] = clean_ref
+                        ext_refs.append(stix2.ExternalReference(**ref_kwargs))
                 if not primary_created_by_ref and obs.source_name in source_identity_map:
                     primary_created_by_ref = source_identity_map[obs.source_name]
 
@@ -140,6 +149,12 @@ class STIXExporter:
                 "valid_from": stix_valid_from,
                 "confidence": score_int,
                 "labels": ind.tags if ind.tags else ["threat-intel"],
+                "allow_custom": True,
+                "custom_properties": {
+                    "x_intelgraph_evidence_score": float(round(ind.confidence_score, 2)),
+                    "x_intelgraph_observation_count": ind.observation_count,
+                    "x_intelgraph_synthetic": bool(ind.is_synthetic),
+                },
             }
             if primary_created_by_ref:
                 kwargs["created_by_ref"] = primary_created_by_ref
@@ -166,12 +181,27 @@ class STIXExporter:
 
                     if stix_src_id and stix_tgt_id:
                         stix_rel_type = map_relationship_type_to_stix(rel.get("relationship_type", "related-to"))
-                        stix_rel = stix2.Relationship(
-                            source_ref=stix_src_id,
-                            target_ref=stix_tgt_id,
-                            relationship_type=stix_rel_type,
-                            description=rel.get("description") or "Evidence-backed relationship",
-                        )
+                        rel_desc = rel.get("description") or "Evidence-backed relationship"
+                        rel_kwargs: dict[str, Any] = {
+                            "source_ref": stix_src_id,
+                            "target_ref": stix_tgt_id,
+                            "relationship_type": stix_rel_type,
+                            "description": rel_desc,
+                            "confidence": int(round(float(rel.get("confidence", 50.0)))),
+                            "allow_custom": True,
+                            "custom_properties": {
+                                "x_intelgraph_association_class": rel.get("association_class", "DIRECT_EVIDENCE"),
+                                "x_intelgraph_synthetic": bool(rel.get("is_synthetic", False)),
+                            },
+                        }
+                        if rel.get("source_ref"):
+                            rel_kwargs["external_references"] = [
+                                stix2.ExternalReference(
+                                    source_name="Relationship Provenance",
+                                    external_id=str(rel["source_ref"]),
+                                )
+                            ]
+                        stix_rel = stix2.Relationship(**rel_kwargs)
                         stix_objects.append(stix_rel)
 
         # 4. Construct STIX 2.1 Bundle

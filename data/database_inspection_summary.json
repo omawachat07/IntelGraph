@@ -1,0 +1,117 @@
+{
+  "intelgraph.db": {
+    "path": "C:\\IntelGraph\\data\\intelgraph.db",
+    "tables": [
+      "sources",
+      "relationships",
+      "import_history",
+      "observations",
+      "indicators"
+    ],
+    "indicators_total": 26,
+    "indicators_synthetic": 11,
+    "indicators_unique_normalized": 26,
+    "observations_total": 199,
+    "sources_count": 11,
+    "sources_breakdown": {
+      "Analyst Upload": 187,
+      "CERT-National": 2,
+      "EDR-Alerts": 1,
+      "Firewall-Telemetry": 1,
+      "IPv6-BGP-Monitor": 1,
+      "MalwareBazaar-Synthetic": 1,
+      "OSINT-Community": 1,
+      "OSINT-HoneyNet": 1,
+      "PhishHunter-Platform": 1,
+      "Sandbox-Automated": 2,
+      "ThreatFeed-Commercial": 1
+    },
+    "duplicate_observations_by_ind_and_source": 15,
+    "relationships_total": 5,
+    "relationships_synthetic": 5,
+    "import_history_count": 13,
+    "import_history_recent": [
+      {
+        "id": "ec5a88fe-d51f-4776-83ed-46d806f349a1",
+        "filename": "invalid_indicators.json",
+        "total_records": 5,
+        "accepted_records": 0,
+        "rejected_records": 5,
+        "imported_at": "2026-11-11T19:54:02.613217+00:00"
+      },
+      {
+        "id": "2a50f110-e34e-42ba-97e5-42b6f936ece9",
+        "filename": "baseline_indicators.json",
+        "total_records": 17,
+        "accepted_records": 15,
+        "rejected_records": 0,
+        "imported_at": "2026-11-11T19:50:19.820929+00:00"
+      },
+      {
+        "id": "df3796fb-1817-46de-b5b8-b9a6f927cc33",
+        "filename": "baseline_indicators.json",
+        "total_records": 17,
+        "accepted_records": 15,
+        "rejected_records": 0,
+        "imported_at": "2026-11-11T19:50:19.714036+00:00"
+      },
+      {
+        "id": "687ec6a6-101f-4f24-ae80-49b15b7d5f50",
+        "filename": "baseline_indicators.json",
+        "total_records": 17,
+        "accepted_records": 15,
+        "rejected_records": 0,
+        "imported_at": "2026-11-11T19:50:19.533259+00:00"
+      },
+      {
+        "id": "dd0959b4-d2d7-4500-befe-a4e7b83e9641",
+        "filename": "baseline_indicators.json",
+        "total_records": 17,
+        "accepted_records": 15,
+        "rejected_records": 0,
+        "imported_at": "2026-11-11T19:50:19.281453+00:00"
+      }
+    ]
+  },
+  "intelgraph_backup_pre_m9_2.db": {
+    "path": "C:\\IntelGraph\\data\\intelgraph_backup_pre_m9_2.db",
+    "tables": [
+      "sources",
+      "relationships",
+      "import_history",
+      "observations",
+      "indicators"
+    ],
+    "indicators_total": 11,
+    "indicators_synthetic": 11,
+    "indicators_unique_normalized": 11,
+    "observations_total": 12,
+    "sources_count": 10,
+    "sources_breakdown": {
+      "CERT-National": 2,
+      "EDR-Alerts": 1,
+      "Firewall-Telemetry": 1,
+      "IPv6-BGP-Monitor": 1,
+      "MalwareBazaar-Synthetic": 1,
+      "OSINT-Community": 1,
+      "OSINT-HoneyNet": 1,
+      "PhishHunter-Platform": 1,
+      "Sandbox-Automated": 2,
+      "ThreatFeed-Commercial": 1
+    },
+    "duplicate_observations_by_ind_and_source": 0,
+    "relationships_total": 5,
+    "relationships_synthetic": 5,
+    "import_history_count": 1,
+    "import_history_recent": [
+      {
+        "id": "1bbe8dfa-fe01-49d1-bc4e-c8a4162bb7b4",
+        "filename": "threat_intel_sample.json",
+        "total_records": 15,
+        "accepted_records": 11,
+        "rejected_records": 3,
+        "imported_at": "2026-11-04T17:50:23.721037+00:00"
+      }
+    ]
+  }
+}

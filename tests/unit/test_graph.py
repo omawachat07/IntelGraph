@@ -114,8 +114,32 @@ def test_connected_components_and_path_finding():
     path = ig.find_relationship_path(n1.id, n3.id)
     assert path == [n1.id, n2.id, n3.id]
 
+    # Test alias find_path
+    assert ig.find_path(n1.id, n3.id) == path
+
+    # Disconnected node returns None
     no_path = ig.find_relationship_path(n1.id, n4_isolated.id)
     assert no_path is None
+
+    # Self-referential path returns [node_id]
+    same_node = ig.find_relationship_path(n1.id, n1.id)
+    assert same_node == [n1.id]
+
+    # Non-existent node IDs return None
+    assert ig.find_relationship_path("non_existent_1", n1.id) is None
+    assert ig.find_relationship_path(n1.id, "non_existent_2") is None
+    assert ig.find_relationship_path("ghost_a", "ghost_b") is None
+
+    # Path details inspection
+    details = ig.get_path_details(path)
+    assert len(details) == 3
+    assert details[0]["node"]["value"] == "node1.example.org"
+    assert details[0]["edge_to_next"]["relationship_type"] == "resolves-to"
+    assert details[0]["edge_to_next"]["direction"] == "forward"
+    assert details[1]["node"]["value"] == "192.0.2.10"
+    assert details[1]["edge_to_next"]["relationship_type"] == "communicates-with"
+    assert details[2]["node"]["value"] == "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+    assert details[2]["edge_to_next"] is None
 
 
 def test_subgraph_filtering():

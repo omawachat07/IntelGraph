@@ -10,6 +10,7 @@ Provides clean, accessible, non-emojified intelligence presentation components:
 """
 
 import html
+import textwrap
 
 import streamlit as st
 
@@ -28,16 +29,16 @@ def render_metric_card(
     """Render an analytical metric card with clean typography and explicit context."""
     badge_html = f'<span class="ig-badge {badge_class}">{badge_text}</span>' if badge_text else ""
     card_html = f"""
-    <div class="ig-metric-card">
-        <div class="ig-metric-title">
-            <span>{html.escape(title)}</span>
-            {badge_html}
-        </div>
-        <div class="ig-metric-value">{html.escape(str(value))}</div>
-        <div class="ig-metric-subtitle">{html.escape(subtitle)}</div>
+<div class="ig-metric-card">
+    <div class="ig-metric-title">
+        <span>{html.escape(title)}</span>
+        {badge_html}
     </div>
-    """
-    st.markdown(card_html, unsafe_allow_html=True)
+    <div class="ig-metric-value">{html.escape(str(value))}</div>
+    <div class="ig-metric-subtitle">{html.escape(subtitle)}</div>
+</div>
+"""
+    st.markdown(textwrap.dedent(card_html).strip(), unsafe_allow_html=True)
 
 
 def get_type_badge(ioc_type: IOCType | str) -> str:
@@ -103,7 +104,7 @@ def render_empty_state(
         </p>
     </div>
     """
-    st.markdown(state_html, unsafe_allow_html=True)
+    st.markdown(textwrap.dedent(state_html).strip(), unsafe_allow_html=True)
     if action_button:
         col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
         with col_btn:
@@ -142,8 +143,7 @@ def render_observation_provenance_card(obs: Observation, index: int = 1) -> None
     safe_ref = html.escape(obs.source_ref or "None")
     safe_desc = html.escape(obs.evidence_description or "Documented observation telemetry.")
 
-    st.markdown(
-        f"""
+    obs_html = f"""
     <div class="ig-card-secondary" style="margin-bottom: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 600; color: #F0F3FA; font-size: 0.88rem;">
@@ -162,9 +162,8 @@ def render_observation_provenance_card(obs: Observation, index: int = 1) -> None
             {safe_desc}
         </div>
     </div>
-    """,
-        unsafe_allow_html=True,
-    )
+    """
+    st.markdown(textwrap.dedent(obs_html).strip(), unsafe_allow_html=True)
 
 
 def render_indicator_lookup_card(
@@ -218,4 +217,4 @@ def render_indicator_lookup_card(
         </div>
     </div>
     """
-    st.markdown(card_header, unsafe_allow_html=True)
+    st.markdown(textwrap.dedent(card_header).strip(), unsafe_allow_html=True)

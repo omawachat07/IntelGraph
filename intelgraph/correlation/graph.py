@@ -105,6 +105,12 @@ class IntelligenceGraph:
         )
 
         node_id = indicator.id or indicator.normalized_value
+        norm_val = indicator.normalized_value
+        if indicator.type in (IOCType.MD5, IOCType.SHA1, IOCType.SHA256) or len(norm_val) > 28:
+            short_val = f"{norm_val[:8]}...{norm_val[-6:]}" if len(norm_val) > 16 else norm_val
+        else:
+            short_val = norm_val
+
         self.graph.add_node(
             node_id,
             id=node_id,
@@ -120,7 +126,7 @@ class IntelligenceGraph:
             is_synthetic=indicator.is_synthetic,
             color=style["color"],
             shape=style["shape"],
-            label=f"{style['label_prefix']}{indicator.normalized_value}",
+            label=f"{style['label_prefix']}{short_val}",
             title=tooltip_html,
         )
 
@@ -277,12 +283,95 @@ class IntelligenceGraph:
         return components
 
     def find_relationship_path(self, source_id: str, target_id: str) -> list[str] | None:
-        """Find shortest connection path between two indicators."""
+        """
+        Find shortest connection path between two indicators.
+        Supports both internal node IDs and normalized observable strings.
+        Safely handles missing nodes, self-referential paths, and disconnected components.
+        """
+
+        # Resolve either direct node ID or observable value
+        def _resolve_key(k: str) -> str | None:
+            if self.graph.has_node(k):
+                return k
+            for n, d in self.graph.nodes(data=True):
+                if d.get("value") == k or d.get("normalized_value") == k or d.get("raw_value") == k:
+                    return n
+            return None
+
+        actual_src = _resolve_key(source_id)
+        actual_tgt = _resolve_key(target_id)
+
+        if not actual_src or not actual_tgt:
+            return None
+        if actual_src == actual_tgt:
+            return [actual_src]
+
         undirected = self.graph.to_undirected()
         try:
-            return nx.shortest_path(undirected, source=source_id, target=target_id)
+            return nx.shortest_path(undirected, source=actual_src, target=actual_tgt)
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return None
+
+    # Alias for method name consistency
+    find_path = find_relationship_path
+
+    def get_path_details(self, path: list[str]) -> list[dict[str, Any]]:
+        """
+        Extract detailed node and edge metadata along a path sequence.
+        Returns a structured list detailing each node and the connecting relationship to the next hop.
+        """
+        if not path:
+            return []
+
+        details: list[dict[str, Any]] = []
+        for i, node_id in enumerate(path):
+            node_info = self.get_node_details(node_id) or {"value": node_id, "type": "unknown"}
+            edge_to_next = None
+
+            if i < len(path) - 1:
+                next_id = path[i + 1]
+                forward_data = self.graph.get_edge_data(node_id, next_id)
+                backward_data = self.graph.get_edge_data(next_id, node_id)
+
+                if forward_data:
+                    first_key = next(iter(forward_data))
+                    attrs = forward_data[first_key]
+                    edge_to_next = {
+                        "relationship_type": attrs.get("relationship_type", "connected-to"),
+                        "association_class": attrs.get("association_class", "DIRECT_EVIDENCE"),
+                        "direction": "forward",
+                        "description": attrs.get("evidence_description", ""),
+                        "confidence": attrs.get("confidence", 50.0),
+                    }
+                elif backward_data:
+                    first_key = next(iter(backward_data))
+                    attrs = backward_data[first_key]
+                    edge_to_next = {
+                        "relationship_type": attrs.get("relationship_type", "connected-to"),
+                        "association_class": attrs.get("association_class", "DIRECT_EVIDENCE"),
+                        "direction": "backward",
+                        "description": attrs.get("evidence_description", ""),
+                        "confidence": attrs.get("confidence", 50.0),
+                    }
+                else:
+                    edge_to_next = {
+                        "relationship_type": "undirected-association",
+                        "association_class": "ANALYTICAL_HYPOTHESIS",
+                        "direction": "bidirectional",
+                        "description": "Indirect structural graph connection",
+                        "confidence": 50.0,
+                    }
+
+            details.append(
+                {
+                    "step": i,
+                    "node_id": node_id,
+                    "node": node_info,
+                    "edge_to_next": edge_to_next,
+                }
+            )
+
+        return details
 
     def filter_subgraph(
         self,

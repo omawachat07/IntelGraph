@@ -190,28 +190,6 @@ class DatabaseManager:
 
             if existing:
                 ind_id = existing["id"]
-                # Compute merged timestamps
-                existing_first = datetime.fromisoformat(existing["first_seen"]) if existing["first_seen"] else None
-                existing_last = datetime.fromisoformat(existing["last_seen"]) if existing["last_seen"] else None
-
-                if existing_first and indicator.first_seen:
-                    new_first = min(existing_first, indicator.first_seen).isoformat()
-                elif existing_first:
-                    new_first = existing_first.isoformat()
-                elif indicator.first_seen:
-                    new_first = indicator.first_seen.isoformat()
-                else:
-                    new_first = None
-
-                if existing_last and indicator.last_seen:
-                    new_last = max(existing_last, indicator.last_seen).isoformat()
-                elif existing_last:
-                    new_last = existing_last.isoformat()
-                elif indicator.last_seen:
-                    new_last = indicator.last_seen.isoformat()
-                else:
-                    new_last = None
-
                 # Merge tags
                 try:
                     existing_tags = set(json.loads(existing["tags"]))
@@ -219,23 +197,16 @@ class DatabaseManager:
                     existing_tags = set()
                 merged_tags = list(existing_tags.union(set(indicator.tags)))
 
-                new_count = existing["observation_count"] + (
-                    len(indicator.observations) if indicator.observations else 1
-                )
-
                 # Keep real classification if already real
                 new_synthetic = 1 if (bool(existing["is_synthetic"]) and indicator.is_synthetic) else 0
 
                 cursor.execute(
                     """
                     UPDATE indicators
-                    SET first_seen = ?, last_seen = ?, observation_count = ?, tags = ?, confidence_score = ?, is_synthetic = ?
+                    SET tags = ?, confidence_score = ?, is_synthetic = ?
                     WHERE id = ?
                     """,
                     (
-                        new_first,
-                        new_last,
-                        new_count,
                         json.dumps(merged_tags),
                         indicator.confidence_score,
                         new_synthetic,
@@ -266,11 +237,33 @@ class DatabaseManager:
                     ),
                 )
 
-            # Insert observations
+            # Insert observations idempotently (prevent duplicate observation bloat)
             for obs in indicator.observations:
                 obs_id = obs.id or str(uuid.uuid4())
                 obs_time_str = obs.observed_time.isoformat() if obs.observed_time else None
                 ingested_at_str = obs.ingested_at.isoformat() if obs.ingested_at else utc_now().isoformat()
+
+                # Check if identical observation already exists for this indicator
+                cursor.execute(
+                    """
+                    SELECT id FROM observations
+                    WHERE indicator_id = ?
+                      AND source_name = ?
+                      AND COALESCE(source_ref, '') = COALESCE(?, '')
+                      AND COALESCE(observed_time, '') = COALESCE(?, '')
+                      AND COALESCE(evidence_description, '') = COALESCE(?, '')
+                    """,
+                    (
+                        ind_id,
+                        obs.source_name,
+                        obs.source_ref,
+                        obs_time_str,
+                        obs.evidence_description,
+                    ),
+                )
+                if cursor.fetchone():
+                    continue
+
                 cursor.execute(
                     """
                     INSERT INTO observations (
@@ -293,6 +286,30 @@ class DatabaseManager:
                         1 if obs.is_synthetic else 0,
                     ),
                 )
+
+            # Recalculate true observation count and observation bounds from actual persisted observations
+            cursor.execute(
+                """
+                SELECT MIN(observed_time), MAX(observed_time), COUNT(*)
+                FROM observations
+                WHERE indicator_id = ?
+                """,
+                (ind_id,),
+            )
+            min_obs_time, max_obs_time, actual_count = cursor.fetchone()
+
+            eff_first = min_obs_time or first_seen_str
+            eff_last = max_obs_time or last_seen_str
+            final_count = actual_count if actual_count > 0 else (existing["observation_count"] if existing else 1)
+
+            cursor.execute(
+                """
+                UPDATE indicators
+                SET observation_count = ?, first_seen = ?, last_seen = ?
+                WHERE id = ?
+                """,
+                (final_count, eff_first, eff_last, ind_id),
+            )
 
             conn.commit()
             return ind_id

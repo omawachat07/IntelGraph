@@ -193,3 +193,137 @@ def test_import_audit_logging(temp_dir):
     assert history[0]["filename"] == "threat_feed_2026.csv"
     assert history[0]["accepted_records"] == 18
     assert history[0]["rejected_records"] == 2
+
+
+def test_idempotent_observation_persistence(temp_dir):
+    """
+    Verify observation deduplication and idempotence:
+    1. First import creates indicator with 1 observation.
+    2. Repeated exact import skips duplicate observation and preserves observation_count=1.
+    3. New observation with different source adds observation (count=2).
+    4. New observation with different source_ref adds observation (count=3).
+    5. New observation with different timestamp adds observation (count=4).
+    6. Exact repeat of the entire set does not change observation count (stays at 4).
+    """
+    db = DatabaseManager(temp_dir / "test_idempotent.db")
+    t1 = datetime(2026, 11, 1, 10, 0, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 11, 2, 10, 0, 0, tzinfo=timezone.utc)
+
+    # 1. First import
+    obs1 = Observation(
+        source_name="Feed-Alpha",
+        source_ref="REF-001",
+        source_reliability=0.8,
+        observed_time=t1,
+        evidence_description="Initial detection",
+    )
+    ind1 = IndicatorRecord(
+        raw_value="bad-actor.example.com",
+        normalized_value="bad-actor.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t1,
+        last_seen=t1,
+        observations=[obs1],
+    )
+    ind_id = db.save_indicator(ind1)
+    record = db.get_indicator_by_id(ind_id)
+    assert record.observation_count == 1
+    assert len(record.observations) == 1
+
+    # 2. Repeated exact import (identical source, ref, time, evidence)
+    obs1_dup = Observation(
+        source_name="Feed-Alpha",
+        source_ref="REF-001",
+        source_reliability=0.8,
+        observed_time=t1,
+        evidence_description="Initial detection",
+    )
+    ind1_dup = IndicatorRecord(
+        raw_value="bad-actor.example.com",
+        normalized_value="bad-actor.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t1,
+        last_seen=t1,
+        observations=[obs1_dup],
+    )
+    db.save_indicator(ind1_dup)
+    record = db.get_indicator_by_id(ind_id)
+    assert record.observation_count == 1
+    assert len(record.observations) == 1
+
+    # 3. New observation with different source
+    obs_diff_src = Observation(
+        source_name="Feed-Beta",
+        source_ref="REF-001",
+        source_reliability=0.8,
+        observed_time=t1,
+        evidence_description="Initial detection",
+    )
+    ind_diff_src = IndicatorRecord(
+        raw_value="bad-actor.example.com",
+        normalized_value="bad-actor.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t1,
+        last_seen=t1,
+        observations=[obs_diff_src],
+    )
+    db.save_indicator(ind_diff_src)
+    record = db.get_indicator_by_id(ind_id)
+    assert record.observation_count == 2
+    assert len(record.observations) == 2
+
+    # 4. New observation with different reference
+    obs_diff_ref = Observation(
+        source_name="Feed-Alpha",
+        source_ref="REF-002",
+        source_reliability=0.8,
+        observed_time=t1,
+        evidence_description="Initial detection",
+    )
+    ind_diff_ref = IndicatorRecord(
+        raw_value="bad-actor.example.com",
+        normalized_value="bad-actor.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t1,
+        last_seen=t1,
+        observations=[obs_diff_ref],
+    )
+    db.save_indicator(ind_diff_ref)
+    record = db.get_indicator_by_id(ind_id)
+    assert record.observation_count == 3
+    assert len(record.observations) == 3
+
+    # 5. New observation with different timestamp
+    obs_diff_time = Observation(
+        source_name="Feed-Alpha",
+        source_ref="REF-001",
+        source_reliability=0.8,
+        observed_time=t2,
+        evidence_description="Initial detection",
+    )
+    ind_diff_time = IndicatorRecord(
+        raw_value="bad-actor.example.com",
+        normalized_value="bad-actor.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=t2,
+        last_seen=t2,
+        observations=[obs_diff_time],
+    )
+    db.save_indicator(ind_diff_time)
+    record = db.get_indicator_by_id(ind_id)
+    assert record.observation_count == 4
+    assert len(record.observations) == 4
+    assert record.first_seen == t1
+    assert record.last_seen == t2
+
+    # 6. Re-import all 4 observations in batch - count remains exactly 4
+    batch_ind = IndicatorRecord(
+        raw_value="bad-actor.example.com",
+        normalized_value="bad-actor.example.com",
+        type=IOCType.DOMAIN,
+        observations=[obs1, obs_diff_src, obs_diff_ref, obs_diff_time],
+    )
+    db.save_indicator(batch_ind)
+    record = db.get_indicator_by_id(ind_id)
+    assert record.observation_count == 4
+    assert len(record.observations) == 4

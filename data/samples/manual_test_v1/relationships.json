@@ -1,0 +1,65 @@
+[
+  {
+    "source_val": "c2-node.example.org",
+    "target_val": "192.0.2.41",
+    "relationship_type": "resolves-to",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "SYNTHETIC FIXTURE: simulated DNS A-record observation links the example domain to TEST-NET-1 address.",
+    "confidence": 95.0,
+    "source_ref": "SAMPLE-GRAPH-001"
+  },
+  {
+    "source_val": "192.0.2.41",
+    "target_val": "telemetry-gateway.example.org",
+    "relationship_type": "communicates-with",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "SYNTHETIC FIXTURE: simulated network telemetry records communication between two documentation-only observables.",
+    "confidence": 90.0,
+    "source_ref": "SAMPLE-GRAPH-002"
+  },
+  {
+    "source_val": "c2-node.example.org",
+    "target_val": "payload-stage.example.net",
+    "relationship_type": "associated-with",
+    "association_class": "ANALYTICAL_HYPOTHESIS",
+    "description": "SYNTHETIC FIXTURE: association is deliberately a hypothesis for testing dashed-edge rendering; co-occurrence is not proof.",
+    "confidence": 65.0,
+    "source_ref": "SAMPLE-GRAPH-003"
+  },
+  {
+    "source_val": "payload-stage.example.net",
+    "target_val": "9157f19e92e61f71015b6684593c6e4d",
+    "relationship_type": "drops-file",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "SYNTHETIC FIXTURE: simulated sandbox event associates the example delivery host with a harmless test digest.",
+    "confidence": 96.0,
+    "source_ref": "SAMPLE-GRAPH-004"
+  },
+  {
+    "source_val": "9157f19e92e61f71015b6684593c6e4d",
+    "target_val": "d746e64a018290f1a33ab8bdd6258584e3240244",
+    "relationship_type": "drops-file",
+    "association_class": "DIRECT_EVIDENCE",
+    "description": "SYNTHETIC FIXTURE: simulated execution chain used to test a multi-hop graph path.",
+    "confidence": 94.0,
+    "source_ref": "SAMPLE-GRAPH-005"
+  },
+  {
+    "source_val": "update-check.example.com",
+    "target_val": "198.51.100.27",
+    "relationship_type": "resolves-to",
+    "association_class": "CORROBORATED",
+    "description": "SYNTHETIC FIXTURE ONLY: demonstrates corroborated edge styling; it is not real-world corroboration.",
+    "confidence": 82.0,
+    "source_ref": "SAMPLE-GRAPH-006"
+  },
+  {
+    "source_val": "historical-scan.example.net",
+    "target_val": "203.0.113.86",
+    "relationship_type": "associated-with",
+    "association_class": "LEGACY_UNVERIFIED",
+    "description": "SYNTHETIC FIXTURE: historical association with intentionally incomplete evidence.",
+    "confidence": 35.0,
+    "source_ref": "SAMPLE-GRAPH-007"
+  }
+]

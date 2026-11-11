@@ -4,12 +4,15 @@ Provides interactive PyVis network exploration, node detail inspection,
 neighbor tracing, and structural path analysis within a dark graphite research workbench aesthetic.
 """
 
+import html
+
 import streamlit as st
 import streamlit.components.v1 as components
 
 from intelgraph.correlation.graph import IntelligenceGraph
 from intelgraph.correlation.visualizer import PyVisVisualizer
 from intelgraph.database.repository import get_active_db_manager
+from intelgraph.logging_config import logger
 
 
 def render_graph_page():
@@ -279,21 +282,47 @@ def render_graph_page():
                         if d.get("value") == end_val:
                             e_id = n
 
-                    if s_id and e_id:
-                        path = intel_graph.find_path(s_id, e_id)
-                        if path:
-                            st.success(f"Discovered relational path across {len(path) - 1} association hops:")
-                            for idx, step_id in enumerate(path):
-                                step_node = intel_graph.get_node_details(step_id)
-                                st.markdown(
-                                    f"<div style='margin-left: {idx * 16}px; margin-bottom: 4px; font-size: 0.84rem;'>"
-                                    f"<span style='color: #9BA3B8;'>Hop {idx}:</span> "
-                                    f"<code class='ig-mono' style='color:#00E5A3;'>{step_node.get('value')}</code> "
-                                    f"<span style='color: #656D84;'>({step_node.get('type').upper()})</span>"
-                                    f"</div>",
-                                    unsafe_allow_html=True,
+                    if not s_id or not e_id:
+                        st.warning("Selected indicator observables could not be resolved in the graph topology.")
+                    elif s_id == e_id:
+                        st.info(f"Origin and destination are the same observable ({start_val}). Path length is 0 hops.")
+                    else:
+                        try:
+                            path = intel_graph.find_relationship_path(s_id, e_id)
+                            if path and len(path) > 1:
+                                path_details = intel_graph.get_path_details(path)
+                                st.success(f"Discovered relational path across {len(path) - 1} association hops:")
+                                for step in path_details:
+                                    step_idx = step["step"]
+                                    node_info = step["node"]
+                                    edge_info = step["edge_to_next"]
+
+                                    st.markdown(
+                                        f"<div style='margin-left: {step_idx * 16}px; margin-bottom: 6px; font-size: 0.86rem;'>"
+                                        f"<span style='color: #9BA3B8; font-weight: 600;'>Hop {step_idx}:</span> "
+                                        f"<code class='ig-mono' style='color:#00E5A3; font-weight: 600;'>{html.escape(str(node_info.get('value', '')))}</code> "
+                                        f"<span style='color: #656D84; font-size: 0.78rem;'>({html.escape(str(node_info.get('type', '')).upper())})</span>"
+                                        f"</div>",
+                                        unsafe_allow_html=True,
+                                    )
+                                    if edge_info:
+                                        rel_arrow = "&darr;" if edge_info["direction"] == "forward" else "&uarr;"
+                                        assoc_display = edge_info["association_class"].replace("_", " ")
+                                        st.markdown(
+                                            f"<div style='margin-left: {step_idx * 16 + 20}px; margin-bottom: 6px; font-size: 0.78rem;'>"
+                                            f"<span style='color: #656D84;'>{rel_arrow}</span> "
+                                            f"<code class='ig-mono' style='color: #38BDF8; background: rgba(56,189,248,0.1); padding: 2px 6px; border-radius: 3px;'>{html.escape(edge_info['relationship_type'])}</code> "
+                                            f"<span style='color: #9BA3B8;'>[{html.escape(assoc_display)}]</span> "
+                                            f"<span style='color: #656D84;'>({edge_info['confidence']:.0f}% confidence)</span>"
+                                            f"</div>",
+                                            unsafe_allow_html=True,
+                                        )
+                            else:
+                                st.info(
+                                    "No continuous relational path found between these two observables in the current intelligence repository."
                                 )
-                        else:
+                        except Exception as e:
+                            logger.error(f"Error during path analysis: {e}")
                             st.info(
                                 "No continuous relational path found between these two observables in the current intelligence repository."
                             )

@@ -1,0 +1,47 @@
+{
+  "feed_metadata": {
+    "feed_name": "IntelGraph Duplicate Test",
+    "classification": "SYNTHETIC_TEST_DATA"
+  },
+  "indicators": [
+    {
+      "indicator": "c2-node.example.org",
+      "type": "domain",
+      "source_name": "SAMPLE-Independent-Feed-Sim",
+      "source_ref": "SAMPLE-DUP-050",
+      "source_reliability": "B",
+      "observed_time": "2026-11-11T18:00:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: repeat observation used to test deduplication and provenance retention.",
+      "tags": [
+        "sample",
+        "duplicate-test"
+      ]
+    },
+    {
+      "indicator": "198.51.100.27",
+      "type": "ipv4",
+      "source_name": "SAMPLE-Firewall-Lab",
+      "source_ref": "SAMPLE-DUP-051",
+      "source_reliability": "A",
+      "observed_time": "2026-11-11T18:10:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: repeated address observation for deduplication test.",
+      "tags": [
+        "sample",
+        "duplicate-test"
+      ]
+    },
+    {
+      "indicator": "9157f19e92e61f71015b6684593c6e4d",
+      "type": "md5",
+      "source_name": "SAMPLE-Second-Sandbox",
+      "source_ref": "SAMPLE-DUP-052",
+      "source_reliability": "B",
+      "observed_time": "2026-11-11T18:20:00Z",
+      "evidence_description": "SYNTHETIC FIXTURE: repeated hash observation for source-history test.",
+      "tags": [
+        "sample",
+        "duplicate-test"
+      ]
+    }
+  ]
+}

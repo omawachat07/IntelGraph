@@ -1,0 +1,38 @@
+{
+  "feed_metadata": {
+    "feed_name": "IntelGraph Invalid Input Test",
+    "classification": "SYNTHETIC_TEST_DATA"
+  },
+  "indicators": [
+    {
+      "indicator": "999.999.999.999",
+      "type": "ipv4",
+      "source_name": "SAMPLE-Invalid-Feed",
+      "evidence_description": "Intentionally invalid IPv4 test case."
+    },
+    {
+      "indicator": "bad_domain_!@#.example.org",
+      "type": "domain",
+      "source_name": "SAMPLE-Invalid-Feed",
+      "evidence_description": "Intentionally invalid domain characters."
+    },
+    {
+      "indicator": "12345deadbeef",
+      "type": "md5",
+      "source_name": "SAMPLE-Invalid-Feed",
+      "evidence_description": "Intentionally truncated MD5 test case."
+    },
+    {
+      "indicator": "",
+      "type": "ipv4",
+      "source_name": "SAMPLE-Invalid-Feed",
+      "evidence_description": "Intentionally empty indicator test case."
+    },
+    {
+      "indicator": "2001:xyz::123",
+      "type": "ipv6",
+      "source_name": "SAMPLE-Invalid-Feed",
+      "evidence_description": "Intentionally malformed IPv6 test case."
+    }
+  ]
+}

@@ -56,4 +56,5 @@ playwright-report/
 test-results/
 .streamlit/secrets.toml
 data/*.db*
+data/backups/
 data/exports/*.json

@@ -137,3 +137,64 @@ def test_validator_detects_malformed_bundle():
 
     assert report.is_valid is False
     assert len(report.errors) >= 1 or report.invalid_patterns >= 1 or len(report.broken_references) >= 1
+
+
+def test_stix_external_reference_deduplication_and_custom_props(temp_dir):
+    """
+    Verify STIX exporter:
+    1. Deduplicates identical external references on the same indicator.
+    2. Maps local evidence score and observation count into standard STIX properties and custom x_ properties.
+    3. Retains referential integrity for relationships.
+    """
+    now = utc_now()
+    # Two observations with the exact same source_name and source_ref
+    obs1 = Observation(
+        source_name="OSINT-Lab",
+        source_ref="https://osint.example.org/report/1",
+        source_reliability=0.9,
+        observed_time=now,
+        evidence_description="Initial observation",
+    )
+    obs2 = Observation(
+        source_name="OSINT-Lab",
+        source_ref="https://osint.example.org/report/1",
+        source_reliability=0.9,
+        observed_time=now,
+        evidence_description="Duplicate telemetry sighting",
+    )
+    ind = IndicatorRecord(
+        id="ind-dup-ref-1",
+        raw_value="phish.example.com",
+        normalized_value="phish.example.com",
+        type=IOCType.DOMAIN,
+        first_seen=now,
+        last_seen=now,
+        confidence_score=78.5,
+        observation_count=2,
+        observations=[obs1, obs2],
+    )
+
+    exporter = STIXExporter(exports_dir=temp_dir)
+    bundle, serialized, out_path = exporter.export_indicators(
+        indicators=[ind],
+        relationships=[],
+        bundle_name="dedup_test.json",
+    )
+
+    stix_ind = [obj for obj in bundle.objects if obj.type == "indicator"][0]
+    # Verify external references deduplicated to exactly 1
+    assert hasattr(stix_ind, "external_references")
+    assert len(stix_ind.external_references) == 1
+    assert stix_ind.external_references[0].source_name == "OSINT-Lab"
+    assert stix_ind.external_references[0].url == "https://osint.example.org/report/1"
+
+    # Verify confidence and custom properties
+    assert stix_ind.confidence == int(round(78.5))
+    assert stix_ind.x_intelgraph_evidence_score == 78.5
+    assert stix_ind.x_intelgraph_observation_count == 2
+    assert "Confidence (78/100)" in stix_ind.description
+
+    # Validate output bundle
+    validator = STIXValidator()
+    report = validator.validate_bundle(out_path)
+    assert report.is_valid is True

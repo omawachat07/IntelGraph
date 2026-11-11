@@ -40,16 +40,18 @@ def render_import_page():
                 help="Upload a CSV with 'indicator' column or JSON containing an array of indicator objects.",
             )
         with c_src:
-            source_override = st.text_input(
+            source_override_input = st.text_input(
                 "Reporting Source Attribution",
-                value="Analyst Upload",
-                help="Name of reporting organization, team, or threat feed",
+                value="",
+                placeholder="Leave blank to preserve feed source names",
+                help="Optional override for reporting organization or threat feed. If left blank, per-record source names from the feed are preserved.",
             )
+            source_override = source_override_input.strip() or None
 
         if uploaded_file is not None:
             file_bytes = uploaded_file.getvalue()
             filename = uploaded_file.name
-            engine = IngestionEngine(default_source=source_override, is_synthetic=False)
+            engine = IngestionEngine(default_source="Analyst Upload", is_synthetic=False)
 
             try:
                 if filename.endswith(".csv"):

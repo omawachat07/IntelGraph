@@ -188,7 +188,8 @@ def render_explorer_page():
                             {get_type_badge(selected_ind.type)}
                             {get_aging_badge(aging_res.status, aging_res.days_since_last_seen if aging_res.days_since_last_seen is not None and aging_res.days_since_last_seen >= 0 else 0)}
                             {get_confidence_pill(score_res.score)}
-                            <span class="ig-badge ig-badge-domain">{len(relationships)} Connection(s)</span>
+                            <span class="ig-badge ig-badge-domain">{len(selected_ind.observations)} Observation(s)</span>
+                            <span class="ig-badge ig-badge-ipv4">{len(relationships)} Connection(s)</span>
                         </div>
                     </div>
                     """,
