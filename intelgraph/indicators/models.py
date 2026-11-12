@@ -1,6 +1,6 @@
 """
-Pydantic Data Models for Threat Intelligence Indicators and Provenance.
-Ensures rigorous typing, validation, and forensic traceability.
+Pydantic Data Models for Threat Intelligence Indicators, Provenance, and User Workspaces.
+Ensures rigorous typing, validation, public/private domain segregation, and forensic traceability.
 """
 
 from datetime import datetime, timezone
@@ -35,6 +35,12 @@ class Observation(BaseModel):
     evidence_description: str | None = Field(None, description="Context, payload, or observation note")
     raw_payload: str | None = Field(None, description="Raw feed line or original payload")
     is_synthetic: bool = False
+    is_public: bool = True
+    owner_id: str | None = None
+    provider_id: str | None = None
+    data_classification: str = "TLP:CLEAR"
+    expiration_time: datetime | None = None
+    is_revoked: bool = False
 
 
 class IndicatorRecord(BaseModel):
@@ -63,7 +69,34 @@ class IndicatorRecord(BaseModel):
     )
     tags: list[str] = Field(default_factory=list)
     is_synthetic: bool = False
+    is_public: bool = True
+    owner_id: str | None = None
+    provider_id: str | None = None
+    expiration_date: datetime | None = None
+    revocation_status: str = "active"
     observations: list[Observation] = Field(default_factory=list)
+
+
+class UserRecord(BaseModel):
+    """Authenticated platform user."""
+
+    id: str
+    username: str
+    email: str
+    password_hash: str
+    role: str = "analyst"
+    created_at: datetime = Field(default_factory=utc_now)
+    is_active: bool = True
+
+
+class SavedIndicatorRecord(BaseModel):
+    """An indicator saved to a user's private watchlist."""
+
+    id: str
+    user_id: str
+    indicator_id: str
+    notes: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class RejectedRecord(BaseModel):

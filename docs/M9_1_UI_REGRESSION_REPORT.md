@@ -30,7 +30,7 @@ The fixes have restored full browser accessibility to the sidebar and its contro
     ```python
     with st.container(border=True, key="<card-key>"):
         st.markdown("### Title")
-        st.table(...) # or st.dataframe(...)
+        st.table(...)  # or st.dataframe(...)
     ```
   - Standardized keyed containers across all views:
     - Overview: `overview-freshness-card`, `overview-source-coverage-card`, `overview-recent-observations-card`, `overview-import-history-card`

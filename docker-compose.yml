@@ -1,0 +1,70 @@
+services:
+  # 1. IntelGraph Web UI (Streamlit Public Explorer)
+  intelgraph-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: intelgraph:latest
+    container_name: intelgraph-ui
+    restart: unless-stopped
+    ports:
+      - "8502:8502"
+    environment:
+      - PORT=8502
+      - HOST=0.0.0.0
+      - INTELGRAPH_ENV=production
+      - INTELGRAPH_APP_MODE=hosted
+      - INTELGRAPH_DB_PATH=/app/data/intelgraph.db
+    volumes:
+      - intelgraph_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "run.py", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - intelgraph_net
+
+  # 2. IntelGraph Public REST API (FastAPI)
+  intelgraph-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: intelgraph:latest
+    container_name: intelgraph-api
+    restart: unless-stopped
+    command: ["python", "-m", "uvicorn", "intelgraph.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    environment:
+      - INTELGRAPH_ENV=production
+      - INTELGRAPH_DB_PATH=/app/data/intelgraph.db
+    volumes:
+      - intelgraph_data:/app/data
+    networks:
+      - intelgraph_net
+
+  # 3. Scheduled Threat Feed Ingestion Worker
+  intelgraph-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: intelgraph:latest
+    container_name: intelgraph-worker
+    restart: unless-stopped
+    command: ["python", "run.py", "sync", "--provider", "all"]
+    environment:
+      - INTELGRAPH_ENV=production
+      - INTELGRAPH_DB_PATH=/app/data/intelgraph.db
+    volumes:
+      - intelgraph_data:/app/data
+    networks:
+      - intelgraph_net
+
+volumes:
+  intelgraph_data:
+    driver: local
+
+networks:
+  intelgraph_net:
+    driver: bridge

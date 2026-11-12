@@ -1,36 +1,45 @@
 # IntelGraph Design System & UI Specification (DESIGN.md)
-**Product**: IntelGraph — Threat Intelligence & Infrastructure Explorer  
-**Version**: 1.0.0 (Public Product Edition)  
-**Status**: Authoritative Design System Reference  
+
+**Product**: IntelGraph — Public Threat Intelligence & Infrastructure Explorer  
+**Version**: 2.0.0 (Public Product Edition — M10)  
+**Status**: Authoritative Design System Specification  
+**Design References**:
+- [Floating UI](https://github.com/floating-ui/floating-ui) (Positioning, Stacking & Interaction Engineering)
+- [Awesome Design.md](https://github.com/VoltAgent/awesome-design-md) (Authoritative Design System Structure)
+- [OpenDesign](https://github.com/nexu-io/open-design) (Design Verification Workflow)
 
 ---
 
-## 1. Brand Identity & Visual Language
+## 1. Product Identity
 
-### Product Definition
-IntelGraph is an independent, public-facing **Threat Intelligence & Infrastructure Explorer**. It empowers security researchers, IT administrators, developers, threat intelligence analysts, and cybersecurity learners to investigate indicators of compromise (IOCs), map adversary infrastructure, trace source provenance, and evaluate evidence-backed relationships.
+IntelGraph is an independent, public-facing **Threat Intelligence & Infrastructure Explorer**. It empowers security researchers, IT administrators, developers, SOC analysts, and learners to search indicators of compromise (IOCs), explore evidence-backed infrastructure graphs, trace source provenance, and understand observation confidence.
 
-### Brand Values
-- **Forensic Precision**: Data is presented honestly. Confirmed telemetry is distinguished from analytical hypotheses.
-- **Explainability**: Confidence scores and observation aging are backed by transparent mathematical factors, not black-box ratings.
-- **Restraint**: Professional dark-graphite aesthetic without decorative clutter, garish cyber-neon effects, or fake live counters.
-- **Usability**: First-class keyboard accessibility, responsive containment across devices, and clear first-use states.
+### Core Product Tenets
+1. **Universal Public Access**: Any visitor can search domains, IPv4, IPv6, URLs, and hashes without creating an account.
+2. **Forensic Integrity**: Sourced evidence is preserved honestly. Confirmed telemetry is visually and structurally distinguished from analytical hypotheses.
+3. **Absence of Proof is Not Proof of Absence**: Finding no indexed intelligence for an indicator must never be described as "safe" or "benign".
+4. **Data Privacy Isolation**: Private user uploads and saved items are strictly separated from the public intelligence corpus.
+5. **No AI Sci-Fi Slop**: Restrained, dark graphite engineering aesthetic without glowing neon borders, fake live telemetry counters, or terminal clutter.
 
-### Brand Mark & Logo
+---
+
+## 2. Brand Symbol & Logo Usage
+
 The IntelGraph brand mark combines a structural pentagonal perimeter with an interconnected multi-node core, symbolizing multi-source intelligence correlation:
-- **Vector Source**: `assets/branding/intelgraph-logo.svg`
+
+- **Vector Logo**: `assets/branding/intelgraph-logo.svg`
 - **Icon Mark**: `assets/branding/intelgraph-icon.svg`
-- **Favicon**: `assets/branding/favicon.png` (32x32, 64x64, 128x128)
+- **Favicon**: `assets/branding/favicon.png` (32×32, 64×64, 128×128)
 - **Wordmark Typography**: `Intel` in high-contrast crisp white (`#F0F3FA`) paired with `Graph` highlighted in primary mint accent (`#00E5A3`).
+- **Brand Subtitle**: `Threat Intelligence & Infrastructure Explorer` in secondary slate (`#9BA3B8`).
 
 ---
 
-## 2. Color System & Design Tokens
+## 3. Color System & Design Tokens
 
-IntelGraph uses a tailored **Dark Graphite Design System** calibrated for long-session analytical work, reducing visual fatigue while maintaining accessible contrast ratios (minimum 4.5:1 for normal text, 3:1 for large text per WCAG 2.1 AA).
+Calibrated for long-duration analytical work, maintaining WCAG 2.1 AA accessible contrast ratios (minimum 4.5:1 for normal text, 3:1 for large text / graphical objects).
 
 ### Core Surface & Canvas Tokens
-
 | Token Name | Hex Code | Role & Usage |
 | :--- | :---: | :--- |
 | `color-canvas` | `#0D0F14` | Global application backdrop. Deep graphite black. |
@@ -41,7 +50,6 @@ IntelGraph uses a tailored **Dark Graphite Design System** calibrated for long-s
 | `color-border-subtle` | `#1D2230` | Internal dividers, nested group separators. |
 
 ### Typography & Foreground Tokens
-
 | Token Name | Hex Code | Role & Usage | Contrast Ratio |
 | :--- | :---: | :--- | :---: |
 | `color-text-primary` | `#F0F3FA` | Headings, primary observables, active values. | 14.8:1 on Canvas |
@@ -49,195 +57,218 @@ IntelGraph uses a tailored **Dark Graphite Design System** calibrated for long-s
 | `color-text-muted` | `#656D84` | Hashes, timestamps, metadata captions, inactive icons. | 4.6:1 on Canvas |
 
 ### Accent & Interaction Tokens
-
 | Token Name | Hex Code | Role & Usage |
 | :--- | :---: | :--- |
 | `color-accent-primary` | `#00E5A3` | Primary brand accent, primary buttons, active route indicators, focus rings. |
 | `color-accent-hover` | `#00C78E` | Primary button hover state. |
 | `color-accent-active` | `#00AB79` | Button active / pressed state. |
 | `color-accent-subtle` | `rgba(0, 229, 163, 0.12)` | Active pill fills, direct evidence badge background. |
+| `color-accent-secondary`| `#38BDF8` | Cyan secondary accent for domain observables and corroboration links. |
 
 ### Semantic State Tokens
-
 | Semantic Role | Hex Code | Background Tint | Border Tint | Usage Standard |
 | :--- | :---: | :---: | :---: | :--- |
 | **Direct Evidence / Verified** | `#00E5A3` | `rgba(0, 229, 163, 0.12)` | `rgba(0, 229, 163, 0.35)` | Direct observations, high confidence (&ge;75%), valid records. |
 | **Corroborated / Info** | `#38BDF8` | `rgba(56, 189, 248, 0.12)` | `rgba(56, 189, 248, 0.35)` | Corroborated edges, informational notices, domain observables. |
 | **Hypothesis / Aging** | `#E5A83B` | `rgba(229, 168, 59, 0.12)` | `rgba(229, 168, 59, 0.35)` | Analytical hypothesis edges, aging observables (15–60d), review flags. |
-| **Critical / Error** | `#EF4444` | `rgba(239, 68, 68, 0.12)` | `rgba(239, 68, 68, 0.35)` | Stale observations (&gt;60d), low confidence, rejected ingestion lines. |
+| **Critical / Stale / Error** | `#EF4444` | `rgba(239, 68, 68, 0.12)` | `rgba(239, 68, 68, 0.35)` | Stale observations (&gt;60d), low confidence, rejected ingestion lines. |
 
 ---
 
-## 3. Typography Architecture
+## 4. Typography Architecture
 
 ### Font Families
 - **Interface & Prose**: `'IBM Plex Sans'`, `-apple-system`, `BlinkMacSystemFont`, `'Segoe UI'`, `Roboto`, sans-serif.
 - **Technical Observables & Code**: `'IBM Plex Mono'`, `'SFMono-Regular'`, `Consolas`, monospace.
-- **System Icons**: `'Material Symbols Rounded'`, `'Material Symbols Outlined'`, `'Material Icons'`.
+- **System Icons**: `'Material Symbols Rounded'`, `'Material Symbols Outlined'`.
 
 ### Strict Monospace Discipline
 Monospace is applied strictly to technical data assets:
-- Indicator values (e.g., `malware.example.com`, `192.0.2.45`).
+- Indicator values (e.g. `c2-node.example.org`, `198.51.100.27`, `2001:db8::1`).
 - Cryptographic hashes (MD5, SHA-1, SHA-256).
-- UUIDs and technical references.
+- URLs and endpoint paths.
 - STIX pattern strings and JSON export blocks.
-- Timestamp strings.
+- Observation timestamps (e.g. `2026-11-12T18:20:00Z`).
 
 *Standard interface elements, buttons, titles, descriptions, and metric cards MUST use sans-serif typography.*
 
-### Font Hierarchy
-
-| Role | Font Family | Size | Weight | Line Height |
-| :--- | :--- | :---: | :---: | :---: |
-| **Page Title (H1)** | IBM Plex Sans | `1.45rem` (23px) | 700 (Bold) | 1.2 |
-| **Section Heading (H2)** | IBM Plex Sans | `1.25rem` (20px) | 600 (Semi-bold) | 1.25 |
-| **Card Title (H3)** | IBM Plex Sans | `1.05rem` (17px) | 600 (Semi-bold) | 1.3 |
-| **Body Primary** | IBM Plex Sans | `0.92rem` (15px) | 400 (Regular) | 1.5 |
-| **Body Secondary** | IBM Plex Sans | `0.84rem` (13.5px) | 400 (Regular) | 1.45 |
-| **Metric Value** | IBM Plex Mono | `1.65rem` (26px) | 700 (Bold) | 1.15 |
-| **Badge / Pill** | IBM Plex Sans | `0.72rem` (11.5px) | 600 (Semi-bold) | 1.0 |
-| **Code / Hash** | IBM Plex Mono | `0.82rem` (13px) | 500 (Medium) | 1.4 |
-| **Caption / Timestamp**| IBM Plex Sans | `0.78rem` (12.5px) | 400 (Regular) | 1.4 |
-
 ### Material Icon Preservation Rule
-Under NO circumstances may generic `span`, `label`, or `div` CSS rules override the font-family of Streamlit's internal icon spans (`.material-symbols-rounded`, `[data-testid*="stIcon"]`). Broad font-family overrides that break icon ligatures into raw text (such as `arrow_upward` or `sort_ascending`) are strictly forbidden.
+Under NO circumstances may generic `span`, `label`, or `div` CSS rules override the font-family of Streamlit's internal icon spans (`.material-symbols-rounded`, `[data-testid*="stIcon"]`). Broad font-family overrides that break icon ligatures into raw text are strictly prohibited.
 
 ---
 
-## 4. Spacing, Sizing & Layout Scale
+## 5. Spacing Scale
 
-IntelGraph adheres to an 8-point harmonic spacing grid (with 4-point micro-adjustments):
+Adheres to an 8-point harmonic grid (with 4-point micro-adjustments):
+- `space-2xs` (2px): Micro badge padding, hairline divider margins.
+- `space-xs` (4px): Pill padding, inline icon gaps, metric subtitle offsets.
+- `space-sm` (8px): Form field spacing, button horizontal padding, table cell padding.
+- `space-md` (12px): Card internal gap, toolbar item separation.
+- `space-lg` (16px): Container margins, card padding, section gap.
+- `space-xl` (24px): Major section margins, modal padding.
+- `space-2xl` (32px): Page bottom padding, hero container padding.
 
-| Space Token | Value | Applied To |
-| :--- | :---: | :--- |
-| `space-2xs` | `2px` | Micro badge padding, hairline divider margins. |
-| `space-xs` | `4px` | Pill padding, inline icon gaps, metric subtitle offsets. |
-| `space-sm` | `8px` | Form field spacing, button horizontal padding, table cell vertical padding. |
-| `space-md` | `12px` | Card internal gap, toolbar item separation, sidebar header padding. |
-| `space-lg` | `16px` | Container margins, card padding, section gap. |
-| `space-xl` | `24px` | Major section margins, modal padding. |
-| `space-2xl` | `32px` | Page bottom padding, hero container padding. |
+---
 
-### Layout Breakpoints
+## 6. Page Layout & Grid System
 
-| Viewport Name | Width Range | Layout Strategy |
+- **Page Max Width**: 1400px centered on canvas `#0D0F14`.
+- **Vertical Flow**:
+  1. Universal Top Header / Brand Nav
+  2. Page Title & Descriptive Subtitle
+  3. Hero / Universal Search Toolbar (where applicable)
+  4. Metric / High-Level Synthesis Grid
+  5. Detailed Analysis / Graph / Table Panels
+  6. Footer with Data Sources, Methodology, and Privacy Links
+
+---
+
+## 7. Responsive Breakpoints
+
+| Breakpoint Name | Viewport Width | Layout Strategy |
 | :--- | :---: | :--- |
 | **Widescreen Desktop** | &ge; 1920px | 4-column metric cards, 2-column detail grids, expanded sidebar. |
-| **Standard Desktop** | 1366px – 1440px | 4-column metric cards, responsive container width capped at 1400px. |
+| **Standard Desktop** | 1366px – 1440px | 4-column metrics, container max-width 1400px. |
 | **Small Desktop / Laptop** | 1024px – 1365px | 2-to-4 column responsive wrap, compact sidebar. |
-| **Tablet Portrait** | 768px – 1023px | 2-column metrics, collapsible sidebar drawer, wrapped tables. |
+| **Tablet Portrait** | 768px – 1023px | 2-column metrics, collapsible drawer navigation, wrapped tables. |
 | **Mobile Large** | 430px – 767px | Single-column stacked cards, full-width buttons, horizontal scroll for tables. |
-| **Mobile Standard** | 360px – 429px | Streamlined navigation, compact monospace chips, truncated hashes with inspect modal. |
+| **Mobile Standard** | 360px – 429px | Streamlined navigation, compact monospace chips, truncated hashes with copy button. |
 
 ---
 
-## 5. UI Component Catalog & Specifications
+## 8. Navigation Architecture
 
-### 5.1 Primary Navigation
-- **Location**: Pinned left sidebar (compact 260px desktop width).
-- **Structure**:
-  1. **Brand Header**: Vector mark + `IntelGraph` wordmark + `Threat Intelligence & Infrastructure Explorer` subtitle.
-  2. **Navigation Group**: Exactly 7 primary product sections:
-     - `Dashboard`
-     - `Indicator Lookup`
-     - `Relationship Graph`
-     - `Sources & Evidence`
-     - `Evidence Assessment`
-     - `Import Intelligence`
-     - `Export STIX`
-  3. **Sidebar Controls**: Native collapse/expand control preserved at top edge.
-- **States**:
-  - *Default*: Transparent background, `#9BA3B8` text.
-  - *Hover*: Background `#1E2436`, text `#F0F3FA`.
-  - *Active*: Background `#1E2436`, text `#00E5A3`, solid 3px left border `#00E5A3`.
+### Public Navigation (No Sign-In Required)
+1. **Home**: Product identity, universal indicator search, real feed sync status, methodology overview.
+2. **Threat Lookup**: Full indicator investigation engine, multi-source timeline, evidence breakdown, related infrastructure.
+3. **Relationship Explorer**: Interactive PyVis infrastructure graph, node search, 4 relationship classes, shortest path analysis.
+4. **Threat Intelligence**: Real-time intelligence feed summary, active indicator distributions, observation aging.
+5. **Sources & Feeds**: Official provider registry (ThreatFox, URLhaus), sync timestamps, licensing, attribution.
+6. **API Documentation**: OpenAPI / REST endpoint documentation, curl examples, STIX 2.1 schema notes.
 
-### 5.2 Metric Cards
-- **Usage**: Quantitative repository and threat intelligence overview metrics.
-- **Structure**:
-  - Top title with optional semantic classification badge.
-  - Large monospace value (`1.65rem`).
-  - Contextual subtitle describing operational relevance (never empty).
-  - 2px top accent line (`#00E5A3` or observable color).
-- **Background**: `#161922`, border: `1px solid #252B3D`, radius: `6px`.
-
-### 5.3 Prominent Search & Filter Toolbar
-- **Usage**: Primary workflow on **Indicator Lookup** and **Relationship Graph**.
-- **Input Styling**: Background `#13161F`, border `1px solid #252B3D`, text `#F0F3FA`, radius `4px`.
-- **Focus Ring**: `2px solid #00E5A3` with `2px offset`.
-- **Supported Query Formats**: Domains, IPv4, IPv6, URLs, MD5, SHA-1, SHA-256.
-
-### 5.4 Semantic Badges & Pills
-- **Type Badges**:
-  - `Domain`: Sky Blue (`#38BDF8`), tint `rgba(56, 189, 248, 0.12)`.
-  - `IPv4`: Mint (`#00E5A3`), tint `rgba(0, 229, 163, 0.12)`.
-  - `IPv6`: Indigo (`#818CF8`), tint `rgba(129, 140, 248, 0.12)`.
-  - `Hash`: Amber (`#E5A83B`), tint `rgba(229, 168, 59, 0.12)`.
-- **Lifecycle Badges**:
-  - `Active (&le;14d)`: Mint badge (`#00E5A3`).
-  - `Aging (15–60d)`: Amber badge (`#E5A83B`).
-  - `Stale (>60d)`: Slate badge (`#9BA3B8`).
-- **Confidence Rating**:
-  - `High (75–100)`: Mint pill.
-  - `Moderate (50–74)`: Amber pill.
-  - `Limited (0–49)`: Critical pill (`#EF4444`).
-
-### 5.5 Action Buttons
-- **Primary Action**: Solid `#00E5A3`, text `#0D0F14`, font-weight `600`, radius `4px`. Hover: `#00C78E`.
-- **Secondary / Standard Button**: Background `#161922`, border `1px solid #252B3D`, text `#F0F3FA`. Hover: border `#00E5A3`, text `#00E5A3`.
-- **Disabled State**: Opacity `0.4`, cursor `not-allowed`.
-
-### 5.6 Floating UI Elements (Tooltips, Menus & Popovers)
-Following Floating UI positioning standards:
-- **Z-Index Layering**: Dropdowns, popovers, and tooltips assigned `z-index: 99999` to prevent clipping beneath adjacent containers.
-- **Viewport Boundary Awareness**: Menus flip vertically or horizontally when approaching viewport margins.
-- **Dismissal Behavior**: Pressing `Escape` or clicking outside dismisses popovers immediately.
-- **Keyboard Navigation**: Focus moves logically into popovers and returns to the trigger button upon dismissal.
-
-### 5.7 Empty States
-- **Guidance Rule**: When an intelligence query or table returns zero records, never display a blank space or generic error.
-- **Structure**:
-  - Centered icon mark inside subtle ring.
-  - Clear heading explaining the exact state (e.g., *"No indicators matching query"*).
-  - Practical resolution guidance (e.g., *"Verify the observable syntax or import a threat feed to expand coverage"*).
-  - Direct call-to-action button (e.g., *"Go to Import Intelligence"*).
+### Authenticated Navigation (Signed-In Analysts)
+7. **My Intelligence**: Private indicator repository, isolated from public searches.
+8. **Saved Indicators**: Monitored watchlist for authenticated users.
+9. **Private Imports**: Upload CSV/JSON to private workspace with preview, validation, and zero automatic publication.
+10. **Account Settings**: API key management, workspace preferences, session controls.
 
 ---
 
-## 6. Graph Visual Semantics (NetworkX & PyVis)
+## 9. Search Components
 
-### Node Conventions
-- **Domain**: Dot shape, `#38BDF8` (Sky Blue).
-- **IPv4**: Diamond shape, `#00E5A3` (Electric Mint).
-- **IPv6**: Triangle shape, `#818CF8` (Indigo).
-- **File Hashes (MD5/SHA1/SHA256)**: Square shape, `#E5A83B` (Amber).
-
-### Edge Semantics & Association Classes
-Relationships are strictly typed to prevent misleading analysts:
-1. **Direct Evidence (`DIRECT_EVIDENCE`)**:
-   - *Visual*: Solid Mint line (`#00E5A3`), width `2.2px`.
-   - *Meaning*: Directly observed forensic connection (e.g. DNS A-record lookup, payload hash extraction).
-2. **Corroborated Relationship (`CORROBORATED`)**:
-   - *Visual*: Solid Sky Blue line (`#38BDF8`), width `2.0px`.
-   - *Meaning*: Independently verified connection reported by multiple distinct sources.
-3. **Analytical Hypothesis (`ANALYTICAL_HYPOTHESIS`)**:
-   - *Visual*: Dashed Amber line (`#E5A83B`, dash pattern `6,4`), width `1.6px`.
-   - *Meaning*: Inferred or suspected correlation based on threat actor heuristics or campaign clustering.
-4. **Legacy Unverified (`LEGACY_UNVERIFIED`)**:
-   - *Visual*: Dotted Slate line (`#656D84`, dash pattern `2,4`), width `1.0px`.
-   - *Meaning*: Historical or uncorroborated link lacking evidentiary metadata.
-
-*Rule: An analytical hypothesis edge must NEVER be presented visually as confirmed fact.*
+- **Universal Search Bar**:
+  - Full-width input on Home and Threat Lookup.
+  - Placeholder: `"Search suspicious domain, IPv4, IPv6, URL, or hash (MD5, SHA-1, SHA-256)..."`
+  - Background `#13161F`, border `1px solid #252B3D`, focus ring `2px solid #00E5A3`.
+  - Instant RFC format detection badge (`[DOMAIN]`, `[IPV4]`, `[SHA-256]`).
+  - Search trigger on `Enter` or clicking `"Investigate"`.
 
 ---
 
-## 7. Public Presentation & Non-Disclosure Principles
+## 10. Result Cards
 
-The public interface must strictly exclude developer artifacts:
-- ❌ No git commit SHAs, repository branch names, or project milestone codes (e.g., `M9.1`, `M9.2`).
-- ❌ No Python module paths, traceback dumps, or database schema names.
-- ❌ No developer diagnostics, test suite controls, or synthetic-data toggle switches.
-- ❌ No banners claiming *"Sample Data Mode Active"* or *"Viewing Synthetic Test Dataset"*.
-- ❌ No exposed internal filesystem paths (e.g., `C:\IntelGraph\data\exports`).
-- ❌ No raw API keys or secret credential strings.
+- Background `#161922`, border `1px solid #252B3D`, border-radius `6px`.
+- Structure:
+  - Header: Indicator observable in monospace bold (`#F0F3FA`), accompanied by Type badge and Lifecycle badge.
+  - Body: Heuristic evidence score pill, first seen/last seen dates, reporting source count.
+  - Action row: Copy observable button, "Explore in Graph", "Export STIX".
 
-*All intelligence in the database is presented as authentic observable evidence with explicit source attribution and timestamp honesty.*
+---
+
+## 11. Tables
+
+- Background `#161922`, row hover `#1E2230`, header text `#9BA3B8` uppercase.
+- Alternating subtle rows `#13161F`.
+- Borders: `1px solid #252B3D`.
+- Cells: Monospace for IP/domain/hash columns, badge components for status and reliability.
+
+---
+
+## 12. Evidence & Provenance Panels
+
+- Multi-observation timeline showing exact source reporting:
+  - Source name, source reference, observation timestamp, reliability rating, reporting context.
+  - Explicit distinction between verified direct observation and source-reported claim.
+
+---
+
+## 13. Graph Components (NetworkX & PyVis)
+
+### Visual Node Mapping
+- **Domain**: Dot shape, Sky Blue (`#38BDF8`).
+- **IPv4**: Diamond shape, Electric Mint (`#00E5A3`).
+- **IPv6**: Triangle shape, Indigo (`#818CF8`).
+- **Hashes**: Square shape, Amber (`#E5A83B`).
+
+### Edge Association Classes
+1. **Direct Evidence (`DIRECT_EVIDENCE`)**: Solid Mint (`#00E5A3`), width `2.2px`.
+2. **Corroborated (`CORROBORATED`)**: Solid Sky Blue (`#38BDF8`), width `2.0px`.
+3. **Analytical Hypothesis (`ANALYTICAL_HYPOTHESIS`)**: Dashed Amber (`#E5A83B`, dash `6,4`), width `1.6px`.
+4. **Legacy Unverified (`LEGACY_UNVERIFIED`)**: Dotted Slate (`#656D84`, dash `2,4`), width `1.0px`.
+
+---
+
+## 14. Status & Aging Indicators
+
+- **Active (&le;14d)**: Mint badge (`#00E5A3`), label `"Recently Observed"`.
+- **Aging (15–60d)**: Amber badge (`#E5A83B`), label `"Aging Observation"`.
+- **Stale (>60d)**: Slate badge (`#9BA3B8`), label `"Stale Observation"`.
+
+---
+
+## 15. Tooltips (Floating UI Principles)
+
+- Positioned dynamically using flip and shift logic.
+- Background `#1E2230`, border `1px solid #252B3D`, text `#F0F3FA`, font size `0.78rem`.
+- `z-index: 99999` to prevent clipping beneath adjacent cards.
+- Esc key and pointer leave dismiss.
+
+---
+
+## 16. Popovers & Context Menus
+
+- Native Streamlit `st.popover` styled with `#1E2230` background.
+- Boundary-aware positioning: flips above trigger when close to bottom edge.
+- Outside-click and Escape key dismissal.
+
+---
+
+## 17. Dialogs & Modals
+
+- Native `st.dialog` for confirmation actions (e.g., confirming private import persistence).
+- Backdrop dimming `rgba(13, 15, 20, 0.75)`.
+- Centered dialog box with accessible keyboard focus trap.
+
+---
+
+## 18. Loading States
+
+- Skeleton placeholders for cards and metrics.
+- Spinner with `#00E5A3` mint accent.
+- Informative progress messages (e.g. `"Synchronizing ThreatFox feed incremental delta..."`).
+
+---
+
+## 19. Empty States
+
+- Never display blank space or broken containers.
+- Form: Centered icon, concise heading, explanation, and clear primary CTA button.
+
+---
+
+## 20. Error States
+
+- Clearly explain failure cause:
+  - *Invalid RFC Syntax*: Displays format requirement (e.g. "IPv4 octets must be 0–255").
+  - *No Intelligence Found*: States clearly that the query is not currently recorded, with explicit reminder that this does not prove safety.
+  - *Provider Timeout*: Explains retry with backoff.
+- Zero raw Python tracebacks or database DDL errors in the user interface.
+
+---
+
+## 21. Accessibility & Compliance
+
+- WCAG 2.1 AA compliant text contrast across all tokens.
+- All interactive controls accessible via keyboard `Tab`, `Space`, `Enter`, `Esc`.
+- Form inputs have associated `<label>` or `aria-label`.
+- Monospace values include quick copy button for ease of analyst workflow.

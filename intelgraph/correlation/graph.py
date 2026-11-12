@@ -185,14 +185,29 @@ class IntelligenceGraph:
             title=tooltip_html,
         )
 
-    def build_from_database(self, db: DatabaseManager, include_synthetic: bool = True) -> None:
-        """Hydrate complete graph from database indicators and explicit relationships."""
+    def build_from_database(
+        self,
+        db: DatabaseManager,
+        include_synthetic: bool = True,
+        public_only: bool = False,
+        owner_id: str | None = None,
+    ) -> None:
+        """Hydrate complete graph from database indicators and explicit relationships with domain boundary support."""
         self.graph.clear()
-        indicators = db.list_indicators(limit=1000, include_synthetic=include_synthetic)
+        indicators = db.list_indicators(
+            limit=1000,
+            include_synthetic=include_synthetic,
+            public_only=public_only,
+            owner_id=owner_id,
+        )
         for ind in indicators:
             self.add_indicator_node(ind)
 
-        relationships = db.get_relationships(include_synthetic=include_synthetic)
+        relationships = db.get_relationships(
+            include_synthetic=include_synthetic,
+            public_only=public_only,
+            owner_id=owner_id,
+        )
         for rel in relationships:
             rel_type = rel["relationship_type"]
             raw_class = rel.get("association_class")

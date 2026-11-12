@@ -26,8 +26,15 @@ def render_stix_export_page():
     )
 
     db = get_active_db_manager()
-    indicators = db.list_indicators(limit=1000)
-    relationships = db.get_relationships()
+    is_auth = st.session_state.get("is_authenticated", False)
+    current_user = st.session_state.get("authenticated_user") if is_auth else None
+
+    if is_auth and current_user:
+        indicators = db.list_indicators(limit=1000, owner_id=current_user)
+        relationships = db.get_relationships(owner_id=current_user)
+    else:
+        indicators = db.list_indicators(limit=1000, public_only=True)
+        relationships = db.get_relationships(public_only=True)
 
     if not indicators:
         with st.container(border=True, key="stix-empty-card"):

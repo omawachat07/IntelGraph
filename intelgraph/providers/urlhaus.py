@@ -1,0 +1,141 @@
+"""
+URLhaus (abuse.ch) Threat Intelligence Provider Connector.
+Collects, normalizes, and ingests active malware distribution URLs under CC0 1.0 Universal terms.
+"""
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+from urllib.parse import urlparse
+
+import requests
+
+from intelgraph.config import config
+from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
+from intelgraph.indicators.types import detect_and_normalize_ioc
+from intelgraph.logging_config import logger
+
+
+class URLhausCollector:
+    """Collector for abuse.ch URLhaus API."""
+
+    API_URL = "https://urlhaus-api.abuse.ch/v1/urls/recent/"
+    PROVIDER_ID = "urlhaus"
+    SOURCE_NAME = "abuse.ch URLhaus"
+
+    def __init__(self, api_key: str | None = None, timeout: float = 10.0):
+        self.api_key = api_key
+        self.timeout = timeout
+
+    def fetch_recent_urls(self, mock_payload: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """
+        Fetch recently submitted malware distribution URLs.
+        Supports mock_payload for deterministic offline testing.
+        """
+        if mock_payload is not None:
+            return mock_payload.get("urls", [])
+
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": f"IntelGraph-URL-Collector/{config.app_version}",
+        }
+        if self.api_key:
+            headers["Auth-Key"] = self.api_key.strip()
+
+        try:
+            logger.info("Querying URLhaus API for recent malware URLs...")
+            response = requests.get(
+                self.API_URL,
+                headers=headers,
+                timeout=self.timeout,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("query_status") == "ok":
+                    return data.get("urls", [])
+                else:
+                    logger.warning(f"URLhaus returned unexpected query status: {data.get('query_status')}")
+                    return []
+            else:
+                msg = f"URLhaus API returned HTTP status {response.status_code}"
+                if response.status_code == 401:
+                    msg += " (Authentication key required)"
+                logger.error(msg)
+                raise RuntimeError(msg)
+        except Exception as e:
+            logger.error(f"URLhaus collection request failed: {e}")
+            raise
+
+    def parse_records(self, raw_items: list[dict[str, Any]]) -> list[IndicatorRecord]:
+        """
+        Normalize URLhaus items into verified IntelGraph IndicatorRecord entities.
+        Extracts both URL indicator and its associated domain/host observable for correlation.
+        """
+        indicators: list[IndicatorRecord] = []
+
+        for item in raw_items:
+            raw_url = item.get("url", "")
+            if not raw_url:
+                continue
+
+            # Ingest domain/host extracted from the URL
+            parsed = urlparse(raw_url)
+            host = parsed.hostname
+            if not host:
+                continue
+
+            is_valid, normalized_host, ioc_type, _ = detect_and_normalize_ioc(host)
+            if not is_valid or not normalized_host or not ioc_type:
+                continue
+
+            date_str = item.get("date_added")
+            obs_time = None
+            if date_str:
+                try:
+                    obs_time = datetime.fromisoformat(date_str.replace(" ", "T")).replace(tzinfo=timezone.utc)
+                except Exception:
+                    pass
+
+            threat_type = item.get("threat") or "malware_download"
+            url_status = item.get("url_status", "unknown")
+            tags = [threat_type.lower().replace(" ", "-"), f"status-{url_status.lower()}"]
+            if item.get("tags"):
+                raw_tags = item["tags"]
+                if isinstance(raw_tags, list):
+                    tags.extend([t.lower().strip() for t in raw_tags if isinstance(t, str)])
+
+            evidence_desc = (
+                f"Malware host serving payload via URL: {raw_url} (Threat: {threat_type}, Sensor status: {url_status})"
+            )
+
+            obs = Observation(
+                source_name=self.SOURCE_NAME,
+                source_ref=f"URLhaus ID: {item.get('id', 'N/A')}",
+                source_reliability=0.80,
+                observed_time=obs_time,
+                raw_observed_time=date_str,
+                ingested_at=utc_now(),
+                evidence_description=evidence_desc,
+                raw_payload=json.dumps(item),
+                is_synthetic=False,
+                is_public=True,
+                provider_id=self.PROVIDER_ID,
+                data_classification="TLP:CLEAR",
+            )
+
+            ind = IndicatorRecord(
+                raw_value=host,
+                normalized_value=normalized_host,
+                type=ioc_type,
+                first_seen=obs_time,
+                last_seen=obs_time,
+                confidence_score=75.0,
+                tags=list(set(tags)),
+                is_synthetic=False,
+                is_public=True,
+                provider_id=self.PROVIDER_ID,
+                observations=[obs],
+            )
+            indicators.append(ind)
+
+        return indicators

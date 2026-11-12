@@ -1,0 +1,156 @@
+"""
+ThreatFox (abuse.ch) Threat Intelligence Provider Connector.
+Collects, normalizes, and ingests malware indicators under CC0 1.0 Universal terms.
+"""
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+import requests
+
+from intelgraph.config import config
+from intelgraph.indicators.models import IndicatorRecord, Observation, utc_now
+from intelgraph.indicators.types import detect_and_normalize_ioc
+from intelgraph.logging_config import logger
+
+
+class ThreatFoxCollector:
+    """Collector for abuse.ch ThreatFox API."""
+
+    API_URL = "https://threatfox-api.abuse.ch/api/v1/"
+    PROVIDER_ID = "threatfox"
+    SOURCE_NAME = "abuse.ch ThreatFox"
+
+    def __init__(self, api_key: str | None = None, timeout: float = 10.0):
+        self.api_key = api_key
+        self.timeout = timeout
+
+    def fetch_recent_iocs(self, days: int = 1, mock_payload: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """
+        Fetch newly published IOCs within the specified day window.
+        Supports mock_payload for deterministic offline testing.
+        """
+        if mock_payload is not None:
+            return mock_payload.get("data", [])
+
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": f"IntelGraph-Threat-Collector/{config.app_version}",
+        }
+        if self.api_key:
+            headers["API-KEY"] = self.api_key.strip()
+
+        payload: dict[str, Any] = {"query": "get_iocs", "days": max(1, min(days, 7))}
+
+        try:
+            logger.info(f"Querying ThreatFox API for indicators added in the last {days} day(s)...")
+            response = requests.post(
+                self.API_URL,
+                json=payload,
+                headers=headers,
+                timeout=self.timeout,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("query_status") == "ok":
+                    return data.get("data", [])
+                elif data.get("query_status") == "no_result":
+                    logger.info("ThreatFox returned zero indicators for the queried window.")
+                    return []
+                else:
+                    logger.warning(f"ThreatFox returned unexpected query status: {data.get('query_status')}")
+                    return []
+            else:
+                msg = f"ThreatFox API returned HTTP status {response.status_code}"
+                if response.status_code == 401:
+                    msg += " (Authentication key required)"
+                logger.error(msg)
+                raise RuntimeError(msg)
+        except Exception as e:
+            logger.error(f"ThreatFox collection request failed: {e}")
+            raise
+
+    def parse_records(self, raw_items: list[dict[str, Any]]) -> list[IndicatorRecord]:
+        """
+        Normalize ThreatFox IOC items into verified IntelGraph IndicatorRecord entities.
+        """
+        indicators: list[IndicatorRecord] = []
+
+        for item in raw_items:
+            raw_ioc = item.get("ioc", "")
+            if not raw_ioc:
+                continue
+
+            # Handle ip:port format from ThreatFox
+            clean_val = raw_ioc.strip()
+            if ":" in clean_val and not clean_val.startswith("[") and not clean_val.count(":") > 1:
+                clean_val = clean_val.split(":")[0]
+
+            is_valid, normalized, ioc_type, _ = detect_and_normalize_ioc(clean_val)
+            if not is_valid or not normalized or not ioc_type:
+                continue
+
+            # Extract timestamps
+            first_seen_str = item.get("first_seen_utc") or item.get("date_added")
+            obs_time = None
+            if first_seen_str:
+                try:
+                    obs_time = datetime.fromisoformat(first_seen_str.replace(" ", "T")).replace(tzinfo=timezone.utc)
+                except Exception:
+                    pass
+
+            # Threat context
+            malware = item.get("malware_printable") or item.get("threat_type_desc")
+            tags = []
+            if malware:
+                tags.append(malware.lower().replace(" ", "-"))
+            if item.get("tags"):
+                raw_tags = item["tags"]
+                if isinstance(raw_tags, list):
+                    tags.extend([t.lower().strip() for t in raw_tags if isinstance(t, str)])
+                elif isinstance(raw_tags, str):
+                    tags.extend([t.lower().strip() for t in raw_tags.split(",") if t.strip()])
+
+            # Map confidence: ThreatFox provides 0-100 confidence
+            tf_conf = item.get("confidence_level", 75)
+            reliability = float(tf_conf) / 100.0 if isinstance(tf_conf, (int, float)) else 0.75
+
+            desc_parts = []
+            if malware:
+                desc_parts.append(f"Associated malware: {malware}")
+            if item.get("threat_type_desc"):
+                desc_parts.append(f"Threat role: {item.get('threat_type_desc')}")
+            evidence_desc = " | ".join(desc_parts) if desc_parts else "Malware IOC reported by ThreatFox community"
+
+            obs = Observation(
+                source_name=self.SOURCE_NAME,
+                source_ref=f"ThreatFox ID: {item.get('id', 'N/A')}",
+                source_reliability=reliability,
+                observed_time=obs_time,
+                raw_observed_time=first_seen_str,
+                ingested_at=utc_now(),
+                evidence_description=evidence_desc,
+                raw_payload=json.dumps(item),
+                is_synthetic=False,
+                is_public=True,
+                provider_id=self.PROVIDER_ID,
+                data_classification="TLP:CLEAR",
+            )
+
+            ind = IndicatorRecord(
+                raw_value=raw_ioc,
+                normalized_value=normalized,
+                type=ioc_type,
+                first_seen=obs_time,
+                last_seen=obs_time,
+                confidence_score=float(tf_conf) if isinstance(tf_conf, (int, float)) else 75.0,
+                tags=list(set(tags)),
+                is_synthetic=False,
+                is_public=True,
+                provider_id=self.PROVIDER_ID,
+                observations=[obs],
+            )
+            indicators.append(ind)
+
+        return indicators

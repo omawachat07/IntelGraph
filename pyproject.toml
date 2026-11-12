@@ -14,7 +14,7 @@ authors = [
 ]
 keywords = ["threat-intelligence", "osint", "stix2", "cybersecurity", "graph-analysis", "ioc"]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Information Technology",
     "Topic :: Security",
     "Programming Language :: Python :: 3",
@@ -33,13 +33,17 @@ dependencies = [
     "streamlit>=1.41.0",
     "pyvis>=0.3.2",
     "pandas>=2.2.0",
-    "python-dotenv>=1.0.1"
+    "python-dotenv>=1.0.1",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.28.0",
+    "requests>=2.31.0"
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
-    "playwright>=1.40.0"
+    "playwright>=1.40.0",
+    "httpx>=0.27.0"
 ]
 
 [tool.pytest.ini_options]

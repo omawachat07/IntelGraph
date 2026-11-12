@@ -1,6 +1,7 @@
 """
-IntelGraph Threat Intelligence Platform - Main Application Entrypoint (M9.3 Public Product Edition).
-Orchestrates dark graphite design system styling, brand logo identity, and 7 public routes.
+IntelGraph Threat Intelligence Platform - Main Application Entrypoint (M10 Public Product Edition).
+Orchestrates dark graphite design system styling, brand logo identity, public threat exploration,
+and authenticated analyst workspace separation.
 """
 
 from pathlib import Path
@@ -8,20 +9,22 @@ from pathlib import Path
 import streamlit as st
 
 from app.components.styles import CUSTOM_CSS
-from app.pages.assessment_view import render_assessment_page
-from app.pages.explorer import render_explorer_page
+from app.pages.api_docs_view import render_api_docs_page
 from app.pages.graph_view import render_graph_page
+from app.pages.home_view import render_home_page
 from app.pages.import_view import render_import_page
-from app.pages.overview import render_overview_page
-from app.pages.sources_view import render_sources_page
+from app.pages.sources_feeds_view import render_sources_feeds_page
 from app.pages.stix_export_view import render_stix_export_page
+from app.pages.threat_intel_view import render_threat_intel_page
+from app.pages.threat_lookup_view import render_threat_lookup_page
+from intelgraph.database.repository import get_active_db_manager
 
 # Locate favicon
 FAVICON_PATH = Path(__file__).resolve().parent.parent / "assets" / "branding" / "favicon.png"
 
 # Configure Streamlit page setup with custom brand favicon
 st.set_page_config(
-    page_title="IntelGraph — Threat Intelligence & Infrastructure Explorer",
+    page_title="IntelGraph — Public Threat Intelligence & Infrastructure Explorer",
     page_icon=str(FAVICON_PATH) if FAVICON_PATH.exists() else "assets/branding/favicon.png",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -31,19 +34,45 @@ st.set_page_config(
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 # Public Product Navigation Routes
-NAV_OPTIONS = [
-    "Dashboard",
-    "Indicator Lookup",
-    "Relationship Graph",
-    "Sources & Evidence",
-    "Evidence Assessment",
-    "Import Intelligence",
+PUBLIC_NAV_OPTIONS = [
+    "Home",
+    "Threat Lookup",
+    "Relationship Explorer",
+    "Threat Intelligence",
+    "Sources & Feeds",
+    "API Documentation",
     "Export STIX",
 ]
 
-# Initialize navigation session state
-if "nav_page" not in st.session_state or st.session_state["nav_page"] not in NAV_OPTIONS:
-    st.session_state["nav_page"] = "Dashboard"
+ANALYST_NAV_OPTIONS = [
+    "My Intelligence",
+    "Saved Watchlist",
+    "Private Import",
+]
+
+# Legacy route aliases for backward compatibility
+ROUTE_ALIASES = {
+    "Dashboard": "Threat Intelligence",
+    "Indicator Lookup": "Threat Lookup",
+    "Relationship Graph": "Relationship Explorer",
+    "Sources & Evidence": "Sources & Feeds",
+    "Evidence Assessment": "Threat Lookup",
+    "Import Intelligence": "Private Import",
+}
+
+# Resolve active navigation page
+if "nav_page" not in st.session_state:
+    st.session_state["nav_page"] = "Home"
+
+# Normalize alias if present
+if st.session_state["nav_page"] in ROUTE_ALIASES:
+    st.session_state["nav_page"] = ROUTE_ALIASES[st.session_state["nav_page"]]
+
+# Analyst session state
+if "is_authenticated" not in st.session_state:
+    st.session_state["is_authenticated"] = False
+if "authenticated_user" not in st.session_state:
+    st.session_state["authenticated_user"] = None
 
 # Sidebar Navigation with Genuine Brand Logo
 with st.sidebar:
@@ -74,19 +103,31 @@ with st.sidebar:
             </div>
         </div>
         <div class="ig-sidebar-sub">
-            Threat Intelligence & Infrastructure Explorer
+            Public Threat Intelligence & Infrastructure Explorer
         </div>
     </div>
     """,
         unsafe_allow_html=True,
     )
 
-    # Clean single primary navigation control
+    st.markdown(
+        "<div style='font-size: 0.72rem; font-weight: 600; color: #656D84; text-transform: uppercase; margin: 12px 0 6px 4px;'>Public Explorer</div>",
+        unsafe_allow_html=True,
+    )
+
+    # Active options list
+    nav_options = list(PUBLIC_NAV_OPTIONS)
+    if st.session_state["is_authenticated"]:
+        nav_options.extend(ANALYST_NAV_OPTIONS)
+
+    # Determine default index
+    current_nav = st.session_state.get("nav_page", "Home")
+    selected_idx = nav_options.index(current_nav) if current_nav in nav_options else 0
+
     selected_page = st.radio(
         "Navigation",
-        options=NAV_OPTIONS,
-        index=NAV_OPTIONS.index(st.session_state["nav_page"]),
-        key="nav_radio",
+        options=nav_options,
+        index=selected_idx,
         label_visibility="collapsed",
     )
 
@@ -95,20 +136,76 @@ with st.sidebar:
         st.session_state["nav_page"] = selected_page
         st.rerun()
 
+    # Sidebar Footer: Authentication & Workspace Mode
+    st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+    with st.container(border=True, key="sidebar-auth-card"):
+        if not st.session_state["is_authenticated"]:
+            st.markdown(
+                """
+                <div style="font-size: 0.78rem; color: #9BA3B8;">
+                    <strong>Access Mode:</strong> <span style="color: #00E5A3;">Public Anonymous</span><br>
+                    <span style="font-size: 0.72rem; color: #656D84;">Search and export public intelligence freely.</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            with st.popover("Analyst Sign In"):
+                st.markdown(
+                    "<h4 style='font-size: 0.90rem; color: #F0F3FA;'>Analyst Workspace</h4>", unsafe_allow_html=True
+                )
+                with st.form("sidebar_login_form", border=False):
+                    login_user = st.text_input("Username", key="sidebar_login_user")
+                    login_pass = st.text_input("Password", type="password", key="sidebar_login_pass")
+                    login_submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+                    if login_submitted:
+                        if login_user.strip():
+                            st.session_state["is_authenticated"] = True
+                            st.session_state["authenticated_user"] = login_user.strip()
+                            st.session_state["nav_page"] = "My Intelligence"
+                            st.rerun()
+        else:
+            username = st.session_state["authenticated_user"] or "Analyst"
+            st.markdown(
+                f"""
+                <div style="font-size: 0.78rem; color: #9BA3B8;">
+                    <strong>Signed In:</strong> <span style="color: #38BDF8;">{username}</span><br>
+                    <span style="font-size: 0.72rem; color: #656D84;">Private workspace active.</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Sign Out", use_container_width=True, key="sidebar_signout_btn"):
+                st.session_state["is_authenticated"] = False
+                st.session_state["authenticated_user"] = None
+                st.session_state["nav_page"] = "Home"
+                st.rerun()
+
 # Main Workspace Route Dispatcher
 current_page = st.session_state["nav_page"]
 
-if current_page == "Dashboard":
-    render_overview_page()
-elif current_page == "Indicator Lookup":
-    render_explorer_page()
-elif current_page == "Relationship Graph":
+if current_page == "Home":
+    render_home_page()
+elif current_page == "Threat Lookup":
+    render_threat_lookup_page()
+elif current_page == "Relationship Explorer":
     render_graph_page()
-elif current_page == "Sources & Evidence":
-    render_sources_page()
-elif current_page == "Evidence Assessment":
-    render_assessment_page()
-elif current_page == "Import Intelligence":
-    render_import_page()
+elif current_page == "Threat Intelligence":
+    render_threat_intel_page()
+elif current_page == "Sources & Feeds":
+    render_sources_feeds_page()
+elif current_page == "API Documentation":
+    render_api_docs_page()
 elif current_page == "Export STIX":
     render_stix_export_page()
+elif current_page in ("My Intelligence", "Private Import"):
+    render_import_page()
+elif current_page == "Saved Watchlist":
+    st.markdown("<h2>Saved Watchlist</h2>", unsafe_allow_html=True)
+    st.caption("Monitored indicators saved to your private analyst profile.")
+    db = get_active_db_manager()
+    user = st.session_state.get("authenticated_user", "analyst")
+    watchlist = db.get_saved_indicators(user_id=user)
+    if watchlist:
+        st.dataframe(watchlist, use_container_width=True)
+    else:
+        st.info("No indicators currently saved to your private watchlist.")

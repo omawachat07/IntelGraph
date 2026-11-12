@@ -29,10 +29,15 @@ def render_graph_page():
     )
 
     db = get_active_db_manager()
+    is_auth = st.session_state.get("is_authenticated", False)
+    current_user = st.session_state.get("authenticated_user") if is_auth else None
 
-    # Hydrate NetworkX graph from database
+    # Hydrate NetworkX graph from database with strict public/private isolation
     intel_graph = IntelligenceGraph()
-    intel_graph.build_from_database(db)
+    if is_auth and current_user:
+        intel_graph.build_from_database(db, owner_id=current_user, public_only=False)
+    else:
+        intel_graph.build_from_database(db, public_only=True)
 
     node_count = intel_graph.graph.number_of_nodes()
 

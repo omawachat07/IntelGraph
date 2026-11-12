@@ -146,6 +146,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("health", help="Run system health checks")
 
+    sync_parser = subparsers.add_parser("sync", help="Synchronize threat intelligence feeds")
+    sync_parser.add_argument(
+        "--provider",
+        type=str,
+        default="all",
+        choices=["all", "threatfox", "urlhaus"],
+        help="Provider to synchronize",
+    )
+    sync_parser.add_argument("--force", action="store_true", help="Force sync even if not yet due")
+
     return parser
 
 
@@ -158,6 +168,19 @@ def main() -> None:
         print(f"Status: {report['status']}")
         for k, v in report["details"].items():
             print(f"  {k}: {v}")
+    elif args.command == "sync":
+        from intelgraph.ingestion.worker import feed_worker
+
+        print(f"Executing threat feed synchronization (Provider: {args.provider}, Force: {args.force})...")
+        if args.provider == "threatfox":
+            count = feed_worker.sync_threatfox()
+            print(f"ThreatFox synchronization complete: {count} indicators ingested.")
+        elif args.provider == "urlhaus":
+            count = feed_worker.sync_urlhaus()
+            print(f"URLhaus synchronization complete: {count} indicators ingested.")
+        else:
+            results = feed_worker.run_all_due_syncs(force=args.force)
+            print(f"All feeds synchronized: {results}")
     elif args.command == "dashboard":
         run_dashboard(host=args.host, port=args.port)
     else:

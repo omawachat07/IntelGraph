@@ -140,11 +140,43 @@ def render_import_page():
                     )
                     st.dataframe(rej_df, use_container_width=True, hide_index=True)
 
+                # Privacy & Ownership Scoping
+                user = st.session_state.get("authenticated_user")
+                is_auth = st.session_state.get("is_authenticated", False)
+
+                col_scope1, col_scope2 = st.columns(2)
+                with col_scope1:
+                    if is_auth:
+                        dest_choice = st.radio(
+                            "Destination Storage Scope",
+                            options=["Private Analyst Workspace (Isolated)", "Public Intelligence Corpus"],
+                            index=0,
+                            help="Private Workspace isolates records to your account. Public Corpus shares indicators across the public repository.",
+                        )
+                        target_public = dest_choice == "Public Intelligence Corpus"
+                        owner_id = None if target_public else user
+                    else:
+                        st.info(
+                            "Operating in Public Community Mode. Uploaded indicators will be saved with public classification."
+                        )
+                        target_public = True
+                        owner_id = None
+
                 # Explicit Confirmation Button to Persist
                 if st.button("Commit Accepted Indicators to Intelligence Database", type="primary"):
-                    saved_count = db.save_indicators_batch(indicators)
-                    db.log_import(summary, filename=filename)
-                    st.success(f"Persisted {saved_count} indicators to database with complete source provenance.")
+                    saved_count = db.save_indicators_batch(
+                        indicators,
+                        is_public=target_public,
+                        owner_id=owner_id,
+                    )
+                    db.log_import(
+                        summary,
+                        filename=filename,
+                        owner_id=owner_id,
+                        is_public=target_public,
+                    )
+                    dest_label = "Public Corpus" if target_public else f"Private Workspace ({user})"
+                    st.success(f"Persisted {saved_count} indicators to {dest_label} with complete source provenance.")
                     st.rerun()
 
             except Exception as e:

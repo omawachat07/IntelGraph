@@ -49,7 +49,7 @@ render_metric_card(
     value="15",
     caption="Observed within last 30 days",
     badge_text="Active",
-    badge_class="ig-badge-active"
+    badge_class="ig-badge-active",
 )
 ```
 
@@ -86,7 +86,7 @@ render_empty_state(
     message="IntelGraph database is currently empty. Ingest threat feeds or search indicators.",
     action_label="Import Threat Feed",
     action_key="empty_goto_import",
-    action_page="Import Intelligence"
+    action_page="Import Intelligence",
 )
 ```
 

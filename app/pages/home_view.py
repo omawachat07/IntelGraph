@@ -1,0 +1,172 @@
+"""
+Public Home & Universal Search Portal - IntelGraph Threat Intelligence & Infrastructure Explorer.
+Provides prominent universal indicator search, real-time threat feed synchronization status,
+observable syntax guide, and methodology transparency for unauthenticated public visitors.
+"""
+
+import streamlit as st
+
+from app.components.ui_cards import render_metric_card
+from intelgraph.database.repository import get_active_db_manager
+from intelgraph.indicators.types import detect_and_normalize_ioc
+from intelgraph.providers.registry import provider_registry
+
+
+def render_home_page():
+    # Hero Title & Brand Identity
+    st.markdown(
+        """
+    <div style="padding: 12px 0 24px 0;">
+        <div style="font-size: 0.82rem; font-weight: 600; color: #00E5A3; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;">
+            Public Cybersecurity Intelligence
+        </div>
+        <h1 style="font-size: 2.1rem; font-weight: 700; color: #F0F3FA; margin-bottom: 8px; letter-spacing: -0.02em;">
+            IntelGraph Explorer
+        </h1>
+        <div style="font-size: 1.02rem; color: #9BA3B8; max-width: 780px; line-height: 1.55; margin-bottom: 24px;">
+            Investigate suspicious domains, IP addresses, URLs, and file hashes. Map evidence-backed infrastructure relationships, inspect source provenance, and export OASIS STIX 2.1 bundles.
+        </div>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
+    # Universal Prominent Search Box (No sign-in required)
+    with st.container(border=True, key="home-universal-search-card"):
+        st.markdown(
+            "<h3 style='margin-bottom: 6px; font-size: 1.10rem; color: #F0F3FA;'>Universal Threat Search</h3>",
+            unsafe_allow_html=True,
+        )
+        st.caption("Search across indexed public threat feeds without creating an account:")
+
+        with st.form("home_search_form", border=False):
+            c_input, c_btn = st.columns([4, 1])
+            with c_input:
+                search_query = st.text_input(
+                    "Search indicator",
+                    placeholder="Enter domain, IPv4, IPv6, URL, or hash (MD5, SHA-1, SHA-256)...",
+                    label_visibility="collapsed",
+                    key="home_search_input",
+                )
+            with c_btn:
+                search_clicked = st.form_submit_button("Investigate", type="primary", use_container_width=True)
+
+            if search_clicked and search_query.strip():
+                st.session_state["nav_page"] = "Threat Lookup"
+                st.session_state["lookup_search_query"] = search_query.strip()
+                st.rerun()
+
+        # Instant syntax validation helper
+        current_val = st.session_state.get("home_search_input", "")
+        if current_val.strip():
+            is_valid, norm_val, ioc_type, err = detect_and_normalize_ioc(current_val.strip())
+            if is_valid and ioc_type and norm_val:
+                st.markdown(
+                    f"""
+                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+                        <span style="font-size: 0.80rem; color: #9BA3B8;">Detected format:</span>
+                        <span class="ig-badge ig-badge-domain" style="text-transform: uppercase;">{ioc_type.value}</span>
+                        <code style="color: #00E5A3;">{norm_val}</code>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    f"""
+                    <div style="color: #EF4444; font-size: 0.82rem; margin-top: 6px;">
+                        {err or "Format not recognized. Enter a valid domain, IP address, URL, or hash."}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    # Real Feed Synchronization Status
+    db = get_active_db_manager()
+    feed_summary = provider_registry.get_public_sources_summary(db=db)
+    total_public_indicators = db.count_indicators(public_only=True)
+
+    st.markdown(
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Public Feed Status & Freshness</h3>",
+        unsafe_allow_html=True,
+    )
+
+    f1, f2, f3 = st.columns(3)
+    with f1:
+        tf_info = next((f for f in feed_summary if f["provider_id"] == "threatfox"), None)
+        tf_status = tf_info["sync_status"] if tf_info else "Active"
+        tf_updated = tf_info["last_update"] if tf_info else "Hourly delta"
+        render_metric_card(
+            title="abuse.ch ThreatFox",
+            value="CC0 Universal",
+            subtitle=f"Last updated: {tf_updated}",
+            badge_text=tf_status.capitalize(),
+            badge_class="ig-badge-domain" if tf_status == "success" else "ig-badge-ipv4",
+        )
+    with f2:
+        uh_info = next((f for f in feed_summary if f["provider_id"] == "urlhaus"), None)
+        uh_status = uh_info["sync_status"] if uh_info else "Active"
+        uh_updated = uh_info["last_update"] if uh_info else "4-hour delta"
+        render_metric_card(
+            title="abuse.ch URLhaus",
+            value="CC0 Universal",
+            subtitle=f"Last updated: {uh_updated}",
+            badge_text=uh_status.capitalize(),
+            badge_class="ig-badge-domain" if uh_status == "success" else "ig-badge-ipv4",
+        )
+    with f3:
+        render_metric_card(
+            title="Public Indicators",
+            value=f"{total_public_indicators:,}",
+            subtitle="Verified public corpus",
+            badge_text="Monitored",
+            badge_class="ig-badge-domain",
+        )
+
+    # Supported Observable Formats
+    st.markdown(
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Supported Observable Formats</h3>",
+        unsafe_allow_html=True,
+    )
+
+    with st.container(border=True, key="home-formats-card"):
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown(
+                """
+                <div style="font-size: 0.88rem; line-height: 1.8;">
+                    <div><span class="ig-badge ig-badge-domain">Domain</span> RFC 1035 FQDNs (e.g. <code>c2-node.example.org</code>)</div>
+                    <div><span class="ig-badge ig-badge-ipv4">IPv4</span> RFC 791 IPv4 addresses (e.g. <code>198.51.100.27</code>)</div>
+                    <div><span class="ig-badge ig-badge-ipv6">IPv6</span> RFC 4291 IPv6 addresses (e.g. <code>2001:db8::1</code>)</div>
+                    <div><span class="ig-badge ig-badge-domain">URL</span> Standard HTTP/HTTPS links (e.g. <code>https://...</code>)</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with c2:
+            st.markdown(
+                """
+                <div style="font-size: 0.88rem; line-height: 1.8;">
+                    <div><span class="ig-badge ig-badge-hash">MD5</span> 32-character hexadecimal digest</div>
+                    <div><span class="ig-badge ig-badge-hash">SHA-1</span> 40-character hexadecimal digest</div>
+                    <div><span class="ig-badge ig-badge-hash">SHA-256</span> 64-character hexadecimal digest</div>
+                    <div><span class="ig-badge ig-badge-active">Defanged</span> Automated refanging (<code>hxxp://</code>, <code>[.]</code>)</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    # Forensic Methodology & Legal Notice
+    st.markdown(
+        """
+        <div class="ig-callout" style="margin-top: 24px; padding: 16px; background: #161922; border-left: 3px solid #38BDF8; border-radius: 4px;">
+            <div style="font-weight: 600; color: #F0F3FA; font-size: 0.90rem; margin-bottom: 4px;">
+                Forensic Methodology & Honest Timestamp Principles
+            </div>
+            <div style="font-size: 0.84rem; color: #9BA3B8; line-height: 1.5;">
+                IntelGraph evaluates multi-source corroboration, source reliability, and observation recency using transparent mathematical heuristics. <strong>Evidence confidence does not represent probability of maliciousness.</strong> The absence of an indicator in currently indexed feeds does not guarantee that it is safe.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )

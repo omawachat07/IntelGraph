@@ -1,7 +1,7 @@
 """
-SQLite Repository Layer for IntelGraph.
+SQLite & PostgreSQL Repository Layer for IntelGraph.
 Provides high-performance, strictly parameterized CRUD, transactions,
-provenance preservation, relationship querying, and audit history.
+provenance preservation, public/private domain segregation, and audit history.
 """
 
 import json
@@ -14,15 +14,23 @@ from pathlib import Path
 from typing import Any
 
 from intelgraph.config import config
+from intelgraph.database.migrations import apply_schema_migrations
 from intelgraph.database.schema import SCHEMA_SQL
 from intelgraph.indicators.models import (
     IndicatorRecord,
     IngestionSummary,
     Observation,
+    UserRecord,
     utc_now,
 )
 from intelgraph.indicators.types import IOCType
 from intelgraph.logging_config import logger
+
+
+class DatabaseIsolationError(RuntimeError):
+    """Raised when hosted tenant or session database isolation cannot be established."""
+
+    pass
 
 
 class DatabaseManager:
@@ -49,13 +57,14 @@ class DatabaseManager:
         with self.get_connection() as conn:
             conn.executescript(SCHEMA_SQL)
             self._run_migrations(conn)
+            apply_schema_migrations(conn)
             conn.commit()
 
     def _run_migrations(self, conn: sqlite3.Connection) -> None:
         """Execute non-destructive schema migrations preserving historical data."""
         cursor = conn.cursor()
 
-        # 1. Observations Table Migrations
+        # Observations Table Migrations
         obs_info = cursor.execute("PRAGMA table_info(observations)").fetchall()
         obs_cols = {row[1]: row for row in obs_info}
 
@@ -106,7 +115,6 @@ class DatabaseManager:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_observations_source ON observations(source_name)")
             cursor.execute("PRAGMA foreign_keys = ON")
         else:
-            # Check individual missing columns
             if "raw_observed_time" not in obs_cols:
                 cursor.execute("ALTER TABLE observations ADD COLUMN raw_observed_time TEXT")
             if "ingested_at" not in obs_cols:
@@ -115,7 +123,7 @@ class DatabaseManager:
                     "UPDATE observations SET ingested_at = COALESCE(observed_time, datetime('now')) WHERE ingested_at IS NULL"
                 )
 
-        # 2. Relationships Table Migrations
+        # Relationships Table Migrations
         rel_info = cursor.execute("PRAGMA table_info(relationships)").fetchall()
         rel_cols = {row[1]: row for row in rel_info}
         if "association_class" not in rel_cols:
@@ -125,7 +133,7 @@ class DatabaseManager:
         if "source_ref" not in rel_cols:
             cursor.execute("ALTER TABLE relationships ADD COLUMN source_ref TEXT")
 
-        # 3. Indicators Table Migrations (ensure first_seen and last_seen are nullable)
+        # Indicators Table Migrations (ensure first_seen and last_seen are nullable)
         ind_info = cursor.execute("PRAGMA table_info(indicators)").fetchall()
         ind_cols = {row[1]: row for row in ind_info}
         rebuild_indicators = False
@@ -170,46 +178,66 @@ class DatabaseManager:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_indicators_last_seen ON indicators(last_seen)")
             cursor.execute("PRAGMA foreign_keys = ON")
 
-    def save_indicator(self, indicator: IndicatorRecord) -> str:
+    def save_indicator(
+        self,
+        indicator: IndicatorRecord,
+        is_public: bool | None = None,
+        owner_id: str | None = None,
+        provider_id: str | None = None,
+    ) -> str:
         """
         Insert or update an indicator, ensuring new observations are appended
         and timestamps/counts are updated without data loss.
         """
+        eff_public = is_public if is_public is not None else indicator.is_public
+        eff_owner = owner_id or indicator.owner_id
+        eff_provider = provider_id or indicator.provider_id
+
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            # Check if indicator exists
-            cursor.execute(
-                "SELECT id, first_seen, last_seen, observation_count, tags, is_synthetic FROM indicators WHERE normalized_value = ? AND type = ?",
-                (indicator.normalized_value, indicator.type.value),
-            )
+            # Check if indicator exists (scoped to public vs private owner)
+            if eff_public:
+                cursor.execute(
+                    "SELECT id, first_seen, last_seen, observation_count, tags, is_synthetic FROM indicators WHERE normalized_value = ? AND type = ? AND is_public = 1",
+                    (indicator.normalized_value, indicator.type.value),
+                )
+            else:
+                cursor.execute(
+                    "SELECT id, first_seen, last_seen, observation_count, tags, is_synthetic FROM indicators WHERE normalized_value = ? AND type = ? AND owner_id = ?",
+                    (indicator.normalized_value, indicator.type.value, eff_owner),
+                )
             existing = cursor.fetchone()
 
             first_seen_str = indicator.first_seen.isoformat() if indicator.first_seen else None
             last_seen_str = indicator.last_seen.isoformat() if indicator.last_seen else None
+            exp_date_str = indicator.expiration_date.isoformat() if indicator.expiration_date else None
 
             if existing:
                 ind_id = existing["id"]
-                # Merge tags
                 try:
                     existing_tags = set(json.loads(existing["tags"]))
                 except Exception:
                     existing_tags = set()
                 merged_tags = list(existing_tags.union(set(indicator.tags)))
-
-                # Keep real classification if already real
                 new_synthetic = 1 if (bool(existing["is_synthetic"]) and indicator.is_synthetic) else 0
 
                 cursor.execute(
                     """
                     UPDATE indicators
-                    SET tags = ?, confidence_score = ?, is_synthetic = ?
+                    SET tags = ?, confidence_score = ?, is_synthetic = ?,
+                        provider_id = COALESCE(provider_id, ?),
+                        expiration_date = COALESCE(?, expiration_date),
+                        revocation_status = ?
                     WHERE id = ?
                     """,
                     (
                         json.dumps(merged_tags),
                         indicator.confidence_score,
                         new_synthetic,
+                        eff_provider,
+                        exp_date_str,
+                        indicator.revocation_status,
                         ind_id,
                     ),
                 )
@@ -219,8 +247,9 @@ class DatabaseManager:
                     """
                     INSERT INTO indicators (
                         id, raw_value, normalized_value, type, first_seen, last_seen,
-                        created_at, observation_count, confidence_score, tags, is_synthetic
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        created_at, observation_count, confidence_score, tags, is_synthetic,
+                        is_public, owner_id, provider_id, expiration_date, revocation_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         ind_id,
@@ -234,6 +263,11 @@ class DatabaseManager:
                         indicator.confidence_score,
                         json.dumps(indicator.tags),
                         1 if indicator.is_synthetic else 0,
+                        1 if eff_public else 0,
+                        eff_owner,
+                        eff_provider,
+                        exp_date_str,
+                        indicator.revocation_status,
                     ),
                 )
 
@@ -242,8 +276,11 @@ class DatabaseManager:
                 obs_id = obs.id or str(uuid.uuid4())
                 obs_time_str = obs.observed_time.isoformat() if obs.observed_time else None
                 ingested_at_str = obs.ingested_at.isoformat() if obs.ingested_at else utc_now().isoformat()
+                obs_exp_str = obs.expiration_time.isoformat() if obs.expiration_time else None
+                obs_public = eff_public if is_public is not None else obs.is_public
+                obs_owner = eff_owner or obs.owner_id
+                obs_provider = eff_provider or obs.provider_id
 
-                # Check if identical observation already exists for this indicator
                 cursor.execute(
                     """
                     SELECT id FROM observations
@@ -269,8 +306,9 @@ class DatabaseManager:
                     INSERT INTO observations (
                         id, indicator_id, source_name, source_ref, source_reliability,
                         observed_time, raw_observed_time, ingested_at, evidence_description,
-                        raw_payload, is_synthetic
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        raw_payload, is_synthetic, is_public, owner_id, provider_id,
+                        data_classification, expiration_time, is_revoked
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         obs_id,
@@ -284,10 +322,16 @@ class DatabaseManager:
                         obs.evidence_description,
                         obs.raw_payload,
                         1 if obs.is_synthetic else 0,
+                        1 if obs_public else 0,
+                        obs_owner,
+                        obs_provider,
+                        obs.data_classification,
+                        obs_exp_str,
+                        1 if obs.is_revoked else 0,
                     ),
                 )
 
-            # Recalculate true observation count and observation bounds from actual persisted observations
+            # Recalculate true observation count and bounds
             cursor.execute(
                 """
                 SELECT MIN(observed_time), MAX(observed_time), COUNT(*)
@@ -314,11 +358,17 @@ class DatabaseManager:
             conn.commit()
             return ind_id
 
-    def save_indicators_batch(self, indicators: list[IndicatorRecord]) -> int:
+    def save_indicators_batch(
+        self,
+        indicators: list[IndicatorRecord],
+        is_public: bool | None = None,
+        owner_id: str | None = None,
+        provider_id: str | None = None,
+    ) -> int:
         """Save a batch of indicators in a single atomic transaction."""
         saved_count = 0
         for ind in indicators:
-            self.save_indicator(ind)
+            self.save_indicator(ind, is_public=is_public, owner_id=owner_id, provider_id=provider_id)
             saved_count += 1
         return saved_count
 
@@ -331,6 +381,7 @@ class DatabaseManager:
             if not row:
                 return None
 
+            col_keys = set(row.keys())
             observations = self.get_observations_for_indicator(indicator_id)
             try:
                 tags = json.loads(row["tags"])
@@ -339,6 +390,11 @@ class DatabaseManager:
 
             first_seen_dt = datetime.fromisoformat(row["first_seen"]) if row["first_seen"] else None
             last_seen_dt = datetime.fromisoformat(row["last_seen"]) if row["last_seen"] else None
+            exp_date_dt = (
+                datetime.fromisoformat(row["expiration_date"])
+                if ("expiration_date" in col_keys and row["expiration_date"])
+                else None
+            )
 
             return IndicatorRecord(
                 id=row["id"],
@@ -352,23 +408,38 @@ class DatabaseManager:
                 confidence_score=row["confidence_score"],
                 tags=tags,
                 is_synthetic=bool(row["is_synthetic"]),
+                is_public=bool(row["is_public"]) if "is_public" in col_keys else True,
+                owner_id=row["owner_id"] if "owner_id" in col_keys else None,
+                provider_id=row["provider_id"] if "provider_id" in col_keys else None,
+                expiration_date=exp_date_dt,
+                revocation_status=row["revocation_status"] if "revocation_status" in col_keys else "active",
                 observations=observations,
             )
 
-    def get_indicator_by_value(self, value: str, ioc_type: IOCType | None = None) -> IndicatorRecord | None:
-        """Retrieve indicator by normalized value and optional type."""
+    def get_indicator_by_value(
+        self,
+        value: str,
+        ioc_type: IOCType | None = None,
+        public_only: bool = False,
+        owner_id: str | None = None,
+    ) -> IndicatorRecord | None:
+        """Retrieve indicator by normalized value, with optional public/private security scoping."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
+            query = "SELECT id FROM indicators WHERE normalized_value = ?"
+            params: list[Any] = [value]
+
             if ioc_type:
-                cursor.execute(
-                    "SELECT id FROM indicators WHERE normalized_value = ? AND type = ?",
-                    (value, ioc_type.value),
-                )
-            else:
-                cursor.execute(
-                    "SELECT id FROM indicators WHERE normalized_value = ?",
-                    (value,),
-                )
+                query += " AND type = ?"
+                params.append(ioc_type.value)
+
+            if public_only:
+                query += " AND is_public = 1"
+            elif owner_id:
+                query += " AND (owner_id = ? OR is_public = 1)"
+                params.append(owner_id)
+
+            cursor.execute(query, params)
             row = cursor.fetchone()
             if not row:
                 return None
@@ -385,13 +456,18 @@ class DatabaseManager:
             rows = cursor.fetchall()
             observations = []
             for r in rows:
-                col_keys = r.keys()
+                col_keys = set(r.keys())
                 obs_dt = datetime.fromisoformat(r["observed_time"]) if r["observed_time"] else None
                 raw_obs_str = r["raw_observed_time"] if "raw_observed_time" in col_keys else None
                 ingested_dt = (
                     datetime.fromisoformat(r["ingested_at"])
                     if ("ingested_at" in col_keys and r["ingested_at"])
                     else utc_now()
+                )
+                exp_dt = (
+                    datetime.fromisoformat(r["expiration_time"])
+                    if ("expiration_time" in col_keys and r["expiration_time"])
+                    else None
                 )
 
                 observations.append(
@@ -407,6 +483,14 @@ class DatabaseManager:
                         evidence_description=r["evidence_description"],
                         raw_payload=r["raw_payload"],
                         is_synthetic=bool(r["is_synthetic"]),
+                        is_public=bool(r["is_public"]) if "is_public" in col_keys else True,
+                        owner_id=r["owner_id"] if "owner_id" in col_keys else None,
+                        provider_id=r["provider_id"] if "provider_id" in col_keys else None,
+                        data_classification=r["data_classification"]
+                        if "data_classification" in col_keys
+                        else "TLP:CLEAR",
+                        expiration_time=exp_dt,
+                        is_revoked=bool(r["is_revoked"]) if "is_revoked" in col_keys else False,
                     )
                 )
             return observations
@@ -419,8 +503,10 @@ class DatabaseManager:
         limit: int = 200,
         offset: int = 0,
         include_synthetic: bool = True,
+        public_only: bool = False,
+        owner_id: str | None = None,
     ) -> list[IndicatorRecord]:
-        """Filter and search indicators with pagination."""
+        """Filter and search indicators with pagination and public/private domain boundaries."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
             query = "SELECT id FROM indicators WHERE 1=1"
@@ -428,6 +514,12 @@ class DatabaseManager:
 
             if not include_synthetic:
                 query += " AND is_synthetic = 0"
+
+            if public_only:
+                query += " AND is_public = 1"
+            elif owner_id:
+                query += " AND (owner_id = ? OR is_public = 1)"
+                params.append(owner_id)
 
             if type_filter and type_filter.lower() != "all":
                 query += " AND type = ?"
@@ -455,21 +547,35 @@ class DatabaseManager:
                     indicators.append(ind)
             return indicators
 
-    def count_indicators(self, include_synthetic: bool = True) -> int:
-        """Count total indicators in database."""
+    def count_indicators(
+        self,
+        include_synthetic: bool = True,
+        public_only: bool = False,
+        owner_id: str | None = None,
+    ) -> int:
+        """Count total indicators in database satisfying scope."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            if include_synthetic:
-                cursor.execute("SELECT COUNT(*) FROM indicators")
-            else:
-                cursor.execute("SELECT COUNT(*) FROM indicators WHERE is_synthetic = 0")
+            query = "SELECT COUNT(*) FROM indicators WHERE 1=1"
+            params: list[Any] = []
+            if not include_synthetic:
+                query += " AND is_synthetic = 0"
+            if public_only:
+                query += " AND is_public = 1"
+            elif owner_id:
+                query += " AND (owner_id = ? OR is_public = 1)"
+                params.append(owner_id)
+            cursor.execute(query, params)
             return cursor.fetchone()[0]
 
-    def delete_indicator(self, indicator_id: str) -> bool:
-        """Delete an indicator and cascade its observations and relationships."""
+    def delete_indicator(self, indicator_id: str, owner_id: str | None = None) -> bool:
+        """Delete an indicator and cascade its observations and relationships (enforces ownership if specified)."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM indicators WHERE id = ?", (indicator_id,))
+            if owner_id:
+                cursor.execute("DELETE FROM indicators WHERE id = ? AND owner_id = ?", (indicator_id, owner_id))
+            else:
+                cursor.execute("DELETE FROM indicators WHERE id = ?", (indicator_id,))
             conn.commit()
             return cursor.rowcount > 0
 
@@ -497,6 +603,13 @@ class DatabaseManager:
             conn.commit()
             return source_id
 
+    def list_sources(self) -> list[dict[str, Any]]:
+        """List all registered intelligence sources."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM sources ORDER BY name ASC")
+            return [dict(r) for r in cursor.fetchall()]
+
     def save_relationship(
         self,
         source_id: str,
@@ -507,6 +620,9 @@ class DatabaseManager:
         association_class: str = "DIRECT_EVIDENCE",
         source_ref: str | None = None,
         is_synthetic: bool = False,
+        is_public: bool = True,
+        owner_id: str | None = None,
+        provider_id: str | None = None,
     ) -> str:
         """Persist an explicit evidence-backed relationship with provenance classification."""
         with self.get_connection() as conn:
@@ -517,8 +633,9 @@ class DatabaseManager:
                 """
                 INSERT INTO relationships (
                     id, source_indicator_id, target_indicator_id, relationship_type,
-                    association_class, description, source_ref, confidence, created_at, is_synthetic
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    association_class, description, source_ref, confidence, created_at,
+                    is_synthetic, is_public, owner_id, provider_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(source_indicator_id, target_indicator_id, relationship_type)
                 DO UPDATE SET
                     association_class = excluded.association_class,
@@ -537,6 +654,9 @@ class DatabaseManager:
                     confidence,
                     now_str,
                     1 if is_synthetic else 0,
+                    1 if is_public else 0,
+                    owner_id,
+                    provider_id,
                 ),
             )
             conn.commit()
@@ -546,8 +666,10 @@ class DatabaseManager:
         self,
         indicator_id: str | None = None,
         include_synthetic: bool = True,
+        public_only: bool = False,
+        owner_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Retrieve relationships, optionally filtered by associated indicator."""
+        """Retrieve relationships, optionally filtered by indicator and public/private domain."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
             query = """
@@ -562,16 +684,180 @@ class DatabaseManager:
             params: list[Any] = []
             if not include_synthetic:
                 query += " AND r.is_synthetic = 0"
+            if public_only:
+                query += " AND r.is_public = 1"
+            elif owner_id:
+                query += " AND (r.owner_id = ? OR r.is_public = 1)"
+                params.append(owner_id)
+
             if indicator_id:
                 query += " AND (r.source_indicator_id = ? OR r.target_indicator_id = ?)"
                 params.append(indicator_id)
                 params.append(indicator_id)
+
             query += " ORDER BY r.created_at DESC"
             cursor.execute(query, params)
             rows = cursor.fetchall()
             return [dict(r) for r in rows]
 
-    def log_import(self, summary: IngestionSummary, filename: str = "manual_import") -> str:
+    # --- User Management & Private Watchlists ---
+
+    def save_user(self, username: str, email: str, password_hash: str, role: str = "analyst") -> UserRecord:
+        """Create or update an authenticated platform user."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            user_id = str(uuid.uuid4())
+            now = utc_now()
+            cursor.execute(
+                """
+                INSERT INTO users (id, username, email, password_hash, role, created_at, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, 1)
+                """,
+                (user_id, username.strip().lower(), email.strip().lower(), password_hash, role, now.isoformat()),
+            )
+            conn.commit()
+            return UserRecord(
+                id=user_id,
+                username=username.strip().lower(),
+                email=email.strip().lower(),
+                password_hash=password_hash,
+                role=role,
+                created_at=now,
+                is_active=True,
+            )
+
+    def get_user_by_username(self, username: str) -> UserRecord | None:
+        """Fetch user by username."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM users WHERE username = ?", (username.strip().lower(),))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return UserRecord(
+                id=row["id"],
+                username=row["username"],
+                email=row["email"],
+                password_hash=row["password_hash"],
+                role=row["role"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+                is_active=bool(row["is_active"]),
+            )
+
+    def save_indicator_to_watchlist(self, user_id: str, indicator_id: str, notes: str | None = None) -> str:
+        """Add an indicator to a user's private watchlist."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            saved_id = str(uuid.uuid4())
+            cursor.execute(
+                """
+                INSERT INTO saved_indicators (id, user_id, indicator_id, notes, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, indicator_id) DO UPDATE SET notes = excluded.notes
+                """,
+                (saved_id, user_id, indicator_id, notes, utc_now().isoformat()),
+            )
+            conn.commit()
+            return saved_id
+
+    def get_saved_indicators(self, user_id: str) -> list[dict[str, Any]]:
+        """Retrieve all indicators saved to a user's private watchlist."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT si.id as watchlist_id, si.indicator_id, si.notes, si.created_at as saved_at,
+                       i.raw_value, i.normalized_value, i.type, i.first_seen, i.last_seen,
+                       i.confidence_score, i.is_public, i.is_synthetic
+                FROM saved_indicators si
+                JOIN indicators i ON si.indicator_id = i.id
+                WHERE si.user_id = ?
+                ORDER BY si.created_at DESC
+                """,
+                (user_id,),
+            )
+            return [dict(r) for r in cursor.fetchall()]
+
+    def remove_saved_indicator(self, user_id: str, indicator_id: str) -> bool:
+        """Remove an indicator from a user's private watchlist."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM saved_indicators WHERE user_id = ? AND indicator_id = ?",
+                (user_id, indicator_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    # --- Feed Sync Checkpoints & Audit History ---
+
+    def update_feed_sync_status(
+        self,
+        provider_id: str,
+        provider_name: str,
+        status: str,
+        indicators_added: int = 0,
+        error_message: str | None = None,
+        next_run: datetime | None = None,
+    ) -> None:
+        """Update or record synchronization checkpoint for an authorized threat provider."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            now_str = utc_now().isoformat()
+            next_str = next_run.isoformat() if next_run else None
+
+            cursor.execute(
+                """
+                INSERT INTO feed_sync_status (
+                    provider_id, provider_name, last_sync_timestamp, last_sync_status,
+                    last_error_message, total_indicators_ingested, last_batch_count,
+                    next_scheduled_run, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider_id) DO UPDATE SET
+                    last_sync_timestamp = excluded.last_sync_timestamp,
+                    last_sync_status = excluded.last_sync_status,
+                    last_error_message = excluded.last_error_message,
+                    total_indicators_ingested = feed_sync_status.total_indicators_ingested + excluded.last_batch_count,
+                    last_batch_count = excluded.last_batch_count,
+                    next_scheduled_run = excluded.next_scheduled_run,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    provider_id,
+                    provider_name,
+                    now_str,
+                    status,
+                    error_message,
+                    indicators_added,
+                    indicators_added,
+                    next_str,
+                    now_str,
+                ),
+            )
+            conn.commit()
+
+    def get_feed_sync_status(self, provider_id: str) -> dict[str, Any] | None:
+        """Fetch synchronization record for a specific threat feed provider."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM feed_sync_status WHERE provider_id = ?", (provider_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def list_all_feed_statuses(self) -> list[dict[str, Any]]:
+        """List all provider synchronization checkpoints."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM feed_sync_status ORDER BY updated_at DESC")
+            return [dict(r) for r in cursor.fetchall()]
+
+    def log_import(
+        self,
+        summary: IngestionSummary,
+        filename: str = "manual_import",
+        owner_id: str | None = None,
+        is_public: bool = True,
+    ) -> str:
         """Persist an import execution summary in audit history."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -580,8 +866,8 @@ class DatabaseManager:
                 """
                 INSERT INTO import_history (
                     id, filename, total_records, accepted_records,
-                    rejected_records, duplicate_records, imported_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    rejected_records, duplicate_records, imported_at, owner_id, is_public
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     import_id,
@@ -591,19 +877,27 @@ class DatabaseManager:
                     summary.rejected_records,
                     summary.duplicate_records,
                     summary.ingestion_time.isoformat(),
+                    owner_id,
+                    1 if is_public else 0,
                 ),
             )
             conn.commit()
             return import_id
 
-    def get_import_history(self, limit: int = 10) -> list[dict[str, Any]]:
-        """Retrieve recent batch import logs."""
+    def get_import_history(self, limit: int = 10, owner_id: str | None = None) -> list[dict[str, Any]]:
+        """Retrieve recent batch import logs, optionally scoped to owner."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                "SELECT * FROM import_history ORDER BY imported_at DESC LIMIT ?",
-                (limit,),
-            )
+            if owner_id:
+                cursor.execute(
+                    "SELECT * FROM import_history WHERE owner_id = ? ORDER BY imported_at DESC LIMIT ?",
+                    (owner_id, limit),
+                )
+            else:
+                cursor.execute(
+                    "SELECT * FROM import_history ORDER BY imported_at DESC LIMIT ?",
+                    (limit,),
+                )
             rows = cursor.fetchall()
             return [dict(r) for r in rows]
 
@@ -615,8 +909,9 @@ db_manager = DatabaseManager()
 def get_active_db_manager() -> DatabaseManager:
     """
     Retrieve active DatabaseManager instance.
-    In 'hosted' mode, returns an isolated session-scoped database manager to prevent
-    concurrent multi-tenant interference. In 'local' mode, returns the persistent global db_manager.
+    In 'hosted' mode, enforces strict tenant/session isolation and FAILS CLOSED
+    if isolation cannot be established (never falling back to shared database).
+    In 'local' mode, returns the persistent global db_manager.
     """
     if config.app_mode == "hosted":
         try:
@@ -630,6 +925,7 @@ def get_active_db_manager() -> DatabaseManager:
                 mgr.init_db()
                 st.session_state["session_db_manager"] = mgr
             return st.session_state["session_db_manager"]
-        except Exception:
-            return db_manager
+        except Exception as e:
+            logger.error("Failed to initialize isolated hosted database session; failing closed.", exc_info=True)
+            raise DatabaseIsolationError("Secure isolated database session unavailable. Access denied.") from e
     return db_manager
