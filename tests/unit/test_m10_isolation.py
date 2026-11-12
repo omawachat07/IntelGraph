@@ -32,17 +32,32 @@ def isolated_db():
         yield mgr
 
 
-def test_hosted_mode_fail_closed_on_session_error():
+def test_hosted_mode_fail_closed_without_postgres():
     """
-    Verify that in hosted mode, if session initialization fails,
-    get_active_db_manager() raises DatabaseIsolationError and NEVER
-    falls back to the global shared database.
+    Verify that in hosted mode, if PostgreSQL DATABASE_URL is not configured,
+    get_active_db_manager() raises DatabaseIsolationError and strictly fails closed.
     """
     with patch.object(config, "app_mode", "hosted"):
-        with patch.object(config, "sessions_dir", Path("Z:\\non_existent_drive\\restricted_dir")):
+        with patch.object(config, "database_url", None):
             with pytest.raises(DatabaseIsolationError) as exc_info:
                 get_active_db_manager()
-            assert "Secure isolated database session unavailable" in str(exc_info.value)
+            assert "Hosted mode requires a configured shared PostgreSQL database" in str(exc_info.value)
+
+
+def test_hosted_mode_fail_closed_on_unreachable_postgres():
+    """
+    Verify that in hosted mode with unreachable PostgreSQL DATABASE_URL,
+    get_active_db_manager() fails closed and NEVER falls back to local SQLite.
+    """
+    with patch.object(config, "app_mode", "hosted"):
+        with patch.object(
+            config,
+            "database_url",
+            "postgresql+psycopg://baduser:badpass@127.0.0.1:54329/unreachable_intelgraph_db",
+        ):
+            with pytest.raises(DatabaseIsolationError) as exc_info:
+                get_active_db_manager()
+            assert "Shared hosted database unreachable" in str(exc_info.value)
 
 
 def test_public_vs_private_indicator_isolation(isolated_db: DatabaseManager):
@@ -64,8 +79,8 @@ def test_public_vs_private_indicator_isolation(isolated_db: DatabaseManager):
     )
     pub_ind = IndicatorRecord(
         id="pub-ind-1",
-        raw_value="c2-public.example.com",
-        normalized_value="c2-public.example.com",
+        raw_value="c2-public-feed-c2.org",
+        normalized_value="c2-public-feed-c2.org",
         type=IOCType.DOMAIN,
         is_public=True,
         observations=[pub_obs],
@@ -95,7 +110,7 @@ def test_public_vs_private_indicator_isolation(isolated_db: DatabaseManager):
     # Test Query 1: Public Anonymous Visitor (public_only=True)
     anon_results = isolated_db.list_indicators(public_only=True)
     anon_values = [i.normalized_value for i in anon_results]
-    assert "c2-public.example.com" in anon_values
+    assert "c2-public-feed-c2.org" in anon_values
     assert "internal-compromised.corp.local" not in anon_values
 
     # Test Query 2: Direct lookup by anonymous visitor

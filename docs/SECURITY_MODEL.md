@@ -1,46 +1,68 @@
 # IntelGraph — Security Architecture & Threat Model (SECURITY_MODEL.md)
 
 **Product**: IntelGraph — Public Threat Intelligence & Infrastructure Explorer  
-**Milestone**: M10  
+**Milestone**: M10.1 — Public Product Cleanup, UI Repair & Architecture Hardening  
 **Status**: Authoritative Security Architecture Specification  
 
 ---
 
 ## 1. Security Architecture Principles
 
-IntelGraph operates under strict security boundaries designed for public threat intelligence exploration and private user data isolation:
+IntelGraph operates under strict security boundaries designed for public threat intelligence exploration and private analyst data isolation:
 
-1. **Fail-Closed Isolation**: If hosted tenant or session isolation cannot be established, the system raises an explicit `DatabaseIsolationError` and terminates the request. It **never** falls back to the shared local database.
-2. **Explicit Public/Private Data Domains**:
-   - `Public Intelligence`: Sourced from CC0 public feeds (ThreatFox, URLhaus). Accessible anonymously without authentication. Stored with `is_public = 1, owner_id = NULL`.
-   - `Private Intelligence`: User-uploaded indicators and saved watchlists. Stored with `is_public = 0, owner_id = '<user_uuid>'`. Inaccessible to anonymous search or other users.
-3. **No Automatic Ingestion of Search Queries**: Queries typed into the search bar are evaluated read-only. Unauthenticated visitor queries are never persisted to the threat database or transmitted to third parties.
-4. **Input Sanitization & RFC Enforcement**:
-   - Indicator strings are normalized against RFC 1035 (domains), RFC 791 (IPv4), RFC 4291 (IPv6), and hexadecimal digests (MD5, SHA-1, SHA-256).
-   - Graph tooltips and HTML labels are strictly escaped via `html.escape()` to prevent Cross-Site Scripting (XSS).
-5. **Bounded Resource Utilization**:
-   - File uploads capped at 10 MB per batch.
-   - External enrichment calls bounded to 5-second timeouts and 512 KB response ceilings.
-   - REST API endpoints enforce pagination limits (max 500 items per request).
+1. **Fail-Closed Shared Database Architecture**:
+   - In `hosted` mode, an authoritative shared PostgreSQL database configured via `DATABASE_URL` is mandatory.
+   - If `DATABASE_URL` is missing, unconfigured, or unreachable, `get_active_db_manager()` raises an immediate `DatabaseIsolationError` and fails closed.
+   - Per-session SQLite database files (`session_*.db`) are strictly eliminated.
+   - In `local` mode, local SQLite (`data/intelgraph.db`) or configured `DATABASE_URL` is supported.
+
+2. **Cryptographic OIDC Authentication**:
+   - Unauthenticated visitors browse public threat intelligence anonymously without accounts or login prompts.
+   - When OIDC is not configured (`INTELGRAPH_AUTH_ENABLED=False`), all authentication UI (buttons, forms, popovers) is completely hidden.
+   - When OIDC is enabled, tokens must be genuine cryptographically signed JWTs conforming to RFC 7519 with valid `iss`, `sub`, `aud`, and `exp` claims validated via PyJWT.
+   - Length-based, mock, or arbitrary Bearer tokens (e.g. `len(token) > 10`) are strictly rejected with HTTP 401.
+
+3. **Public Corpus Eligibility & Data Classification**:
+   - The public intelligence corpus contains strictly verified, legally redistributable threat data from authorized upstream providers (abuse.ch ThreatFox, abuse.ch URLhaus).
+   - Authoritative screening (`intelgraph/indicators/eligibility.py`) strictly excludes:
+     - RFC 5737 (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and RFC 3849 (`2001:db8::/32`) documentation IPs.
+     - RFC 2606 and RFC 6761 reserved domain suffixes (`.example`, `.example.com`, `.invalid`, `.localhost`, `.test`, `.corp`, `.local`).
+     - RFC 1918 private subnets and RFC 6598 carrier-grade NAT space.
+     - Manual QA test packs, sample fixtures, and internal test tags.
+   - All legacy test fixtures have been quarantined (`is_public = 0, is_synthetic = 1, revocation_status = 'quarantined:test_data'`).
+
+4. **Corpus Write Protection (No Anonymous Contributions)**:
+   - Anonymous visitors cannot commit records to the public database.
+   - Web import UI and REST endpoints require authenticated analyst sessions with OIDC tokens, and only permit writing to private workspace scopes (`is_public = 0`).
+
+5. **No Automatic Ingestion of Search Queries**:
+   - Queries typed into the search bar are evaluated strictly read-only.
+   - Search strings are never persisted to the database or transmitted to third parties.
+
+6. **Input Sanitization & Output Encoding**:
+   - Observable strings are normalized against RFC standards.
+   - Graph tooltips and HTML labels are escaped via `html.escape()` to prevent Cross-Site Scripting (XSS).
+   - Network visualizer enforces bounded force-atlas repulsion (`gravitationalConstant: -140`, `springLength: 200`) and canvas auto-fit.
 
 ---
 
 ## 2. Threat Modeling & Mitigation Matrix (STRIDE)
 
-| Threat Category | Specific Attack Vector | IntelGraph Mitigation Standard | Verification Status |
+| Threat Category | Specific Attack Vector | IntelGraph M10.1 Mitigation Standard | Status |
 | :--- | :--- | :--- | :---: |
-| **Spoofing** | Attacker impersonates legitimate user to view private imports. | Bearer token authentication required on all `/api/v1/private/` routes. | **VERIFIED** |
-| **Tampering** | Malformed CSV/JSON upload injects SQL or corrupts timestamps. | Parameterized SQLite queries exclusively; strict Pydantic v2 schema validation. | **VERIFIED** |
-| **Repudiation** | Denying feed origin or falsifying independent corroboration. | Verbatim source provenance tracking; source reference and observation timestamps preserved. | **VERIFIED** |
-| **Information Disclosure** | Public search reveals private user indicators or incident notes. | Database queries enforce `WHERE is_public = 1` for public lookups. Private indicators have `is_public = 0`. | **VERIFIED** |
-| **Information Disclosure** | Hosted session error causes fallback to shared database. | `get_active_db_manager()` fails closed with `DatabaseIsolationError`. Broad fallback removed. | **VERIFIED** |
-| **Denial of Service** | Oversized threat payload or infinite graph recursion. | 512 KB payload bounds on external APIs; NetworkX bounded path analysis with cycle detection. | **VERIFIED** |
-| **Elevation of Privilege** | Unauthenticated visitor executes feed synchronization. | Administrative sync commands restricted to CLI worker or container scheduler. | **VERIFIED** |
+| **Spoofing** | Attacker sends arbitrary Bearer token or username to access private data. | Real PyJWT cryptographic OIDC signature, issuer, audience, and expiration verification. Dummy tokens strictly rejected. | **VERIFIED** |
+| **Tampering** | Visitor submits synthetic or malicious indicators to poison public corpus. | Anonymous writes strictly prohibited; public ingestion restricted to verified feed collectors; RFC eligibility screening. | **VERIFIED** |
+| **Repudiation** | Denying feed provenance or altering observation timestamps. | Verbatim source timestamps, Admiralty reliability ratings, and immutable observation provenance retained. | **VERIFIED** |
+| **Information Disclosure** | Public search exposes private incident notes or quarantined test fixtures. | SQL queries strictly enforce `is_public = 1 AND is_synthetic = 0 AND (revocation_status = 'active' OR revocation_status IS NULL)`. | **VERIFIED** |
+| **Information Disclosure** | Hosted mode session collision or isolation bypass. | Elimination of per-session SQLite; shared PostgreSQL with fail-closed `DatabaseIsolationError`. | **VERIFIED** |
+| **Denial of Service** | Upstream feed failure, rate limits (HTTP 429), or infinite graph cycles. | ThreatFox/URLhaus collectors handle 401, 429, timeouts, and JSON errors; daemon worker implements exponential backoff. | **VERIFIED** |
+| **Elevation of Privilege** | Unauthenticated visitor executes background synchronization. | Feed sync restricted to dedicated background worker daemon (`python run.py worker`). | **VERIFIED** |
 
 ---
 
 ## 3. Secret Management & Credential Safety
 
-- **No Hardcoded Secrets**: Zero API keys or tokens are stored in the git repository.
-- **Credential Storage**: External provider keys (e.g. `INTELGRAPH_OTX_API_KEY`) are read from environment variables or `.env`.
-- **Zero Secret Logging**: API keys and tokens are stripped from all stdout/stderr logs and error diagnostics.
+- **No Hardcoded Secrets**: Zero credentials, tokens, or private keys exist in version control.
+- **Provider API Keys**: Configured via `INTELGRAPH_THREATFOX_API_KEY`, `INTELGRAPH_URLHAUS_API_KEY`, `INTELGRAPH_OTX_API_KEY`.
+- **ThreatFox Header**: Configured with `Auth-Key: <key>` header (correct abuse.ch specification).
+- **Zero Secret Exposure**: Passwords and API keys are masked in diagnostics and excluded from logs.

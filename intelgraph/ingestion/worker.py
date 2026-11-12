@@ -8,7 +8,9 @@ import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from intelgraph.config import config
 from intelgraph.database.repository import DatabaseManager, get_active_db_manager
+from intelgraph.indicators.eligibility import is_indicator_eligible_for_public_corpus
 from intelgraph.logging_config import logger
 from intelgraph.providers.registry import provider_registry
 from intelgraph.providers.threatfox import ThreatFoxCollector
@@ -28,8 +30,14 @@ class ThreatFeedIngestionWorker:
     def __init__(self, db: DatabaseManager | None = None) -> None:
         self.db = db or get_active_db_manager()
         self._lock = threading.Lock()
-        self.threatfox_collector = ThreatFoxCollector()
-        self.urlhaus_collector = URLhausCollector()
+        self.threatfox_collector = ThreatFoxCollector(
+            api_key=config.threatfox_api_key,
+            timeout=config.provider_timeout_seconds,
+        )
+        self.urlhaus_collector = URLhausCollector(
+            api_key=config.urlhaus_api_key,
+            timeout=config.provider_timeout_seconds,
+        )
 
     def is_sync_due(self, provider_id: str) -> bool:
         """Check if synchronization is due based on provider update interval and last checkpoint."""
@@ -68,9 +76,18 @@ class ThreatFeedIngestionWorker:
                 default_reliability=0.85,
             )
 
+            # Filter for public eligibility
+            eligible_indicators = []
+            for ind in indicators:
+                is_eligible, reason = is_indicator_eligible_for_public_corpus(ind)
+                if is_eligible:
+                    eligible_indicators.append(ind)
+                else:
+                    logger.debug(f"ThreatFox indicator disqualified: {ind.normalized_value} ({reason})")
+
             # Atomic database persistence
             saved = self.db.save_indicators_batch(
-                indicators,
+                eligible_indicators,
                 is_public=True,
                 provider_id=provider_id,
             )
@@ -108,7 +125,7 @@ class ThreatFeedIngestionWorker:
 
         try:
             raw_items = self.urlhaus_collector.fetch_recent_urls(mock_payload=mock_payload)
-            indicators = self.urlhaus_collector.parse_records(raw_items)
+            indicators, rel_specs = self.urlhaus_collector.parse_records_with_relationships(raw_items)
 
             # Persist source provenance
             self.db.save_source(
@@ -117,12 +134,38 @@ class ThreatFeedIngestionWorker:
                 default_reliability=0.80,
             )
 
+            # Filter for public eligibility
+            eligible_indicators = []
+            for ind in indicators:
+                is_eligible, reason = is_indicator_eligible_for_public_corpus(ind)
+                if is_eligible:
+                    eligible_indicators.append(ind)
+                else:
+                    logger.debug(f"URLhaus indicator disqualified: {ind.normalized_value} ({reason})")
+
             # Atomic database persistence
             saved = self.db.save_indicators_batch(
-                indicators,
+                eligible_indicators,
                 is_public=True,
                 provider_id=provider_id,
             )
+
+            # Persist relationships for successfully saved indicators
+            for spec in rel_specs:
+                src_ind = self.db.get_indicator_by_value(spec["source_value"], public_only=True)
+                tgt_ind = self.db.get_indicator_by_value(spec["target_value"], public_only=True)
+                if src_ind and src_ind.id and tgt_ind and tgt_ind.id:
+                    self.db.save_relationship(
+                        source_id=src_ind.id,
+                        target_id=tgt_ind.id,
+                        relationship_type=spec["relationship_type"],
+                        association_class=spec.get("association_class", "DIRECT_EVIDENCE"),
+                        description=spec.get("description"),
+                        source_ref=spec.get("source_ref"),
+                        confidence=spec.get("confidence", 80.0),
+                        is_public=True,
+                        provider_id=provider_id,
+                    )
 
             next_run = utc_now() + timedelta(hours=prov.update_interval_hours if prov else 4)
             self.db.update_feed_sync_status(
@@ -162,6 +205,58 @@ class ThreatFeedIngestionWorker:
             self._lock.release()
 
         return results
+
+
+def run_scheduler_loop(
+    poll_interval_seconds: int = 60,
+    stop_event: threading.Event | None = None,
+    worker: ThreatFeedIngestionWorker | None = None,
+) -> None:
+    """
+    Persistent daemon loop for background threat intelligence ingestion.
+    Monitors synchronization schedules, executes incremental feed pulls,
+    applies exponential backoff on transient network/API failures,
+    and cleanly handles graceful shutdown.
+    """
+    import signal
+
+    active_worker = worker or ThreatFeedIngestionWorker()
+    event = stop_event or threading.Event()
+
+    def handle_signal(sig: int, frame: Any) -> None:
+        logger.info(f"Received shutdown signal ({sig}). Terminating ingestion worker gracefully...")
+        event.set()
+
+    # Register signal handlers if in main thread
+    try:
+        signal.signal(signal.SIGINT, handle_signal)
+        signal.signal(signal.SIGTERM, handle_signal)
+    except (ValueError, AttributeError):
+        pass
+
+    logger.info(
+        f"IntelGraph Ingestion Scheduler started (poll interval: {poll_interval_seconds}s, "
+        f"ThreatFox enabled: {config.threatfox_enabled}, URLhaus enabled: {config.urlhaus_enabled})"
+    )
+
+    backoff_seconds = config.sync_retry_backoff_seconds
+    max_backoff = 300.0
+
+    while not event.is_set():
+        try:
+            results = active_worker.run_all_due_syncs()
+            if results:
+                logger.info(f"Scheduled sync cycle executed: {results}")
+            backoff_seconds = config.sync_retry_backoff_seconds
+        except Exception as e:
+            logger.error(f"Error in scheduler execution loop: {e}. Backing off for {backoff_seconds:.1f}s.")
+            event.wait(timeout=backoff_seconds)
+            backoff_seconds = min(backoff_seconds * 2.0, max_backoff)
+            continue
+
+        event.wait(timeout=poll_interval_seconds)
+
+    logger.info("IntelGraph Ingestion Scheduler stopped.")
 
 
 # Global worker instance

@@ -37,14 +37,22 @@ def render_threat_intel_page():
             st.markdown(
                 """
                 <div style="text-align: center; padding: 48px 24px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No public indicators currently indexed</h3>
-                    <p style="color: #9BA3B8; max-width: 560px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        Synchronize verified threat feeds (ThreatFox, URLhaus) to populate the public intelligence repository.
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Verified Public Indicators Currently Indexed</h3>
+                    <p style="color: #9BA3B8; max-width: 560px; margin: 0 auto 20px auto; font-size: 0.90rem; line-height: 1.5;">
+                        Public indicators populate incrementally from scheduled upstream feeds (abuse.ch ThreatFox, abuse.ch URLhaus).
+                        Synthetic demonstration records and manual QA test fixtures are strictly quarantined from public synthesis.
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button(
+                    "Search Threat Indicators", type="primary", use_container_width=True, key="intel_goto_search"
+                ):
+                    st.session_state["nav_page"] = "Threat Lookup"
+                    st.rerun()
         return
 
     # Count by IOC types

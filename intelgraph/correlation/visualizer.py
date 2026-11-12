@@ -15,7 +15,7 @@ class PyVisVisualizer:
 
     def __init__(
         self,
-        height: str = "600px",
+        height: str = "680px",
         width: str = "100%",
         bgcolor: str = "#0D0F14",
         font_color: str = "#F0F3FA",
@@ -41,18 +41,18 @@ class PyVisVisualizer:
         {
           "physics": {
             "forceAtlas2Based": {
-              "gravitationalConstant": -60,
-              "centralGravity": 0.01,
-              "springLength": 120,
+              "gravitationalConstant": -140,
+              "centralGravity": 0.015,
+              "springLength": 200,
               "springConstant": 0.08,
-              "damping": 0.4
+              "damping": 0.5
             },
             "solver": "forceAtlas2Based",
-            "stabilization": { "enabled": true, "iterations": 150, "fit": true }
+            "stabilization": { "enabled": true, "iterations": 200, "fit": true }
           },
           "interaction": {
             "hover": true,
-            "tooltipDelay": 120,
+            "tooltipDelay": 100,
             "navigationButtons": true,
             "keyboard": true,
             "zoomView": true,

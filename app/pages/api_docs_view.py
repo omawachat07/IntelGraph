@@ -48,7 +48,7 @@ def render_api_docs_page():
     with st.expander("GET /api/v1/health — Pre-Flight System Health"):
         st.markdown("**Description:** Verify database connectivity, service availability, and versioning.")
         st.markdown("**Example Request:**")
-        st.code("curl -X GET http://localhost:8502/api/v1/health", language="bash")
+        st.code("curl -X GET http://localhost:8000/api/v1/health", language="bash")
         st.markdown("**Response (HTTP 200 OK):**")
         st.code(
             """{
@@ -67,7 +67,7 @@ def render_api_docs_page():
             "**Description:** Search and evaluate a threat indicator across indexed public feeds. Supports `domain`, `ipv4`, `ipv6`, `url`, `md5`, `sha1`, `sha256`, or `auto`."
         )
         st.markdown("**Example Request:**")
-        st.code("curl -X GET http://localhost:8502/api/v1/indicators/domain/c2-node.example.org", language="bash")
+        st.code("curl -X GET http://localhost:8000/api/v1/indicators/domain/c2-node.example.org", language="bash")
         st.markdown("**Response (HTTP 200 OK):**")
         st.code(
             """{
@@ -104,7 +104,7 @@ def render_api_docs_page():
         )
         st.markdown("**Example Request:**")
         st.code(
-            "curl -X GET http://localhost:8502/api/v1/indicators/domain/c2-node.example.org/sources", language="bash"
+            "curl -X GET http://localhost:8000/api/v1/indicators/domain/c2-node.example.org/sources", language="bash"
         )
 
     # 4. Connected Relationships
@@ -112,14 +112,14 @@ def render_api_docs_page():
         st.markdown("**Description:** Retrieve infrastructure associations, IP-to-domain resolutions, and hash links.")
         st.markdown("**Example Request:**")
         st.code(
-            "curl -X GET http://localhost:8502/api/v1/indicators/domain/c2-node.example.org/relationships",
+            "curl -X GET http://localhost:8000/api/v1/indicators/domain/c2-node.example.org/relationships",
             language="bash",
         )
 
     # 5. Public Sources Registry
     with st.expander("GET /api/v1/sources — Provider Specifications & Sync Checkpoints"):
         st.markdown("**Description:** Retrieve catalog of active threat intelligence providers and update schedules.")
-        st.code("curl -X GET http://localhost:8502/api/v1/sources", language="bash")
+        st.code("curl -X GET http://localhost:8000/api/v1/sources", language="bash")
 
     # 6. STIX 2.1 Export
     with st.expander("GET /api/v1/stix/export — OASIS STIX 2.1 Bundle"):
@@ -127,7 +127,7 @@ def render_api_docs_page():
             "**Description:** Export public threat indicators and relationships serialized into RFC-compliant STIX 2.1."
         )
         st.code(
-            "curl -X GET 'http://localhost:8502/api/v1/stix/export?limit=100' -o intelgraph_bundle.json",
+            "curl -X GET 'http://localhost:8000/api/v1/stix/export?limit=100' -o intelgraph_bundle.json",
             language="bash",
         )
 
@@ -139,9 +139,9 @@ def render_api_docs_page():
 
     with st.expander("GET /api/v1/private/watchlist — User Saved Indicators"):
         st.markdown(
-            "**Description:** Retrieve indicators saved to the authenticated analyst's private watchlist. Requires Bearer token."
+            "**Description:** Retrieve indicators saved to the authenticated analyst's private watchlist. Requires an OIDC Bearer token issued by an authorized corporate identity provider. Arbitrary or length-based tokens are strictly rejected."
         )
         st.code(
-            'curl -X GET http://localhost:8502/api/v1/private/watchlist -H "Authorization: Bearer <your_token>"',
+            'curl -X GET http://localhost:8000/api/v1/private/watchlist -H "Authorization: Bearer <oidc_jwt_token>"',
             language="bash",
         )

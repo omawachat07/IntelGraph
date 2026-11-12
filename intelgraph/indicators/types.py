@@ -14,6 +14,7 @@ class IOCType(str, Enum):
     DOMAIN = "domain"
     IPV4 = "ipv4"
     IPV6 = "ipv6"
+    URL = "url"
     MD5 = "md5"
     SHA1 = "sha1"
     SHA256 = "sha256"
@@ -117,6 +118,56 @@ def validate_and_normalize_domain(value: str) -> tuple[bool, str, str | None]:
     return True, cleaned, None
 
 
+def validate_and_normalize_url(value: str) -> tuple[bool, str, str | None]:
+    """
+    Validate and normalize HTTP/HTTPS URL according to RFC 3986.
+    Refangs hxxp/brackets and validates scheme and host.
+    Returns: (is_valid, normalized_url, error_message)
+    """
+    from urllib.parse import urlparse, urlunparse
+
+    cleaned = value.strip()
+    # Refang scheme
+    cleaned = re.sub(
+        r"^hxxps?://", lambda m: "https://" if "s" in m.group(0).lower() else "http://", cleaned, flags=re.IGNORECASE
+    )
+    # Refang host dots/brackets
+    cleaned = cleaned.replace("[.]", ".").replace("(.)", ".").replace("[:]", ":")
+
+    if not cleaned.lower().startswith(("http://", "https://")):
+        cleaned = "http://" + cleaned
+
+    try:
+        parsed = urlparse(cleaned)
+        scheme = parsed.scheme.lower()
+        if scheme not in ("http", "https"):
+            return False, value, f"Unsupported URL scheme '{scheme}'. Only http and https are supported."
+
+        netloc = parsed.netloc.lower()
+        if not netloc:
+            return False, value, "URL missing valid host component"
+
+        # Validate host component (domain or IP)
+        host = parsed.hostname or ""
+        if not host:
+            return False, value, "URL host is invalid"
+
+        # Recompose normalized URL
+        norm_url = urlunparse(
+            (
+                scheme,
+                netloc,
+                parsed.path or "/",
+                parsed.params,
+                parsed.query,
+                parsed.fragment,
+            )
+        )
+        return True, norm_url, None
+    except Exception as e:
+        return False, value, f"URL normalization failed: {e}"
+
+
 def validate_and_normalize_hash(
     value: str, expected_type: IOCType | None = None
 ) -> tuple[bool, str, IOCType | None, str | None]:
@@ -192,7 +243,17 @@ def detect_and_normalize_ioc(
         valid, norm, err = validate_and_normalize_domain(raw_clean)
         return valid, norm, IOCType.DOMAIN if valid else None, err
 
+    if target_type == IOCType.URL:
+        valid, norm, err = validate_and_normalize_url(raw_clean)
+        return valid, norm, IOCType.URL if valid else None, err
+
     # Automatic inference if no suggested type:
+    # Check for explicit URL scheme or path structure
+    if "://" in raw_clean or raw_clean.lower().startswith(("hxxp", "http", "https")):
+        valid_u, norm_u, err_u = validate_and_normalize_url(raw_clean)
+        if valid_u:
+            return True, norm_u, IOCType.URL, None
+
     cleaned = refang(raw_clean)
 
     # 1. Check IP addresses first

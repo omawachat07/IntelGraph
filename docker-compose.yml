@@ -52,7 +52,7 @@ services:
     image: intelgraph:latest
     container_name: intelgraph-worker
     restart: unless-stopped
-    command: ["python", "run.py", "sync", "--provider", "all"]
+    command: ["python", "run.py", "worker"]
     environment:
       - INTELGRAPH_ENV=production
       - INTELGRAPH_DB_PATH=/app/data/intelgraph.db

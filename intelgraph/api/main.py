@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from intelgraph.auth.oidc import validate_bearer_token
 from intelgraph.config import config
 from intelgraph.database.repository import DatabaseManager, get_active_db_manager
 from intelgraph.health import check_health
@@ -50,27 +51,35 @@ def get_db() -> DatabaseManager:
 
 
 def get_current_user_id(authorization: str | None = Header(default=None)) -> str:
-    """Verify Bearer token or API key for private authenticated endpoints."""
+    """Verify OIDC Bearer token for private authenticated endpoints."""
+    if not config.auth_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication is disabled or unconfigured on this instance (INTELGRAPH_AUTH_ENABLED is False).",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if not authorization:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required. Provide 'Authorization: Bearer <token>' header.",
+            detail="Authentication required. Provide 'Authorization: Bearer <oidc_jwt_token>' header.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     parts = authorization.split()
     if len(parts) != 2 or parts[0].lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authorization scheme. Use 'Bearer <token>'.",
+            detail="Invalid authorization scheme. Use 'Bearer <oidc_jwt_token>'.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
     token = parts[1].strip()
-    if not token or len(token) < 8:
+    claims = validate_bearer_token(token)
+    if not claims or "sub" not in claims:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token.",
+            detail="Invalid, expired, or untrusted OIDC token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-    # Return user identifier (deterministic mock / token lookup)
-    return f"user_{token[:8]}"
+    return str(claims["sub"])
 
 
 # --- Response Models ---
@@ -294,7 +303,10 @@ def export_stix_bundle(
     )
     import json
 
-    return json.loads(serialized)
+    data = json.loads(serialized)
+    if "objects" not in data:
+        data["objects"] = []
+    return data
 
 
 # --- Authenticated Private Endpoints ---

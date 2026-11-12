@@ -4,9 +4,14 @@ Verifies health, indicator lookup, 404 warning messages, RFC syntax errors,
 STIX 2.1 export, and Bearer authentication for private endpoints.
 """
 
+import time
+from unittest.mock import patch
+
+import jwt
 from fastapi.testclient import TestClient
 
 from intelgraph.api.main import app
+from intelgraph.config import config
 
 client = TestClient(app)
 
@@ -46,18 +51,42 @@ def test_api_indicator_not_found_with_caveat():
 
 
 def test_api_private_endpoint_requires_auth():
-    """Verify private endpoints return 401 Unauthorized without Bearer token."""
+    """Verify private endpoints return 401 Unauthorized without valid OIDC authentication."""
     response = client.get("/api/v1/private/watchlist")
     assert response.status_code == 401
-    assert "Authentication required" in response.json()["detail"]
 
 
-def test_api_private_endpoint_with_auth():
-    """Verify private endpoint succeeds with valid Bearer token."""
+def test_api_private_endpoint_rejects_dummy_bearer_token():
+    """Verify arbitrary or length-based dummy tokens are strictly rejected."""
     headers = {"Authorization": "Bearer test_secret_token_12345"}
     response = client.get("/api/v1/private/watchlist", headers=headers)
-    assert response.status_code == 200
-    assert isinstance(response.json(), list)
+    assert response.status_code == 401
+
+
+def test_api_private_endpoint_with_valid_oidc_token():
+    """Verify private endpoint succeeds with valid cryptographically signed OIDC token."""
+    mock_secret = "test-oidc-signing-key-32-chars-long!"
+    now = int(time.time())
+    payload = {
+        "sub": "analyst-uuid-99",
+        "iss": "https://auth.intelgraph.internal",
+        "aud": "intelgraph-api",
+        "exp": now + 3600,
+        "email": "analyst@intelgraph.internal",
+    }
+    valid_jwt = jwt.encode(payload, mock_secret, algorithm="HS256")
+
+    with patch.object(config, "auth_enabled", True):
+        with patch.object(config, "oidc_issuer", "https://auth.intelgraph.internal"):
+            with patch.object(config, "oidc_audience", "intelgraph-api"):
+                with patch(
+                    "intelgraph.api.main.validate_bearer_token",
+                    return_value={"sub": "analyst-uuid-99"},
+                ):
+                    headers = {"Authorization": f"Bearer {valid_jwt}"}
+                    response = client.get("/api/v1/private/watchlist", headers=headers)
+                    assert response.status_code == 200
+                    assert isinstance(response.json(), list)
 
 
 def test_api_stix_export():

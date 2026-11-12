@@ -46,10 +46,14 @@ def render_graph_page():
             st.markdown(
                 """
                 <div style="text-align: center; padding: 40px 20px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">Relationship graph is empty</h3>
-                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        No indicators currently exist in the database. Ingest threat intelligence feeds to explore relationship topology.
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Verified Public Infrastructure Relationships</h3>
+                    <p style="color: #9BA3B8; max-width: 540px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
+                        No public infrastructure indicators or relational connections are currently indexed in the active corpus.
+                        IntelGraph constructs relational telemetry (such as payload URLs linked to C2 hosts) automatically as upstream threat feeds synchronize.
                     </p>
+                    <div style="padding: 10px 14px; background: #13161F; border-radius: 4px; border: 1px solid #252B3D; max-width: 620px; margin: 0 auto 20px auto; font-size: 0.82rem; color: #9BA3B8; text-align: left;">
+                        <strong>Methodology Note:</strong> Evidence confidence measures corroboration and provenance clarity, not probability of maliciousness. Synthetic fixtures and documentation nodes are strictly quarantined from public graphs.
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -57,9 +61,9 @@ def render_graph_page():
             col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
             with col_btn:
                 if st.button(
-                    "Go to Import Intelligence", type="primary", use_container_width=True, key="graph_goto_import"
+                    "Search Threat Indicators", type="primary", use_container_width=True, key="graph_goto_search"
                 ):
-                    st.session_state["nav_page"] = "Import Intelligence"
+                    st.session_state["nav_page"] = "Threat Lookup"
                     st.rerun()
         return
 
@@ -149,7 +153,7 @@ def render_graph_page():
             unsafe_allow_html=True,
         )
 
-        components.html(html_content, height=580, scrolling=False)
+        components.html(html_content, height=680, scrolling=False)
 
     # Deep-dive inspection & Path Finder Row
     col_inspect, col_path = st.columns([1, 1])

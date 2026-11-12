@@ -1,6 +1,8 @@
-# IntelGraph — Deployment Architecture & Readiness Assessment
+# IntelGraph — Deployment Architecture & Operations Guide
 
-This document provides technical deployment guidelines, configuration specifications, and an honest readiness evaluation for **IntelGraph**.
+**Product**: IntelGraph — Public Threat Intelligence & Infrastructure Explorer  
+**Milestone**: M10.1 — Public Product Cleanup, UI Repair & Architecture Hardening  
+**Status**: Production & Staging Deployment Specification  
 
 ---
 
@@ -8,123 +10,93 @@ This document provides technical deployment guidelines, configuration specificat
 
 | Deployment Tier | Readiness Status | Operational Scope & Recommendations |
 | :--- | :---: | :--- |
-| **Local Analyst Workstation** | **READY FOR DAILY USE** | Recommended standard deployment. Complete data sovereignty, rapid interactive graph exploration, instant startup, zero cloud lock-in. |
-| **Private Hosted / Team Testing** | **READY FOR PRIVATE TESTING** | Suitable for internal air-gapped lab or team test instance behind VPN / bastion host. Supports `--host 0.0.0.0` or containerized deployment. |
-| **Public Multi-User Cloud Service** | **NOT READY FOR PUBLIC USE** | Lacks multi-tenant authorization, enterprise RBAC, and distributed database clustering. Do not expose directly to the public internet without an authentication proxy. |
-
-### Technical Gap Analysis for Public Cloud Multi-Tenancy:
-1. **Authentication & Session Security**: IntelGraph currently operates without an integrated user directory (LDAP/SAML/OAuth2). Anyone reaching the HTTP port has full analyst capabilities.
-2. **Database Concurrency**: The underlying SQLite WAL engine excels at single-analyst workflows and concurrent read-heavy operations, but high-concurrency multi-user batch ingestion requires PostgreSQL.
-3. **Tenant Data Boundary**: Indicators and graph correlations reside in a single repository without tenant row-level partitioning.
+| **Local Development Workstation** | **READY FOR DAILY USE** | Recommended for local research and testing. Uses persistent SQLite (`data/intelgraph.db`) or PostgreSQL. Zero cloud lock-in. |
+| **Private Hosted / Staging** | **READY FOR STAGING** | Hosted deployment requiring PostgreSQL via `DATABASE_URL`. Operates with persistent background ingestion worker. |
+| **Public Threat Explorer** | **READY FOR CANDIDATE TESTING** | Direct anonymous threat lookups, infrastructure graph, STIX 2.1 exports. Private workspace features gated behind genuine OIDC SSO. |
 
 ---
 
-## 2. Architecture Overview
+## 2. Multi-Service Architecture
 
-```
-                                  +---------------------------+
-                                  |   Threat Intelligence     |
-                                  |   Feeds (CSV, JSON, STIX) |
-                                  +-------------+-------------+
-                                                |
-                                                v
-+-----------------------+         +-------------+-------------+         +-----------------------+
-|   Analyst Browser     | <=====> |   Streamlit UI Server     | <=====> |   Local SQLite DB     |
-|   (Desktop / Tablet)  |   HTTP  |   (Port 8501, WAL Mode)   |   Disk  |   (intelgraph.db)     |
-+-----------------------+         +-------------+-------------+         +-----------------------+
-                                                |
-                                                v
-                                  +-------------+-------------+
-                                  |   NetworkX & PyVis        |
-                                  |   Correlation Engine      |
-                                  +---------------------------+
+```text
++-----------------------+         +-------------------------------+         +----------------------------+
+|   Public Visitor      | <=====> |   Streamlit Web UI            | <=====> |   PostgreSQL Database      |
+|   (Anonymous Browser) |   HTTP  |   (Port 8502/8504)            |   SQL   |   (DATABASE_URL)           |
++-----------------------+         +-------------------------------+         +----------------------------+
+                                                  ^                                       ^
++-----------------------+                         |                                       |
+|   REST API Client     | <=======================+                                       |
+|   (SIEM / Automation) |   HTTP (Port 8000)                                              |
++-----------------------+                                                                 |
+                                                                                          |
+                                  +-------------------------------+                       |
+                                  |   Feed Ingestion Worker       | ======================+
+                                  |   (python run.py worker)      |
+                                  +-------------------------------+
+                                                  |
+                                                  v
+                                  +-------------------------------+
+                                  |   abuse.ch ThreatFox / URLhaus|
+                                  |   (CC0 Threat Feeds via API)  |
+                                  +-------------------------------+
 ```
 
-### Core Architectural Characteristics:
-- **Zero Cloud Leakage**: Local-first processing ensures sensitive investigation targets are never leaked to third parties.
-- **Explainable Analytics**: Graph clustering and confidence scoring use fully transparent mathematical formulas without black-box machine learning dependencies.
-- **Fail-Fast Networking**: `run.py` validates TCP port availability on launch. If port 8501 is occupied, the application exits immediately with PID attribution and remediation guidance rather than silently hopping to other ports.
+### Architectural Principles:
+1. **Shared Database in Hosted Mode**:
+   - In `INTELGRAPH_APP_MODE=hosted`, a shared PostgreSQL instance configured via `DATABASE_URL` is mandatory.
+   - Per-session SQLite database files are strictly eliminated.
+   - If PostgreSQL is unreachable or unconfigured, the application fails closed with `DatabaseIsolationError`.
+2. **Dedicated Background Ingestion**:
+   - The UI and API do not perform long-running feed synchronizations during HTTP turns.
+   - Ingestion is executed by `python run.py worker` (or container `intelgraph-worker`).
+3. **Public/Private Segregation**:
+   - Public queries only match records where `is_public = 1 AND is_synthetic = 0 AND (revocation_status = 'active' OR revocation_status IS NULL)`.
 
 ---
 
 ## 3. Configuration & Environment Variables
 
-IntelGraph reads configuration from environment variables (prefixed with `INTELGRAPH_` or standard cloud variables) and `.env` files.
-
 | Variable | Type | Default | Description |
 | :--- | :---: | :---: | :--- |
-| `PORT` | Integer | `8501` | TCP port for Streamlit server. Overridden by CLI `--port`. |
-| `HOST` | String | `127.0.0.1` | Network interface to bind. Overridden by CLI `--host`. |
-| `INTELGRAPH_APP_MODE` | String | `local` | Operation mode: `local` (persistent db) or `hosted` (session isolated). |
-| `INTELGRAPH_LOG_LEVEL` | String | `INFO` | Logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
-| `INTELGRAPH_AGING_ACTIVE_DAYS` | Integer | `14` | Observational recency window for active status. |
-| `INTELGRAPH_AGING_STALE_DAYS` | Integer | `60` | Threshold beyond which indicators transition to stale. |
-| `INTELGRAPH_WEIGHT_RELIABILITY` | Float | `0.35` | Scoring model weight: Admiralty Source Reliability. |
-| `INTELGRAPH_WEIGHT_CORROBORATION`| Float | `0.25` | Scoring model weight: Multi-source corroboration boost. |
-| `INTELGRAPH_WEIGHT_RECENCY` | Float | `0.25` | Scoring model weight: Temporal observation decay. |
-| `INTELGRAPH_WEIGHT_COMPLETENESS` | Float | `0.15` | Scoring model weight: Forensic evidence completeness. |
-| `INTELGRAPH_OTX_API_KEY` | String | `None` | (Optional) AlienVault OTX API key for passive enrichment. |
+| `PORT` | Integer | `8502` | TCP port for Streamlit web server. |
+| `HOST` | String | `0.0.0.0` | Network interface to bind. |
+| `INTELGRAPH_APP_MODE` | String | `local` | `local` (SQLite or PostgreSQL) or `hosted` (shared PostgreSQL required). |
+| `INTELGRAPH_DATABASE_URL` | String | `None` | PostgreSQL connection URL (e.g. `postgresql+psycopg://user:pass@host:5432/db`). |
+| `INTELGRAPH_AUTH_ENABLED` | Boolean | `false` | Enable genuine OIDC single sign-on authentication. |
+| `INTELGRAPH_OIDC_ISSUER` | String | `None` | OIDC issuer URL (e.g. `https://auth.corp.internal`). |
+| `INTELGRAPH_OIDC_JWKS_URI` | String | `None` | OIDC JWKS URI for cryptographic token signature verification. |
+| `INTELGRAPH_OIDC_AUDIENCE` | String | `None` | Expected audience claim for JWT verification. |
+| `INTELGRAPH_THREATFOX_API_KEY`| String | `None` | (Optional) abuse.ch ThreatFox API key for high-frequency pulls. |
+| `INTELGRAPH_URLHAUS_API_KEY` | String | `None` | (Optional) abuse.ch URLhaus API key. |
+| `INTELGRAPH_PROVIDER_TIMEOUT_SECONDS` | Float | `10.0` | Timeout in seconds for upstream threat feed API calls. |
+| `INTELGRAPH_SYNC_INTERVAL_HOURS` | Integer | `6` | Base interval between automated feed collection cycles. |
 
 ---
 
-## 4. Private Hosted Deployment Instructions
+## 4. Docker Compose Staging Deployment
 
-When deploying to a private server or team staging environment:
-
-### Step 1: Environment Setup
 ```bash
-git clone https://github.com/omawachat07/IntelGraph.git
-cd IntelGraph
-python -m venv .venv
-source .venv/bin/activate  # On Linux/macOS
-pip install -e .
+# 1. Build and start services (UI, API, and Ingestion Worker)
+docker compose up -d
+
+# 2. Check service logs
+docker compose logs -f intelgraph-worker
+
+# 3. Verify health
+docker compose exec intelgraph-ui python run.py health
 ```
 
-### Step 2: Reverse Proxy Integration (Nginx Example)
-Always terminate SSL and gate access behind an authenticated reverse proxy:
+---
 
-```nginx
-server {
-    listen 443 ssl http2;
-    server_name intelgraph.internal.company.com;
+## 5. System Health Check
 
-    ssl_certificate /etc/ssl/certs/intelgraph.crt;
-    ssl_certificate_key /etc/ssl/private/intelgraph.key;
-
-    # Basic Auth or Corporate SSO Header Validation
-    auth_basic "IntelGraph Internal Investigation Workbench";
-    auth_basic_user_file /etc/nginx/.htpasswd;
-
-    location / {
-        proxy_pass http://127.0.0.1:8501;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 86400;
-    }
-}
+```bash
+python run.py health
 ```
-
-### Step 3: Service Daemonization (systemd Example)
-```ini
-[Unit]
-Description=IntelGraph Threat Intelligence Workbench
-After=network.target
-
-[Service]
-Type=simple
-User=intelgraph
-WorkingDirectory=/opt/IntelGraph
-ExecStart=/opt/IntelGraph/.venv/bin/python run.py dashboard --host 127.0.0.1 --port 8501
-Restart=always
-RestartSec=5
-Environment=INTELGRAPH_APP_MODE=local
-Environment=PORT=8501
-
-[Install]
-WantedBy=multi-user.target
+Expected output:
+```text
+Status: healthy
+  database_connected: True
+  app_mode: local
+  storage_accessible: True
 ```

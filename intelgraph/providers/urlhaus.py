@@ -50,16 +50,27 @@ class URLhausCollector:
                 timeout=self.timeout,
             )
             if response.status_code == 200:
-                data = response.json()
+                try:
+                    data = response.json()
+                except Exception as je:
+                    logger.error(f"Failed to decode URLhaus response JSON: {je}")
+                    return []
+
                 if data.get("query_status") == "ok":
                     return data.get("urls", [])
+                elif data.get("query_status") == "no_results":
+                    return []
                 else:
                     logger.warning(f"URLhaus returned unexpected query status: {data.get('query_status')}")
                     return []
+            elif response.status_code == 429:
+                logger.warning("URLhaus API rate limit exceeded (HTTP 429).")
+                raise RuntimeError("URLhaus API rate limit exceeded (HTTP 429)")
+            elif response.status_code == 401:
+                logger.error("URLhaus authentication failed (HTTP 401). Check Auth-Key.")
+                raise RuntimeError("URLhaus authentication failed (HTTP 401)")
             else:
                 msg = f"URLhaus API returned HTTP status {response.status_code}"
-                if response.status_code == 401:
-                    msg += " (Authentication key required)"
                 logger.error(msg)
                 raise RuntimeError(msg)
         except Exception as e:
@@ -69,23 +80,33 @@ class URLhausCollector:
     def parse_records(self, raw_items: list[dict[str, Any]]) -> list[IndicatorRecord]:
         """
         Normalize URLhaus items into verified IntelGraph IndicatorRecord entities.
-        Extracts both URL indicator and its associated domain/host observable for correlation.
+        Extracts both the malicious URL observable and its associated hosting domain/IP.
+        """
+        indicators, _ = self.parse_records_with_relationships(raw_items)
+        return indicators
+
+    def parse_records_with_relationships(
+        self, raw_items: list[dict[str, Any]]
+    ) -> tuple[list[IndicatorRecord], list[dict[str, Any]]]:
+        """
+        Extract both URL observables and hosting domain/IP observables,
+        generating 'hosted-on' relational correlation structures.
         """
         indicators: list[IndicatorRecord] = []
+        relationships: list[dict[str, Any]] = []
 
         for item in raw_items:
             raw_url = item.get("url", "")
             if not raw_url:
                 continue
 
-            # Ingest domain/host extracted from the URL
             parsed = urlparse(raw_url)
             host = parsed.hostname
             if not host:
                 continue
 
-            is_valid, normalized_host, ioc_type, _ = detect_and_normalize_ioc(host)
-            if not is_valid or not normalized_host or not ioc_type:
+            is_valid_host, normalized_host, host_type, _ = detect_and_normalize_ioc(host)
+            if not is_valid_host or not normalized_host or not host_type:
                 continue
 
             date_str = item.get("date_added")
@@ -104,18 +125,14 @@ class URLhausCollector:
                 if isinstance(raw_tags, list):
                     tags.extend([t.lower().strip() for t in raw_tags if isinstance(t, str)])
 
-            evidence_desc = (
-                f"Malware host serving payload via URL: {raw_url} (Threat: {threat_type}, Sensor status: {url_status})"
-            )
-
-            obs = Observation(
+            obs_host = Observation(
                 source_name=self.SOURCE_NAME,
                 source_ref=f"URLhaus ID: {item.get('id', 'N/A')}",
                 source_reliability=0.80,
                 observed_time=obs_time,
                 raw_observed_time=date_str,
                 ingested_at=utc_now(),
-                evidence_description=evidence_desc,
+                evidence_description=f"Malware distribution host for payload URL: {raw_url} (Threat: {threat_type}, Sensor status: {url_status})",
                 raw_payload=json.dumps(item),
                 is_synthetic=False,
                 is_public=True,
@@ -123,10 +140,10 @@ class URLhausCollector:
                 data_classification="TLP:CLEAR",
             )
 
-            ind = IndicatorRecord(
+            host_ind = IndicatorRecord(
                 raw_value=host,
                 normalized_value=normalized_host,
-                type=ioc_type,
+                type=host_type,
                 first_seen=obs_time,
                 last_seen=obs_time,
                 confidence_score=75.0,
@@ -134,8 +151,55 @@ class URLhausCollector:
                 is_synthetic=False,
                 is_public=True,
                 provider_id=self.PROVIDER_ID,
-                observations=[obs],
+                observations=[obs_host],
             )
-            indicators.append(ind)
+            indicators.append(host_ind)
 
-        return indicators
+            # Ingest URL observable
+            is_valid_url, normalized_url, url_type, _ = detect_and_normalize_ioc(raw_url)
+            if is_valid_url and normalized_url and url_type:
+                obs_url = Observation(
+                    source_name=self.SOURCE_NAME,
+                    source_ref=f"URLhaus ID: {item.get('id', 'N/A')}",
+                    source_reliability=0.80,
+                    observed_time=obs_time,
+                    raw_observed_time=date_str,
+                    ingested_at=utc_now(),
+                    evidence_description=f"Active malware delivery URL (Threat: {threat_type}, Status: {url_status})",
+                    raw_payload=json.dumps(item),
+                    is_synthetic=False,
+                    is_public=True,
+                    provider_id=self.PROVIDER_ID,
+                    data_classification="TLP:CLEAR",
+                )
+
+                url_ind = IndicatorRecord(
+                    raw_value=raw_url,
+                    normalized_value=normalized_url,
+                    type=url_type,
+                    first_seen=obs_time,
+                    last_seen=obs_time,
+                    confidence_score=75.0,
+                    tags=list(set(tags)),
+                    is_synthetic=False,
+                    is_public=True,
+                    provider_id=self.PROVIDER_ID,
+                    observations=[obs_url],
+                )
+                indicators.append(url_ind)
+
+                relationships.append(
+                    {
+                        "source_value": normalized_url,
+                        "source_type": url_type.value,
+                        "target_value": normalized_host,
+                        "target_type": host_type.value,
+                        "relationship_type": "hosted-on",
+                        "association_class": "DIRECT_EVIDENCE",
+                        "description": f"URL is hosted on infrastructure {normalized_host}",
+                        "confidence": 80.0,
+                        "source_ref": f"URLhaus ID: {item.get('id', 'N/A')}",
+                    }
+                )
+
+        return indicators, relationships

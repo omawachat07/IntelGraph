@@ -1,7 +1,7 @@
 # IntelGraph Design System & UI Specification (DESIGN.md)
 
 **Product**: IntelGraph — Public Threat Intelligence & Infrastructure Explorer  
-**Version**: 2.0.0 (Public Product Edition — M10)  
+**Version**: 2.1.0 (Public Product Cleanup & Hardening — M10.1)  
 **Status**: Authoritative Design System Specification  
 **Design References**:
 - [Floating UI](https://github.com/floating-ui/floating-ui) (Positioning, Stacking & Interaction Engineering)
@@ -15,10 +15,10 @@
 IntelGraph is an independent, public-facing **Threat Intelligence & Infrastructure Explorer**. It empowers security researchers, IT administrators, developers, SOC analysts, and learners to search indicators of compromise (IOCs), explore evidence-backed infrastructure graphs, trace source provenance, and understand observation confidence.
 
 ### Core Product Tenets
-1. **Universal Public Access**: Any visitor can search domains, IPv4, IPv6, URLs, and hashes without creating an account.
-2. **Forensic Integrity**: Sourced evidence is preserved honestly. Confirmed telemetry is visually and structurally distinguished from analytical hypotheses.
-3. **Absence of Proof is Not Proof of Absence**: Finding no indexed intelligence for an indicator must never be described as "safe" or "benign".
-4. **Data Privacy Isolation**: Private user uploads and saved items are strictly separated from the public intelligence corpus.
+1. **Universal Public Access**: Any visitor can search domains, IPv4, IPv6, URLs, and hashes without creating an account. When OIDC is not configured (`INTELGRAPH_AUTH_ENABLED=False`), all authentication UI is hidden and an informative `Public Anonymous Access` badge is displayed in the header.
+2. **Forensic Integrity**: Sourced evidence is preserved honestly. Confirmed telemetry is visually and structurally distinguished from analytical hypotheses. Test fixtures and synthetic data are strictly quarantined from public views.
+3. **Absence of Proof is Not Proof of Absence**: Finding no indexed intelligence for an indicator must never be described as "safe" or "benign". An explicit caveat banner is displayed on unindexed queries.
+4. **Data Privacy Isolation**: Private user uploads and saved items are strictly separated from the public intelligence corpus. Per-session SQLite files are eliminated in hosted mode in favor of an authoritative shared PostgreSQL database failing closed (`DatabaseIsolationError`).
 5. **No AI Sci-Fi Slop**: Restrained, dark graphite engineering aesthetic without glowing neon borders, fake live telemetry counters, or terminal clutter.
 
 ---
@@ -198,6 +198,7 @@ Adheres to an 8-point harmonic grid (with 4-point micro-adjustments):
 - **Domain**: Dot shape, Sky Blue (`#38BDF8`).
 - **IPv4**: Diamond shape, Electric Mint (`#00E5A3`).
 - **IPv6**: Triangle shape, Indigo (`#818CF8`).
+- **URL**: Triangle-down shape, Purple (`#C084FC`).
 - **Hashes**: Square shape, Amber (`#E5A83B`).
 
 ### Edge Association Classes
@@ -205,6 +206,12 @@ Adheres to an 8-point harmonic grid (with 4-point micro-adjustments):
 2. **Corroborated (`CORROBORATED`)**: Solid Sky Blue (`#38BDF8`), width `2.0px`.
 3. **Analytical Hypothesis (`ANALYTICAL_HYPOTHESIS`)**: Dashed Amber (`#E5A83B`, dash `6,4`), width `1.6px`.
 4. **Legacy Unverified (`LEGACY_UNVERIFIED`)**: Dotted Slate (`#656D84`, dash `2,4`), width `1.0px`.
+
+### Canvas Geometry & Physics Stabilization (M10.1)
+- **Canvas Height**: Fixed at `680px` for optimal vertical clearance above fold.
+- **Physics Layout**: Bounded force-atlas model (`gravitationalConstant: -140`, `springLength: 200`, `centralGravity: 0.15`, `damping: 0.09`).
+- **Viewport Auto-Fit**: PyVis calls `fit()` upon network stabilization.
+- **Sanitization**: All node labels and tooltip attributes escaped via `html.escape()` preventing XSS.
 
 ---
 
@@ -253,6 +260,11 @@ Adheres to an 8-point harmonic grid (with 4-point micro-adjustments):
 
 - Never display blank space or broken containers.
 - Form: Centered icon, concise heading, explanation, and clear primary CTA button.
+- **Honest Empty State Specifications (M10.1)**:
+  - *Corpus Empty State*: When the public corpus has 0 verified records indexed, display: `"No verified public indicators indexed yet. Synchronization runs automatically via the background worker daemon."`
+  - *Lookup Empty State*: When a query returns 0 records: `"No public threat intelligence recorded for [query]. The absence of recorded intelligence does not guarantee an indicator is benign or safe."`
+  - *Relationship Graph Empty State*: When no graph relationships exist: `"No related infrastructure records found in the public corpus. Search an indicator above or inspect active feeds."`
+  - *STIX Export Empty State*: When 0 indicators match export filter: `"No public indicators match the selected criteria for export."`
 
 ---
 

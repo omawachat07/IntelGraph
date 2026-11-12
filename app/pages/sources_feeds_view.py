@@ -64,11 +64,23 @@ def render_sources_feeds_page():
 
     for prov in providers:
         with st.container(border=True, key=f"prov-card-{prov.provider_id}"):
-            status_cls = (
-                "ig-badge-active"
-                if prov.sync_status == "success"
-                else ("ig-badge-stale" if prov.sync_status == "failed" else "ig-badge-domain")
-            )
+            s = (prov.sync_status or "never_run").lower()
+            if s in ("success", "completed", "ok"):
+                status_cls = "ig-badge-active"
+                status_text = "SYNCHRONIZED"
+            elif s in ("failed", "error"):
+                status_cls = "ig-badge-stale"
+                status_text = "SYNC FAILED"
+            elif s in ("running", "syncing"):
+                status_cls = "ig-badge-domain"
+                status_text = "SYNCING"
+            elif s in ("delayed", "stale"):
+                status_cls = "ig-badge-aging"
+                status_text = "DELAYED"
+            else:
+                status_cls = "ig-badge-hash"
+                status_text = "NEVER RUN"
+
             redist_badge = (
                 '<span class="ig-badge ig-badge-active">Redistribution Permitted (CC0)</span>'
                 if prov.redistribution_permitted
@@ -89,7 +101,7 @@ def render_sources_feeds_page():
                         <div style="font-size: 0.84rem; color: #9BA3B8; margin-top: 2px;">{prov.description}</div>
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center;">
-                        <span class="ig-badge {status_cls}">{prov.sync_status.upper()}</span>
+                        <span class="ig-badge {status_cls}">{status_text}</span>
                         {redist_badge}
                     </div>
                 </div>

@@ -6,7 +6,6 @@ and bundle downloads within a dark graphite research workbench aesthetic.
 
 import streamlit as st
 
-from intelgraph.config import config
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.stix.exporter import stix_exporter
 from intelgraph.stix.validator import stix_validator
@@ -41,9 +40,10 @@ def render_stix_export_page():
             st.markdown(
                 """
                 <div style="text-align: center; padding: 32px 16px;">
-                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Indicators Available for STIX Export</h3>
-                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 20px auto; font-size: 0.90rem;">
-                        Ingest threat indicators from CSV or JSON feeds to generate standardized OASIS STIX 2.1 bundles.
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Public Indicators Available for STIX Export</h3>
+                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
+                        Public indicators will appear here as scheduled threat feeds synchronize.
+                        Synthetic demonstration records and RFC documentation indicators are strictly excluded from public STIX 2.1 bundles.
                     </p>
                 </div>
                 """,
@@ -51,8 +51,10 @@ def render_stix_export_page():
             )
             col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
             with col_btn:
-                if st.button("Go to Import Intelligence", type="primary", use_container_width=True):
-                    st.session_state["nav_page"] = "Import Intelligence"
+                if st.button(
+                    "Search Threat Indicators", type="primary", use_container_width=True, key="stix_goto_search"
+                ):
+                    st.session_state["nav_page"] = "Threat Lookup"
                     st.rerun()
         return
 
@@ -62,7 +64,7 @@ def render_stix_export_page():
 
         c1, c2, c3 = st.columns([1.5, 1.2, 1.2])
         with c1:
-            type_options = ["All Types"] + ["domain", "ipv4", "ipv6", "md5", "sha1", "sha256"]
+            type_options = ["All Types"] + ["domain", "ipv4", "ipv6", "url", "md5", "sha1", "sha256"]
             chosen_type = st.selectbox("Filter Indicator Type", type_options)
 
         with c2:
@@ -141,26 +143,3 @@ def render_stix_export_page():
                     bundle_text[:2500] + ("\n... [truncated for display]" if len(bundle_text) > 2500 else ""),
                     language="json",
                 )
-
-    # Previous Generated Exports in data/exports/
-    exports_dir = config.exports_dir
-    if exports_dir.exists():
-        export_files = list(exports_dir.glob("*.json"))
-        if export_files:
-            with st.container(border=True, key="stix-history-card"):
-                st.subheader("Previous Generated STIX Exports")
-                for f in sorted(export_files, key=lambda x: x.stat().st_mtime, reverse=True)[:5]:
-                    col_name, col_btn = st.columns([3, 1])
-                    with col_name:
-                        st.markdown(
-                            f"<span style='font-size: 0.88rem;'><code class='ig-mono'>{f.name}</code> ({f.stat().st_size / 1024:.1f} KB)</span>",
-                            unsafe_allow_html=True,
-                        )
-                    with col_btn:
-                        st.download_button(
-                            label="Download",
-                            data=f.read_text(encoding="utf-8"),
-                            file_name=f.name,
-                            mime="application/json",
-                            key=f"dl_{f.name}",
-                        )

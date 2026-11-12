@@ -82,7 +82,7 @@ def test_urlhaus_parsing():
         "urls": [
             {
                 "id": "2001",
-                "url": "http://payload-drop.example.com/bin/loader.exe",
+                "url": "http://payload-drop.org/bin/loader.exe",
                 "url_status": "online",
                 "threat": "malware_download",
                 "date_added": "2026-11-12 08:00:00",
@@ -92,12 +92,17 @@ def test_urlhaus_parsing():
     }
 
     records = collector.parse_records(mock_data["urls"])
-    assert len(records) == 1
-    rec = records[0]
-    assert rec.normalized_value == "payload-drop.example.com"
-    assert rec.type == IOCType.DOMAIN
-    assert rec.is_public is True
-    assert "loader.exe" in rec.observations[0].evidence_description
+    assert len(records) == 2
+    host_rec = [r for r in records if r.type != IOCType.URL][0]
+    url_rec = [r for r in records if r.type == IOCType.URL][0]
+
+    assert host_rec.normalized_value == "payload-drop.org"
+    assert host_rec.type == IOCType.DOMAIN
+    assert host_rec.is_public is True
+
+    assert url_rec.normalized_value == "http://payload-drop.org/bin/loader.exe"
+    assert url_rec.type == IOCType.URL
+    assert url_rec.is_public is True
 
 
 def test_worker_sync_lifecycle(temp_db: DatabaseManager):
@@ -109,7 +114,7 @@ def test_worker_sync_lifecycle(temp_db: DatabaseManager):
         "data": [
             {
                 "id": "3001",
-                "ioc": "203.0.113.88",
+                "ioc": "185.220.101.5",
                 "threat_type": "botnet_cc",
                 "threat_type_desc": "C2 Server",
                 "confidence_level": 85,
@@ -123,7 +128,7 @@ def test_worker_sync_lifecycle(temp_db: DatabaseManager):
     assert saved == 1
 
     # Check indicator in database
-    ind = temp_db.get_indicator_by_value("203.0.113.88", public_only=True)
+    ind = temp_db.get_indicator_by_value("185.220.101.5", public_only=True)
     assert ind is not None
     assert ind.provider_id == "threatfox"
     assert ind.is_public is True

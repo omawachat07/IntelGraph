@@ -16,6 +16,7 @@ from typing import Any
 from intelgraph.config import config
 from intelgraph.database.migrations import apply_schema_migrations
 from intelgraph.database.schema import SCHEMA_SQL
+from intelgraph.indicators.eligibility import is_indicator_eligible_for_public_corpus
 from intelgraph.indicators.models import (
     IndicatorRecord,
     IngestionSummary,
@@ -33,32 +34,164 @@ class DatabaseIsolationError(RuntimeError):
     pass
 
 
-class DatabaseManager:
-    """Manages SQLite connection pooling, migrations, and parameterized operations."""
+class DBRow:
+    """Universal row wrapper providing both column name and numeric index access."""
 
-    def __init__(self, db_path: str | Path | None = None):
-        self.db_path = Path(db_path) if db_path else config.db_path
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, cols: list[str], vals: tuple[Any, ...]):
+        self._d = dict(zip(cols, vals))
+        self._t = tuple(vals)
+
+    def __getitem__(self, item: Any) -> Any:
+        if isinstance(item, int):
+            return self._t[item]
+        return self._d[item]
+
+    def keys(self) -> Any:
+        return self._d.keys()
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._d.get(key, default)
+
+    def __iter__(self) -> Any:
+        return iter(self._t)
+
+    def __len__(self) -> int:
+        return len(self._t)
+
+
+class PostgresCursorWrapper:
+    """Translates '?' parameter syntax to '%s' and wraps rows in DBRow."""
+
+    def __init__(self, cursor: Any):
+        self._cursor = cursor
+
+    def execute(self, sql: str, params: Any = None) -> Any:
+        pg_sql = sql.replace("?", "%s")
+        if params is not None:
+            return self._cursor.execute(pg_sql, params)
+        return self._cursor.execute(pg_sql)
+
+    def executescript(self, script: str) -> None:
+        self._cursor.execute(script)
+
+    def fetchone(self) -> Any:
+        row = self._cursor.fetchone()
+        if row is None:
+            return None
+        if self._cursor.description:
+            cols = [desc[0] for desc in self._cursor.description]
+            return DBRow(cols, row)
+        return row
+
+    def fetchall(self) -> list[Any]:
+        rows = self._cursor.fetchall()
+        if not rows:
+            return []
+        if self._cursor.description:
+            cols = [desc[0] for desc in self._cursor.description]
+            return [DBRow(cols, r) for r in rows]
+        return rows
+
+    @property
+    def rowcount(self) -> int:
+        return self._cursor.rowcount
+
+
+class PostgresConnectionWrapper:
+    """Wraps DBAPI connection from SQLAlchemy to provide standard cursor and commit interface."""
+
+    def __init__(self, raw_conn: Any):
+        self._conn = raw_conn
+
+    def cursor(self) -> PostgresCursorWrapper:
+        return PostgresCursorWrapper(self._conn.cursor())
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+class DatabaseManager:
+    """Manages SQLite & PostgreSQL connection pooling, migrations, and parameterized operations."""
+
+    def __init__(self, db_path: str | Path | None = None, database_url: str | None = None):
+        self.engine: Any = None
+        self.database_url = database_url or (config.database_url if config.app_mode == "hosted" else None)
+        if self.database_url and (
+            self.database_url.startswith("postgresql") or self.database_url.startswith("postgres")
+        ):
+            self.is_postgres = True
+            db_url = self.database_url
+            if db_url.startswith("postgres://"):
+                db_url = "postgresql+psycopg://" + db_url[len("postgres://") :]
+            elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+"):
+                db_url = "postgresql+psycopg://" + db_url[len("postgresql://") :]
+
+            import sqlalchemy
+
+            self.engine = sqlalchemy.create_engine(
+                db_url,
+                pool_pre_ping=True,
+                pool_size=5,
+                max_overflow=10,
+                connect_args={"connect_timeout": 3},
+            )
+            self.db_path = None
+        else:
+            self.is_postgres = False
+            self.db_path = Path(db_path) if db_path else config.db_path
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+
         self.init_db()
 
     @contextmanager
-    def get_connection(self) -> Generator[sqlite3.Connection, None, None]:
-        """Create a new SQLite connection with foreign key enforcement and guaranteed close."""
-        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON;")
-        try:
-            yield conn
-        finally:
-            conn.close()
+    def get_connection(self) -> Generator[Any, None, None]:
+        """Create database connection with foreign key enforcement and guaranteed close."""
+        if self.is_postgres:
+            raw_conn = self.engine.raw_connection()
+            wrapper = PostgresConnectionWrapper(raw_conn)
+            try:
+                yield wrapper
+            finally:
+                wrapper.close()
+        else:
+            conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON;")
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+    def ping(self) -> bool:
+        """Verify database connectivity."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT 1")
+            return bool(cursor.fetchone())
 
     def init_db(self) -> None:
         """Initialize schema and execute safe migrations."""
-        with self.get_connection() as conn:
-            conn.executescript(SCHEMA_SQL)
-            self._run_migrations(conn)
-            apply_schema_migrations(conn)
-            conn.commit()
+        if self.is_postgres:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                statements = [stmt.strip() for stmt in SCHEMA_SQL.split(";") if stmt.strip()]
+                for stmt in statements:
+                    if stmt.upper().startswith("PRAGMA"):
+                        continue
+                    cursor.execute(stmt)
+                conn.commit()
+        else:
+            with self.get_connection() as conn:
+                conn.executescript(SCHEMA_SQL)
+                self._run_migrations(conn)
+                apply_schema_migrations(conn)
+                conn.commit()
 
     def _run_migrations(self, conn: sqlite3.Connection) -> None:
         """Execute non-destructive schema migrations preserving historical data."""
@@ -434,7 +567,7 @@ class DatabaseManager:
                 params.append(ioc_type.value)
 
             if public_only:
-                query += " AND is_public = 1"
+                query += " AND is_public = 1 AND is_synthetic = 0 AND (revocation_status = 'active' OR revocation_status IS NULL)"
             elif owner_id:
                 query += " AND (owner_id = ? OR is_public = 1)"
                 params.append(owner_id)
@@ -443,7 +576,13 @@ class DatabaseManager:
             row = cursor.fetchone()
             if not row:
                 return None
-            return self.get_indicator_by_id(row["id"])
+            ind = self.get_indicator_by_id(row["id"])
+            if ind and public_only:
+                is_eligible, _ = is_indicator_eligible_for_public_corpus(ind)
+                if not is_eligible:
+                    return None
+                ind.observations = [obs for obs in ind.observations if obs.is_public and not obs.is_synthetic]
+            return ind
 
     def get_observations_for_indicator(self, indicator_id: str) -> list[Observation]:
         """Fetch all observations for a given indicator ordered by recency."""
@@ -512,11 +651,11 @@ class DatabaseManager:
             query = "SELECT id FROM indicators WHERE 1=1"
             params: list[Any] = []
 
-            if not include_synthetic:
+            if not include_synthetic or public_only:
                 query += " AND is_synthetic = 0"
 
             if public_only:
-                query += " AND is_public = 1"
+                query += " AND is_public = 1 AND (revocation_status = 'active' OR revocation_status IS NULL)"
             elif owner_id:
                 query += " AND (owner_id = ? OR is_public = 1)"
                 params.append(owner_id)
@@ -544,6 +683,11 @@ class DatabaseManager:
             for r in rows:
                 ind = self.get_indicator_by_id(r["id"])
                 if ind:
+                    if public_only:
+                        is_eligible, _ = is_indicator_eligible_for_public_corpus(ind)
+                        if not is_eligible:
+                            continue
+                        ind.observations = [obs for obs in ind.observations if obs.is_public and not obs.is_synthetic]
                     indicators.append(ind)
             return indicators
 
@@ -558,15 +702,18 @@ class DatabaseManager:
             cursor = conn.cursor()
             query = "SELECT COUNT(*) FROM indicators WHERE 1=1"
             params: list[Any] = []
-            if not include_synthetic:
+            if not include_synthetic or public_only:
                 query += " AND is_synthetic = 0"
             if public_only:
-                query += " AND is_public = 1"
+                query += " AND is_public = 1 AND (revocation_status = 'active' OR revocation_status IS NULL)"
             elif owner_id:
                 query += " AND (owner_id = ? OR is_public = 1)"
                 params.append(owner_id)
             cursor.execute(query, params)
-            return cursor.fetchone()[0]
+            row = cursor.fetchone()
+            if row is None:
+                return 0
+            return row[0]
 
     def delete_indicator(self, indicator_id: str, owner_id: str | None = None) -> bool:
         """Delete an indicator and cascade its observations and relationships (enforces ownership if specified)."""
@@ -682,10 +829,16 @@ class DatabaseManager:
                 WHERE 1=1
             """
             params: list[Any] = []
-            if not include_synthetic:
+            if not include_synthetic or public_only:
                 query += " AND r.is_synthetic = 0"
             if public_only:
-                query += " AND r.is_public = 1"
+                query += """
+                    AND r.is_public = 1
+                    AND s.is_public = 1 AND s.is_synthetic = 0
+                    AND t.is_public = 1 AND t.is_synthetic = 0
+                    AND (s.revocation_status = 'active' OR s.revocation_status IS NULL)
+                    AND (t.revocation_status = 'active' OR t.revocation_status IS NULL)
+                """
             elif owner_id:
                 query += " AND (r.owner_id = ? OR r.is_public = 1)"
                 params.append(owner_id)
@@ -698,7 +851,38 @@ class DatabaseManager:
             query += " ORDER BY r.created_at DESC"
             cursor.execute(query, params)
             rows = cursor.fetchall()
-            return [dict(r) for r in rows]
+            results = [dict(r) for r in rows]
+
+            if public_only:
+                from intelgraph.indicators.eligibility import (
+                    is_special_purpose_domain,
+                    is_special_purpose_ip,
+                    is_special_purpose_url,
+                )
+
+                filtered: list[dict[str, Any]] = []
+                for rel in results:
+                    s_val = rel.get("source_value", "")
+                    s_type = rel.get("source_type", "")
+                    t_val = rel.get("target_value", "")
+                    t_type = rel.get("target_type", "")
+
+                    disqualified = False
+                    for val, typ in [(s_val, s_type), (t_val, t_type)]:
+                        if typ in ("ipv4", "ipv6") and is_special_purpose_ip(val):
+                            disqualified = True
+                            break
+                        if typ == "domain" and is_special_purpose_domain(val):
+                            disqualified = True
+                            break
+                        if typ == "url" and is_special_purpose_url(val):
+                            disqualified = True
+                            break
+                    if not disqualified:
+                        filtered.append(rel)
+                return filtered
+
+            return results
 
     # --- User Management & Private Watchlists ---
 
@@ -805,17 +989,23 @@ class DatabaseManager:
             cursor = conn.cursor()
             now_str = utc_now().isoformat()
             next_str = next_run.isoformat() if next_run else None
+            is_success = status.lower() in ("success", "completed", "ok")
+            last_success_str = now_str if is_success else None
 
             cursor.execute(
                 """
                 INSERT INTO feed_sync_status (
-                    provider_id, provider_name, last_sync_timestamp, last_sync_status,
+                    provider_id, provider_name, last_sync_timestamp, last_successful_sync_timestamp,
+                    last_sync_status, last_attempt_timestamp, last_attempt_status,
                     last_error_message, total_indicators_ingested, last_batch_count,
                     next_scheduled_run, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(provider_id) DO UPDATE SET
                     last_sync_timestamp = excluded.last_sync_timestamp,
+                    last_successful_sync_timestamp = COALESCE(excluded.last_successful_sync_timestamp, feed_sync_status.last_successful_sync_timestamp),
                     last_sync_status = excluded.last_sync_status,
+                    last_attempt_timestamp = excluded.last_attempt_timestamp,
+                    last_attempt_status = excluded.last_attempt_status,
                     last_error_message = excluded.last_error_message,
                     total_indicators_ingested = feed_sync_status.total_indicators_ingested + excluded.last_batch_count,
                     last_batch_count = excluded.last_batch_count,
@@ -825,6 +1015,9 @@ class DatabaseManager:
                 (
                     provider_id,
                     provider_name,
+                    now_str,
+                    last_success_str,
+                    status,
                     now_str,
                     status,
                     error_message,
@@ -904,28 +1097,34 @@ class DatabaseManager:
 
 # Global database instance
 db_manager = DatabaseManager()
+_hosted_db_manager: DatabaseManager | None = None
 
 
 def get_active_db_manager() -> DatabaseManager:
     """
     Retrieve active DatabaseManager instance.
-    In 'hosted' mode, enforces strict tenant/session isolation and FAILS CLOSED
-    if isolation cannot be established (never falling back to shared database).
-    In 'local' mode, returns the persistent global db_manager.
+    In 'hosted' mode, requires an authoritative shared PostgreSQL database via DATABASE_URL
+    and FAILS CLOSED (raises DatabaseIsolationError) if DATABASE_URL is missing or unreachable.
+    Per-session SQLite databases are strictly eliminated.
+    In 'local' mode, returns the persistent db_manager (local SQLite or configured DATABASE_URL).
     """
     if config.app_mode == "hosted":
+        if not config.database_url or not (
+            config.database_url.startswith("postgresql") or config.database_url.startswith("postgres")
+        ):
+            logger.error("Hosted mode requires PostgreSQL DATABASE_URL. Failing closed.")
+            raise DatabaseIsolationError(
+                "Hosted mode requires a configured shared PostgreSQL database via DATABASE_URL. "
+                "Per-session SQLite databases are strictly prohibited."
+            )
         try:
-            import streamlit as st
-
-            if "session_db_manager" not in st.session_state:
-                session_id = str(uuid.uuid4())[:12]
-                config.sessions_dir.mkdir(parents=True, exist_ok=True)
-                sess_path = config.sessions_dir / f"session_{session_id}.db"
-                mgr = DatabaseManager(db_path=sess_path)
-                mgr.init_db()
-                st.session_state["session_db_manager"] = mgr
-            return st.session_state["session_db_manager"]
+            global _hosted_db_manager
+            if _hosted_db_manager is None:
+                _hosted_db_manager = DatabaseManager(database_url=config.database_url)
+            _hosted_db_manager.ping()
+            return _hosted_db_manager
         except Exception as e:
-            logger.error("Failed to initialize isolated hosted database session; failing closed.", exc_info=True)
-            raise DatabaseIsolationError("Secure isolated database session unavailable. Access denied.") from e
+            logger.error("Failed to connect to hosted shared PostgreSQL database; failing closed.", exc_info=True)
+            raise DatabaseIsolationError("Shared hosted database unreachable. Access denied.") from e
+
     return db_manager

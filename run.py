@@ -156,6 +156,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sync_parser.add_argument("--force", action="store_true", help="Force sync even if not yet due")
 
+    worker_parser = subparsers.add_parser("worker", help="Run background ingestion scheduler daemon")
+    worker_parser.add_argument(
+        "--interval",
+        type=int,
+        default=60,
+        help="Scheduler polling interval in seconds (default: 60)",
+    )
+
     return parser
 
 
@@ -168,6 +176,11 @@ def main() -> None:
         print(f"Status: {report['status']}")
         for k, v in report["details"].items():
             print(f"  {k}: {v}")
+    elif args.command == "worker":
+        from intelgraph.ingestion.worker import run_scheduler_loop
+
+        print(f"Starting IntelGraph ingestion scheduler (poll interval: {args.interval}s)...")
+        run_scheduler_loop(poll_interval_seconds=args.interval)
     elif args.command == "sync":
         from intelgraph.ingestion.worker import feed_worker
 

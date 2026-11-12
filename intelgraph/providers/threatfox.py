@@ -39,7 +39,7 @@ class ThreatFoxCollector:
             "User-Agent": f"IntelGraph-Threat-Collector/{config.app_version}",
         }
         if self.api_key:
-            headers["API-KEY"] = self.api_key.strip()
+            headers["Auth-Key"] = self.api_key.strip()
 
         payload: dict[str, Any] = {"query": "get_iocs", "days": max(1, min(days, 7))}
 
@@ -52,7 +52,12 @@ class ThreatFoxCollector:
                 timeout=self.timeout,
             )
             if response.status_code == 200:
-                data = response.json()
+                try:
+                    data = response.json()
+                except Exception as je:
+                    logger.error(f"Failed to decode ThreatFox response JSON: {je}")
+                    return []
+
                 if data.get("query_status") == "ok":
                     return data.get("data", [])
                 elif data.get("query_status") == "no_result":
@@ -61,10 +66,14 @@ class ThreatFoxCollector:
                 else:
                     logger.warning(f"ThreatFox returned unexpected query status: {data.get('query_status')}")
                     return []
+            elif response.status_code == 429:
+                logger.warning("ThreatFox API rate limit exceeded (HTTP 429). Backing off.")
+                raise RuntimeError("ThreatFox API rate limit exceeded (HTTP 429)")
+            elif response.status_code == 401:
+                logger.error("ThreatFox API rejected authentication (HTTP 401). Check Auth-Key.")
+                raise RuntimeError("ThreatFox authentication failed (HTTP 401)")
             else:
                 msg = f"ThreatFox API returned HTTP status {response.status_code}"
-                if response.status_code == 401:
-                    msg += " (Authentication key required)"
                 logger.error(msg)
                 raise RuntimeError(msg)
         except Exception as e:

@@ -112,14 +112,17 @@ def apply_schema_migrations(conn: sqlite3.Connection) -> None:
         """
     )
 
-    # 6. Provision 'feed_sync_status' table
+    # 6. Provision and update 'feed_sync_status' table
     cursor.execute(
         """
         CREATE TABLE IF NOT EXISTS feed_sync_status (
             provider_id TEXT PRIMARY KEY,
             provider_name TEXT NOT NULL,
             last_sync_timestamp TEXT,
+            last_successful_sync_timestamp TEXT,
             last_sync_status TEXT NOT NULL DEFAULT 'never_run',
+            last_attempt_timestamp TEXT,
+            last_attempt_status TEXT,
             last_error_message TEXT,
             total_indicators_ingested INTEGER NOT NULL DEFAULT 0,
             last_batch_count INTEGER NOT NULL DEFAULT 0,
@@ -128,6 +131,13 @@ def apply_schema_migrations(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    feed_cols = get_existing_columns(conn, "feed_sync_status")
+    if "last_successful_sync_timestamp" not in feed_cols:
+        cursor.execute("ALTER TABLE feed_sync_status ADD COLUMN last_successful_sync_timestamp TEXT")
+    if "last_attempt_timestamp" not in feed_cols:
+        cursor.execute("ALTER TABLE feed_sync_status ADD COLUMN last_attempt_timestamp TEXT")
+    if "last_attempt_status" not in feed_cols:
+        cursor.execute("ALTER TABLE feed_sync_status ADD COLUMN last_attempt_status TEXT")
 
     # 7. Create performance & security isolation indices
     indices = [

@@ -17,6 +17,7 @@ from app.pages.sources_feeds_view import render_sources_feeds_page
 from app.pages.stix_export_view import render_stix_export_page
 from app.pages.threat_intel_view import render_threat_intel_page
 from app.pages.threat_lookup_view import render_threat_lookup_page
+from intelgraph.config import config
 from intelgraph.database.repository import get_active_db_manager
 
 # Locate favicon
@@ -115,14 +116,17 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    # Active options list
+    # Active options list: Public routes always available
     nav_options = list(PUBLIC_NAV_OPTIONS)
-    if st.session_state["is_authenticated"]:
+    if config.auth_enabled and st.session_state["is_authenticated"]:
         nav_options.extend(ANALYST_NAV_OPTIONS)
 
     # Determine default index
     current_nav = st.session_state.get("nav_page", "Home")
-    selected_idx = nav_options.index(current_nav) if current_nav in nav_options else 0
+    if current_nav not in nav_options:
+        current_nav = "Home"
+        st.session_state["nav_page"] = "Home"
+    selected_idx = nav_options.index(current_nav)
 
     selected_page = st.radio(
         "Navigation",
@@ -136,10 +140,27 @@ with st.sidebar:
         st.session_state["nav_page"] = selected_page
         st.rerun()
 
-    # Sidebar Footer: Authentication & Workspace Mode
+    # Sidebar Footer: Honest Status Indicator
     st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
     with st.container(border=True, key="sidebar-auth-card"):
-        if not st.session_state["is_authenticated"]:
+        if not config.auth_enabled:
+            # Genuine public anonymous mode: No fake sign in or popovers
+            st.markdown(
+                """
+                <div style="font-size: 0.78rem; color: #9BA3B8;">
+                    <div style="font-weight: 600; color: #F0F3FA; margin-bottom: 2px;">
+                        <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #00E5A3; margin-right: 6px; vertical-align: middle;"></span>
+                        Public Intelligence Explorer
+                    </div>
+                    <div style="font-size: 0.72rem; color: #656D84; line-height: 1.4; margin-top: 4px;">
+                        Direct anonymous threat search, infrastructure correlation graph, and STIX 2.1 exports. No account required.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        elif not st.session_state["is_authenticated"]:
+            # Real OIDC configured: Display sign in link/trigger
             st.markdown(
                 """
                 <div style="font-size: 0.78rem; color: #9BA3B8;">
@@ -149,20 +170,8 @@ with st.sidebar:
                 """,
                 unsafe_allow_html=True,
             )
-            with st.popover("Analyst Sign In"):
-                st.markdown(
-                    "<h4 style='font-size: 0.90rem; color: #F0F3FA;'>Analyst Workspace</h4>", unsafe_allow_html=True
-                )
-                with st.form("sidebar_login_form", border=False):
-                    login_user = st.text_input("Username", key="sidebar_login_user")
-                    login_pass = st.text_input("Password", type="password", key="sidebar_login_pass")
-                    login_submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
-                    if login_submitted:
-                        if login_user.strip():
-                            st.session_state["is_authenticated"] = True
-                            st.session_state["authenticated_user"] = login_user.strip()
-                            st.session_state["nav_page"] = "My Intelligence"
-                            st.rerun()
+            if st.button("OIDC SSO Sign In", use_container_width=True, key="sidebar_oidc_signin"):
+                st.info("Redirecting to configured corporate identity provider...")
         else:
             username = st.session_state["authenticated_user"] or "Analyst"
             st.markdown(
