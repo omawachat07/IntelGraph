@@ -47,6 +47,8 @@ def build_stix_pattern(ioc_type: IOCType, value: str) -> str:
         return f"[file:hashes.'SHA-1' = '{clean_val}']"
     elif ioc_type == IOCType.SHA256:
         return f"[file:hashes.'SHA-256' = '{clean_val}']"
+    elif ioc_type == IOCType.URL:
+        return f"[url:value = '{clean_val}']"
     else:
         raise ValueError(f"Unsupported IOC type for STIX pattern: {ioc_type}")
 
@@ -56,6 +58,7 @@ def map_relationship_type_to_stix(rel_type: str) -> str:
     mapping = {
         "resolves-to": "resolves-to",
         "drops-file": "drops",
+        "delivers-payload": "delivers",
         "communicates-with": "communicates-with",
         "associated-with": "related-to",
         "hosted-on": "hosted-on",

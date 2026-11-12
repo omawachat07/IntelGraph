@@ -56,5 +56,6 @@ playwright-report/
 test-results/
 .streamlit/secrets.toml
 data/*.db*
+data/intelgraph_qa.db*
 data/backups/
 data/exports/*.json

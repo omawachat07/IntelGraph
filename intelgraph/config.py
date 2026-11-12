@@ -23,7 +23,7 @@ class IntelGraphConfig(BaseSettings):
     app_name: str = "IntelGraph"
     app_version: str = "1.0.0"
     app_mode: Literal["local", "hosted"] = "local"
-    env: Literal["development", "testing", "production"] = "development"
+    env: Literal["development", "testing", "production", "qa"] = "development"
     debug: bool = False
     log_level: str = "INFO"
 
@@ -34,6 +34,7 @@ class IntelGraphConfig(BaseSettings):
     exports_dir: Path = BASE_DIR / "data" / "exports"
     sessions_dir: Path = BASE_DIR / "data" / "sessions"
     db_path: Path = BASE_DIR / "data" / "intelgraph.db"
+    qa_db_path: Path = BASE_DIR / "data" / "intelgraph_qa.db"
     database_url: str | None = Field(default=None, description="Shared PostgreSQL or SQLite connection URL")
 
     # Threat Intelligence Feed Providers
@@ -82,6 +83,12 @@ class IntelGraphConfig(BaseSettings):
 
     def model_post_init(self, __context: Any) -> None:
         import os
+
+        if self.env == "qa" and self.app_mode == "hosted":
+            raise ValueError(
+                "QA environment mode ('INTELGRAPH_ENV=qa') is strictly prohibited in hosted deployments "
+                "('INTELGRAPH_APP_MODE=hosted'). Refusing startup."
+            )
 
         if not self.database_url and os.environ.get("DATABASE_URL"):
             self.database_url = os.environ.get("DATABASE_URL")

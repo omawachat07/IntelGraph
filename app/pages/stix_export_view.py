@@ -42,8 +42,8 @@ def render_stix_export_page():
                 <div style="text-align: center; padding: 32px 16px;">
                     <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Public Indicators Available for STIX Export</h3>
                     <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
-                        Public indicators will appear here as scheduled threat feeds synchronize.
-                        Synthetic demonstration records and RFC documentation indicators are strictly excluded from public STIX 2.1 bundles.
+                        Public indicators will appear here as authorized threat feeds synchronize.
+                        Synthetic test records and documentation indicators are strictly excluded from public STIX 2.1 bundles.
                     </p>
                 </div>
                 """,

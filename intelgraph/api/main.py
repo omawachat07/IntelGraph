@@ -28,10 +28,10 @@ def utc_now() -> datetime:
 app = FastAPI(
     title="IntelGraph Threat Intelligence & Infrastructure Explorer API",
     version=config.app_version,
-    description="Public REST API for searching threat indicators, exploring relational graph telemetry, verifying source provenance, and downloading OASIS STIX 2.1 bundles.",
-    docs_url="/api/v1/docs",
-    redoc_url="/api/v1/redoc",
-    openapi_url="/api/v1/openapi.json",
+    description="Internal REST API for threat intelligence lookup and STIX 2.1 export.",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 app.add_middleware(

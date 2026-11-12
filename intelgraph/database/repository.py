@@ -119,7 +119,13 @@ class PostgresConnectionWrapper:
 class DatabaseManager:
     """Manages SQLite & PostgreSQL connection pooling, migrations, and parameterized operations."""
 
-    def __init__(self, db_path: str | Path | None = None, database_url: str | None = None):
+    def __init__(
+        self,
+        db_path: str | Path | None = None,
+        database_url: str | None = None,
+        is_qa: bool = False,
+    ):
+        self.is_qa = is_qa
         self.engine: Any = None
         self.database_url = database_url or (config.database_url if config.app_mode == "hosted" else None)
         if self.database_url and (
@@ -144,7 +150,12 @@ class DatabaseManager:
             self.db_path = None
         else:
             self.is_postgres = False
-            self.db_path = Path(db_path) if db_path else config.db_path
+            if db_path:
+                self.db_path = Path(db_path)
+            elif is_qa:
+                self.db_path = config.qa_db_path
+            else:
+                self.db_path = config.db_path
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
         self.init_db()
@@ -567,7 +578,10 @@ class DatabaseManager:
                 params.append(ioc_type.value)
 
             if public_only:
-                query += " AND is_public = 1 AND is_synthetic = 0 AND (revocation_status = 'active' OR revocation_status IS NULL)"
+                if self.is_qa:
+                    query += " AND is_public = 1 AND (revocation_status = 'active' OR revocation_status IS NULL)"
+                else:
+                    query += " AND is_public = 1 AND is_synthetic = 0 AND (revocation_status = 'active' OR revocation_status IS NULL)"
             elif owner_id:
                 query += " AND (owner_id = ? OR is_public = 1)"
                 params.append(owner_id)
@@ -578,10 +592,13 @@ class DatabaseManager:
                 return None
             ind = self.get_indicator_by_id(row["id"])
             if ind and public_only:
-                is_eligible, _ = is_indicator_eligible_for_public_corpus(ind)
-                if not is_eligible:
-                    return None
-                ind.observations = [obs for obs in ind.observations if obs.is_public and not obs.is_synthetic]
+                if not self.is_qa:
+                    is_eligible, _ = is_indicator_eligible_for_public_corpus(ind)
+                    if not is_eligible:
+                        return None
+                    ind.observations = [obs for obs in ind.observations if obs.is_public and not obs.is_synthetic]
+                else:
+                    ind.observations = [obs for obs in ind.observations if obs.is_public]
             return ind
 
     def get_observations_for_indicator(self, indicator_id: str) -> list[Observation]:
@@ -651,7 +668,7 @@ class DatabaseManager:
             query = "SELECT id FROM indicators WHERE 1=1"
             params: list[Any] = []
 
-            if not include_synthetic or public_only:
+            if not self.is_qa and (not include_synthetic or public_only):
                 query += " AND is_synthetic = 0"
 
             if public_only:
@@ -684,10 +701,15 @@ class DatabaseManager:
                 ind = self.get_indicator_by_id(r["id"])
                 if ind:
                     if public_only:
-                        is_eligible, _ = is_indicator_eligible_for_public_corpus(ind)
-                        if not is_eligible:
-                            continue
-                        ind.observations = [obs for obs in ind.observations if obs.is_public and not obs.is_synthetic]
+                        if not self.is_qa:
+                            is_eligible, _ = is_indicator_eligible_for_public_corpus(ind)
+                            if not is_eligible:
+                                continue
+                            ind.observations = [
+                                obs for obs in ind.observations if obs.is_public and not obs.is_synthetic
+                            ]
+                        else:
+                            ind.observations = [obs for obs in ind.observations if obs.is_public]
                     indicators.append(ind)
             return indicators
 
@@ -702,7 +724,7 @@ class DatabaseManager:
             cursor = conn.cursor()
             query = "SELECT COUNT(*) FROM indicators WHERE 1=1"
             params: list[Any] = []
-            if not include_synthetic or public_only:
+            if not self.is_qa and (not include_synthetic or public_only):
                 query += " AND is_synthetic = 0"
             if public_only:
                 query += " AND is_public = 1 AND (revocation_status = 'active' OR revocation_status IS NULL)"
@@ -829,16 +851,25 @@ class DatabaseManager:
                 WHERE 1=1
             """
             params: list[Any] = []
-            if not include_synthetic or public_only:
+            if not self.is_qa and (not include_synthetic or public_only):
                 query += " AND r.is_synthetic = 0"
             if public_only:
-                query += """
-                    AND r.is_public = 1
-                    AND s.is_public = 1 AND s.is_synthetic = 0
-                    AND t.is_public = 1 AND t.is_synthetic = 0
-                    AND (s.revocation_status = 'active' OR s.revocation_status IS NULL)
-                    AND (t.revocation_status = 'active' OR t.revocation_status IS NULL)
-                """
+                if not self.is_qa:
+                    query += """
+                        AND r.is_public = 1
+                        AND s.is_public = 1 AND s.is_synthetic = 0
+                        AND t.is_public = 1 AND t.is_synthetic = 0
+                        AND (s.revocation_status = 'active' OR s.revocation_status IS NULL)
+                        AND (t.revocation_status = 'active' OR t.revocation_status IS NULL)
+                    """
+                else:
+                    query += """
+                        AND r.is_public = 1
+                        AND s.is_public = 1
+                        AND t.is_public = 1
+                        AND (s.revocation_status = 'active' OR s.revocation_status IS NULL)
+                        AND (t.revocation_status = 'active' OR t.revocation_status IS NULL)
+                    """
             elif owner_id:
                 query += " AND (r.owner_id = ? OR r.is_public = 1)"
                 params.append(owner_id)
@@ -853,7 +884,7 @@ class DatabaseManager:
             rows = cursor.fetchall()
             results = [dict(r) for r in rows]
 
-            if public_only:
+            if public_only and not self.is_qa:
                 from intelgraph.indicators.eligibility import (
                     is_special_purpose_domain,
                     is_special_purpose_ip,
@@ -1095,9 +1126,10 @@ class DatabaseManager:
             return [dict(r) for r in rows]
 
 
-# Global database instance
+# Global database instances
 db_manager = DatabaseManager()
 _hosted_db_manager: DatabaseManager | None = None
+_qa_db_manager: DatabaseManager | None = None
 
 
 def get_active_db_manager() -> DatabaseManager:
@@ -1106,8 +1138,19 @@ def get_active_db_manager() -> DatabaseManager:
     In 'hosted' mode, requires an authoritative shared PostgreSQL database via DATABASE_URL
     and FAILS CLOSED (raises DatabaseIsolationError) if DATABASE_URL is missing or unreachable.
     Per-session SQLite databases are strictly eliminated.
+    In 'qa' mode (INTELGRAPH_ENV=qa), returns the isolated QA database manager (data/intelgraph_qa.db).
+    Refuses startup if QA mode is requested in hosted mode.
     In 'local' mode, returns the persistent db_manager (local SQLite or configured DATABASE_URL).
     """
+    if config.env == "qa":
+        if config.app_mode == "hosted":
+            logger.error("QA mode ('INTELGRAPH_ENV=qa') is strictly prohibited in hosted mode; failing closed.")
+            raise DatabaseIsolationError("QA mode is strictly forbidden in hosted mode.")
+        global _qa_db_manager
+        if _qa_db_manager is None:
+            _qa_db_manager = DatabaseManager(db_path=config.qa_db_path, is_qa=True)
+        return _qa_db_manager
+
     if config.app_mode == "hosted":
         if not config.database_url or not (
             config.database_url.startswith("postgresql") or config.database_url.startswith("postgres")

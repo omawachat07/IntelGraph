@@ -19,7 +19,7 @@ def render_graph_page():
     st.markdown(
         """
     <div>
-        <h2>Relationship Graph</h2>
+        <h2>Relationship Explorer</h2>
         <div class="ig-page-subtitle">
             Evidence-backed relationship graph mapping C2 infrastructure, resolved domains, and payload associations.
         </div>
@@ -116,7 +116,7 @@ def render_graph_page():
     )
 
     # Render PyVis Interactive Network with dark graphite canvas
-    viz = PyVisVisualizer(height="560px", bgcolor="#0D0F14", font_color="#F0F3FA")
+    viz = PyVisVisualizer(height="680px", bgcolor="#0D0F14", font_color="#F0F3FA")
     html_content = viz.render_to_html(filtered_graph)
 
     with st.container(border=True, key="graph-canvas-card"):
@@ -267,7 +267,7 @@ def render_graph_page():
             st.markdown(
                 """
                 <div style="font-size: 0.76rem; color: #9BA3B8; background-color: #13161F; border-left: 3px solid #38BDF8; padding: 8px 12px; margin-bottom: 14px; border-radius: 0 4px 4px 0; border-top: 1px solid #252B3D; border-right: 1px solid #252B3D; border-bottom: 1px solid #252B3D;">
-                    <b>Analyst Note:</b> A path indicates a structural sequence of recorded associations in the database schema. It does not constitute a proven adversary attack chain or automated attribution unless confirmed by chronological telemetry across each hop.
+                    <b>Analyst Note:</b> A path indicates a structural sequence of recorded associations in the intelligence graph. It does not constitute a proven adversary attack chain or automated attribution unless confirmed by chronological telemetry across each hop.
                 </div>
                 """,
                 unsafe_allow_html=True,

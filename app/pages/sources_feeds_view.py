@@ -1,8 +1,10 @@
 """
 Sources & Feeds Registry Page - IntelGraph Threat Intelligence & Infrastructure Explorer.
-Presents verified provider specifications, licensing compliance, rate limits,
-update intervals, and real-time database synchronization checkpoints.
+Presents verified provider specifications, licensing compliance, source attribution,
+and public intelligence availability.
 """
+
+from datetime import datetime
 
 import streamlit as st
 
@@ -11,13 +13,42 @@ from intelgraph.database.repository import get_active_db_manager
 from intelgraph.providers.registry import provider_registry
 
 
+def get_public_provider_status(sync_status: str, count: int, last_sync: datetime | None) -> tuple[str, str, str]:
+    """
+    Calculate understandable public provider status, badge class, and status note.
+    Clear statuses:
+      - Available
+      - Updating
+      - Temporarily unavailable
+      - No data received yet
+      - Freshness unknown
+    """
+    s = (sync_status or "never_run").lower()
+    if count > 0:
+        if s in ("running", "syncing"):
+            return "Updating", "ig-badge-domain", "Intelligence updates in progress."
+        elif s in ("failed", "error"):
+            return "Temporarily unavailable", "ig-badge-aging", "Feed connection temporarily delayed."
+        else:
+            return "Available", "ig-badge-active", "Intelligence active and available."
+    else:
+        if s in ("running", "syncing"):
+            return "Updating", "ig-badge-domain", "Initial synchronization in progress."
+        elif s in ("failed", "error", "never_run"):
+            return "No data received yet", "ig-badge-stale", "No verified public records received yet."
+        elif s in ("success", "completed", "ok") and last_sync:
+            return "Available", "ig-badge-active", "Intelligence active and available."
+        else:
+            return "Freshness unknown", "ig-badge-hash", "Freshness currently unconfirmed."
+
+
 def render_sources_feeds_page():
     st.markdown(
         """
     <div>
         <h2>Threat Intelligence Sources & Feeds</h2>
         <div class="ig-page-subtitle">
-            Authoritative provider registry, licensing compliance, attribution requirements, and feed synchronization checkpoints.
+            Authoritative provider registry, licensing compliance, attribution requirements, and public data availability.
         </div>
     </div>
     """,
@@ -27,59 +58,48 @@ def render_sources_feeds_page():
     db = get_active_db_manager()
     providers = provider_registry.list_providers(db=db)
 
+    total_indicators = sum(p.active_indicators_count for p in providers)
+    available_providers = sum(1 for p in providers if p.active_indicators_count > 0)
+    redist_count = sum(1 for p in providers if p.redistribution_permitted)
+
     # Overview Cards
     c1, c2, c3 = st.columns(3)
     with c1:
         render_metric_card(
-            title="Registered Providers",
+            title="Cataloged Providers",
             value=str(len(providers)),
-            subtitle="Cataloged intelligence feeds",
+            subtitle="Authoritative upstream feeds",
             badge_text="Catalog",
             badge_class="ig-badge-domain",
         )
     with c2:
-        enabled_count = sum(1 for p in providers if p.enabled)
         render_metric_card(
-            title="Active Connectors",
-            value=str(enabled_count),
-            subtitle="Scheduled ingestion enabled",
-            badge_text="Automated",
-            badge_class="ig-badge-active",
+            title="Available Observables",
+            value=f"{total_indicators:,}",
+            subtitle=f"{available_providers} of {len(providers)} providers supplying data",
+            badge_text="Available" if total_indicators > 0 else "Initializing",
+            badge_class="ig-badge-active" if total_indicators > 0 else "ig-badge-hash",
         )
     with c3:
-        redist_count = sum(1 for p in providers if p.redistribution_permitted)
         render_metric_card(
-            title="CC0 Public Domain",
-            value=str(redist_count),
-            subtitle="Redistribution permitted",
-            badge_text="Open License",
-            badge_class="ig-badge-domain",
+            title="Open Redistribution",
+            value=f"{redist_count} Providers",
+            subtitle="Creative Commons CC0 Public Domain",
+            badge_text="CC0 License",
+            badge_class="ig-badge-active",
         )
 
-    # Provider Specifications & Sync Checkpoints
+    # Provider Specifications & Public Availability
     st.markdown(
-        "<h3 style='margin: 28px 0 12px 0; font-size: 1.10rem; color: #F0F3FA;'>Provider Specifications & Licensing Governance</h3>",
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.10rem; color: #F0F3FA;'>Registered Intelligence Providers</h3>",
         unsafe_allow_html=True,
     )
 
     for prov in providers:
         with st.container(border=True, key=f"prov-card-{prov.provider_id}"):
-            s = (prov.sync_status or "never_run").lower()
-            if s in ("success", "completed", "ok"):
-                status_cls = "ig-badge-active"
-                status_text = "SYNCHRONIZED"
-            elif s in ("failed", "error"):
-                status_cls = "ig-badge-stale"
-                status_text = "SYNC FAILED"
-            elif s in ("running", "syncing"):
-                status_cls = "ig-badge-domain"
-                status_text = "SYNCING"
-            elif s in ("delayed", "stale"):
-                status_cls = "ig-badge-aging"
-                status_text = "DELAYED"
-            else:
-                status_cls = "ig-badge-hash"
-                status_text = "NEVER RUN"
+            status_text, status_cls, status_note = get_public_provider_status(
+                prov.sync_status, prov.active_indicators_count, prov.last_successful_sync
+            )
 
             redist_badge = (
                 '<span class="ig-badge ig-badge-active">Redistribution Permitted (CC0)</span>'
@@ -90,7 +110,7 @@ def render_sources_feeds_page():
             sync_display = (
                 prov.last_successful_sync.strftime("%Y-%m-%d %H:%M UTC")
                 if prov.last_successful_sync
-                else "Never Synchronized"
+                else "No data received yet"
             )
 
             st.markdown(
@@ -109,21 +129,22 @@ def render_sources_feeds_page():
                 unsafe_allow_html=True,
             )
 
-            p1, p2, p3, p4 = st.columns(4)
+            p1, p2, p3 = st.columns(3)
             with p1:
-                st.markdown(f"**Update Interval:** Every {prov.update_interval_hours} hours")
+                st.markdown(f"**Availability Status:** {status_text}")
+                st.caption(status_note)
             with p2:
-                st.markdown(f"**Rate Limit:** {prov.rate_limit_per_min} req/min")
+                st.markdown(f"**Last Data Update:** {sync_display}")
+                st.caption("Latest verified upstream ingest")
             with p3:
-                st.markdown(f"**Last Sync:** {sync_display}")
-            with p4:
-                st.markdown(f"**Indicators Ingested:** {prov.active_indicators_count:,}")
+                st.markdown(f"**Indexed Observables:** {prov.active_indicators_count:,}")
+                st.caption("Verified public records")
 
             st.markdown(
                 f"""
                 <div style="margin-top: 10px; padding: 10px; background: #13161F; border-radius: 4px; border: 1px solid #252B3D; font-size: 0.80rem; color: #9BA3B8;">
-                    <strong>Mandatory Attribution:</strong> {prov.attribution_text}<br>
-                    <strong>Documentation:</strong> <a href="{prov.doc_url}" target="_blank" style="color: #00E5A3;">{prov.doc_url}</a>
+                    <strong>Source Attribution:</strong> {prov.attribution_text}<br>
+                    <strong>Public Documentation:</strong> <a href="{prov.doc_url}" target="_blank" style="color: #00E5A3;">{prov.doc_url}</a>
                 </div>
                 """,
                 unsafe_allow_html=True,

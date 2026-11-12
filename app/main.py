@@ -9,7 +9,6 @@ from pathlib import Path
 import streamlit as st
 
 from app.components.styles import CUSTOM_CSS
-from app.pages.api_docs_view import render_api_docs_page
 from app.pages.graph_view import render_graph_page
 from app.pages.home_view import render_home_page
 from app.pages.import_view import render_import_page
@@ -34,14 +33,13 @@ st.set_page_config(
 # Inject dark graphite design system stylesheet
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-# Public Product Navigation Routes
+# Public Product Navigation Routes (Strictly 6 Public Pages)
 PUBLIC_NAV_OPTIONS = [
     "Home",
     "Threat Lookup",
     "Relationship Explorer",
     "Threat Intelligence",
     "Sources & Feeds",
-    "API Documentation",
     "Export STIX",
 ]
 
@@ -59,6 +57,8 @@ ROUTE_ALIASES = {
     "Sources & Evidence": "Sources & Feeds",
     "Evidence Assessment": "Threat Lookup",
     "Import Intelligence": "Private Import",
+    "API Documentation": "Home",
+    "API Docs": "Home",
 }
 
 # Resolve active navigation page
@@ -143,7 +143,22 @@ with st.sidebar:
     # Sidebar Footer: Honest Status Indicator
     st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
     with st.container(border=True, key="sidebar-auth-card"):
-        if not config.auth_enabled:
+        if config.env == "qa":
+            st.markdown(
+                """
+                <div style="font-size: 0.78rem; color: #9BA3B8;">
+                    <div style="font-weight: 600; color: #E5A83B; margin-bottom: 2px;">
+                        <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #E5A83B; margin-right: 6px; vertical-align: middle;"></span>
+                        Local QA Environment
+                    </div>
+                    <div style="font-size: 0.72rem; color: #656D84; line-height: 1.4; margin-top: 4px;">
+                        Isolated synthetic test fixtures loaded. Changes never affect genuine public intelligence.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        elif not config.auth_enabled:
             # Genuine public anonymous mode: No fake sign in or popovers
             st.markdown(
                 """
@@ -189,6 +204,21 @@ with st.sidebar:
                 st.session_state["nav_page"] = "Home"
                 st.rerun()
 
+# Conspicuous Local QA Environment Banner
+if config.env == "qa":
+    st.markdown(
+        """
+        <div class="ig-qa-banner">
+            <span class="ig-qa-badge">LOCAL QA ENVIRONMENT</span>
+            <span style="font-size: 0.84rem; color: #F0F3FA;">
+                Displaying synthetic demonstration fixtures from isolated QA database (<code>intelgraph_qa.db</code>).
+                <strong>NOT genuine threat intelligence.</strong>
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 # Main Workspace Route Dispatcher
 current_page = st.session_state["nav_page"]
 
@@ -202,8 +232,6 @@ elif current_page == "Threat Intelligence":
     render_threat_intel_page()
 elif current_page == "Sources & Feeds":
     render_sources_feeds_page()
-elif current_page == "API Documentation":
-    render_api_docs_page()
 elif current_page == "Export STIX":
     render_stix_export_page()
 elif current_page in ("My Intelligence", "Private Import"):

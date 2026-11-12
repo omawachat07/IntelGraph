@@ -39,8 +39,8 @@ def render_threat_intel_page():
                 <div style="text-align: center; padding: 48px 24px;">
                     <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Verified Public Indicators Currently Indexed</h3>
                     <p style="color: #9BA3B8; max-width: 560px; margin: 0 auto 20px auto; font-size: 0.90rem; line-height: 1.5;">
-                        Public indicators populate incrementally from scheduled upstream feeds (abuse.ch ThreatFox, abuse.ch URLhaus).
-                        Synthetic demonstration records and manual QA test fixtures are strictly quarantined from public synthesis.
+                        Public indicators populate incrementally from authorized upstream threat feeds (abuse.ch ThreatFox, abuse.ch URLhaus).
+                        Synthetic test fixtures and unverified records are strictly quarantined from public synthesis.
                     </p>
                 </div>
                 """,

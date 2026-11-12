@@ -38,7 +38,7 @@ def render_import_page():
                     Corpus Integrity & Access Control Policy
                 </h4>
                 <p style="margin: 0 0 8px 0; font-size: 0.85rem; color: #9BA3B8; line-height: 1.5;">
-                    The public IntelGraph repository is strictly curated via scheduled ingestion workers from authoritative, legally redistributable threat providers.
+                    The public IntelGraph repository is strictly curated from authoritative, legally redistributable threat providers.
                     Direct manual imports into the public intelligence corpus are disabled to protect data integrity, prevent telemetry poisoning, and ensure verifiable source provenance.
                 </p>
                 <p style="margin: 0; font-size: 0.82rem; color: #656D84;">

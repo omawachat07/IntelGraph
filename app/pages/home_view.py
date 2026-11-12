@@ -12,18 +12,41 @@ from intelgraph.indicators.types import detect_and_normalize_ioc
 from intelgraph.providers.registry import provider_registry
 
 
-def get_feed_status_badge(status_str: str) -> tuple[str, str]:
-    """Map provider sync status to human-readable label and CSS badge class."""
-    s = (status_str or "never_run").lower()
-    if s in ("success", "completed", "ok"):
-        return "Synchronized", "ig-badge-active"
-    elif s in ("failed", "error"):
-        return "Sync Failed", "ig-badge-stale"
-    elif s in ("running", "syncing"):
-        return "Syncing...", "ig-badge-domain"
-    elif s in ("delayed", "stale"):
-        return "Delayed", "ig-badge-aging"
-    return "Never Run", "ig-badge-hash"
+def get_provider_display_status(
+    sync_status: str, records_count: int, last_update: str | None
+) -> tuple[str, str, str, str]:
+    """
+    Calculate understandable public provider status, badge label, and CSS class.
+    Statuses:
+      - Available: Provider has supplied records and is operational.
+      - Updating: Ingestion is actively in progress.
+      - Temporarily unavailable: Has records, but recent sync failed.
+      - No data received yet: Zero records ingested so far.
+      - Freshness unknown: Uninitialized or unverified state.
+    Returns: (value_text, subtitle_text, badge_label, badge_class)
+    """
+    s = (sync_status or "never_run").lower()
+    has_update = last_update and "never" not in last_update.lower()
+    sub_text = f"Last update: {last_update}" if has_update else "No updates recorded"
+
+    if records_count > 0:
+        val_text = f"{records_count:,} observables"
+        if s in ("running", "syncing"):
+            return val_text, sub_text, "Updating", "ig-badge-domain"
+        elif s in ("failed", "error"):
+            return val_text, sub_text, "Temporarily unavailable", "ig-badge-aging"
+        else:
+            return val_text, sub_text, "Available", "ig-badge-active"
+    else:
+        val_text = "0 observables"
+        if s in ("running", "syncing"):
+            return val_text, sub_text, "Updating", "ig-badge-domain"
+        elif s in ("failed", "error", "never_run"):
+            return val_text, sub_text, "No data received yet", "ig-badge-stale"
+        elif s in ("success", "completed", "ok") and has_update:
+            return val_text, sub_text, "Available", "ig-badge-active"
+        else:
+            return val_text, sub_text, "No data received yet", "ig-badge-hash"
 
 
 def render_home_page():
@@ -109,35 +132,35 @@ def render_home_page():
     with f1:
         tf_info = next((f for f in feed_summary if f["provider_id"] == "threatfox"), None)
         tf_status = tf_info["sync_status"] if tf_info else "never_run"
-        tf_updated = tf_info["last_update"] if tf_info else "Never synchronized"
+        tf_updated = tf_info["last_update"] if tf_info else None
         tf_count = tf_info.get("records_count", 0) if tf_info else 0
-        b_label, b_class = get_feed_status_badge(tf_status)
+        tf_val, tf_sub, b_label, b_class = get_provider_display_status(tf_status, tf_count, tf_updated)
         render_metric_card(
             title="abuse.ch ThreatFox",
-            value=f"{tf_count:,} IOCs" if tf_count > 0 else "Active Provider",
-            subtitle=f"Last sync: {tf_updated}",
+            value=tf_val,
+            subtitle=tf_sub,
             badge_text=b_label,
             badge_class=b_class,
         )
     with f2:
         uh_info = next((f for f in feed_summary if f["provider_id"] == "urlhaus"), None)
         uh_status = uh_info["sync_status"] if uh_info else "never_run"
-        uh_updated = uh_info["last_update"] if uh_info else "Never synchronized"
+        uh_updated = uh_info["last_update"] if uh_info else None
         uh_count = uh_info.get("records_count", 0) if uh_info else 0
-        b_label, b_class = get_feed_status_badge(uh_status)
+        uh_val, uh_sub, b_label, b_class = get_provider_display_status(uh_status, uh_count, uh_updated)
         render_metric_card(
             title="abuse.ch URLhaus",
-            value=f"{uh_count:,} URLs" if uh_count > 0 else "Active Provider",
-            subtitle=f"Last sync: {uh_updated}",
+            value=uh_val,
+            subtitle=uh_sub,
             badge_text=b_label,
             badge_class=b_class,
         )
     with f3:
         render_metric_card(
-            title="Public Indicators",
+            title="Public Threat Corpus",
             value=f"{total_public_indicators:,}",
-            subtitle="Verified public corpus",
-            badge_text="Live Corpus" if total_public_indicators > 0 else "Initializing",
+            subtitle="Verified public observables",
+            badge_text="Available" if total_public_indicators > 0 else "No data received yet",
             badge_class="ig-badge-active" if total_public_indicators > 0 else "ig-badge-hash",
         )
 
@@ -146,10 +169,10 @@ def render_home_page():
             """
             <div class="ig-callout ig-callout-review" style="margin-top: 16px;">
                 <div style="font-weight: 600; color: #F0F3FA; font-size: 0.90rem; margin-bottom: 4px;">
-                    Corpus Initialization Notice
+                    Corpus Status
                 </div>
                 <div style="font-size: 0.84rem; color: #9BA3B8; line-height: 1.5;">
-                    No verified public indicators are currently indexed in the public corpus.
+                    No verified public indicators are currently indexed in the active database.
                     Public intelligence synchronizes incrementally from authorized upstream feeds.
                     Synthetic and test data have been strictly quarantined to maintain public trust.
                 </div>

@@ -96,3 +96,18 @@ def test_api_stix_export():
     bundle = response.json()
     assert bundle["type"] == "bundle"
     assert "objects" in bundle
+
+
+def test_api_documentation_routes_disabled():
+    """Verify all OpenAPI, Swagger, and ReDoc documentation endpoints return 404 Not Found."""
+    disabled_routes = [
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+    ]
+    for route in disabled_routes:
+        res = client.get(route)
+        assert res.status_code == 404, f"Route {route} was expected to return 404, got {res.status_code}"

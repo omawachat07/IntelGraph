@@ -1,7 +1,7 @@
 # IntelGraph Design System & UI Specification (DESIGN.md)
 
 **Product**: IntelGraph — Public Threat Intelligence & Infrastructure Explorer  
-**Version**: 2.1.0 (Public Product Cleanup & Hardening — M10.1)  
+**Version**: 2.2.0 (Public UI Surface Cleanup & Isolated QA Environment — M10.2)  
 **Status**: Authoritative Design System Specification  
 **Design References**:
 - [Floating UI](https://github.com/floating-ui/floating-ui) (Positioning, Stacking & Interaction Engineering)
@@ -138,19 +138,26 @@ Adheres to an 8-point harmonic grid (with 4-point micro-adjustments):
 
 ## 8. Navigation Architecture
 
-### Public Navigation (No Sign-In Required)
-1. **Home**: Product identity, universal indicator search, real feed sync status, methodology overview.
+### Public Navigation (Strictly Six Public Pages — No Sign-In Required)
+1. **Home**: Product identity, universal indicator search, public feed availability, methodology overview.
 2. **Threat Lookup**: Full indicator investigation engine, multi-source timeline, evidence breakdown, related infrastructure.
-3. **Relationship Explorer**: Interactive PyVis infrastructure graph, node search, 4 relationship classes, shortest path analysis.
+3. **Relationship Explorer**: Interactive PyVis infrastructure graph, node search, 4 relationship classes, structural path analysis.
 4. **Threat Intelligence**: Real-time intelligence feed summary, active indicator distributions, observation aging.
-5. **Sources & Feeds**: Official provider registry (ThreatFox, URLhaus), sync timestamps, licensing, attribution.
-6. **API Documentation**: OpenAPI / REST endpoint documentation, curl examples, STIX 2.1 schema notes.
+5. **Sources & Feeds**: Official provider registry (ThreatFox, URLhaus), public availability status, licensing, attribution.
+6. **Export STIX**: Standards-based OASIS STIX 2.1 JSON bundle export, live validation reporting, and in-memory artifact download.
 
 ### Authenticated Navigation (Signed-In Analysts)
 7. **My Intelligence**: Private indicator repository, isolated from public searches.
 8. **Saved Indicators**: Monitored watchlist for authenticated users.
 9. **Private Imports**: Upload CSV/JSON to private workspace with preview, validation, and zero automatic publication.
 10. **Account Settings**: API key management, workspace preferences, session controls.
+
+### Isolated Local QA Environment Mode (`INTELGRAPH_ENV=qa`)
+- Conspicuous amber top banner: `.ig-qa-banner` (border `#E5A83B`, background `rgba(229, 168, 59, 0.12)`).
+- Distinct badge: `.ig-qa-badge` (`#E5A83B` fill, `#0D0F14` text).
+- Sidebar status pill: `Local QA Environment Active`.
+- All interactions execute against the dedicated, isolated `data/intelgraph_qa.db`.
+- Strictly forbidden in hosted deployments.
 
 ---
 

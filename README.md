@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-red.svg)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Test Coverage](https://img.shields.io/badge/tests-84%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
+[![Test Coverage](https://img.shields.io/badge/tests-93%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
 
 **IntelGraph** is an individual cybersecurity project and threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
@@ -18,46 +18,52 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 
 ## Key Capabilities
 
-1. **Universal Anonymous Public Access**: Instant threat indicator lookup across Domains, IPv4, IPv6, URLs, and file hashes (MD5, SHA-1, SHA-256) without mandatory user registration or fake login barriers.
+1. **Universal Anonymous Public Access**: Instant threat indicator lookup across Domains, IPv4, IPv6, URLs, and file hashes (MD5, SHA-1, SHA-256) through strictly 6 public product views without mandatory user registration or fake login barriers.
 2. **Honest Provenance & Timestamps**: Preserves undated observations without inventing arbitrary timestamps. Distinguishes verified observations, source-reported claims, and analytical hypotheses.
 3. **Strict Synthetic & Test Fixture Quarantine**: Excludes documentation IP ranges (RFC 5737, RFC 3849), reserved domains (RFC 2606, RFC 6761), private subnets, and manual QA test fixtures from public visibility.
-4. **Shared Database Architecture & Isolation**: Supports local SQLite and production-grade PostgreSQL via `DATABASE_URL` with fail-closed isolation (`DatabaseIsolationError`) in hosted mode, eliminating per-session split-brain databases.
-5. **Independent Ingestion Worker Daemon**: Standalone background scheduler (`python run.py worker`) fetching from authorized upstream providers (abuse.ch ThreatFox, URLhaus) with checkpointing and backoff.
-6. **Cryptographic OIDC Authentication**: Standard-compliant OpenID Connect Bearer token verification (PyJWT validating `iss`, `sub`, `aud`, `exp`, and JWKS) protecting private analyst workspaces while keeping public browsing unencumbered.
-7. **Evidence-Backed Intelligence Graph**: NetworkX graph engine categorizing relationships into Direct Evidence (`#00E5A3`), Corroborated (`#38BDF8`), Analytical Hypothesis (`#E5A83B`), and Legacy Unverified (`#656D84`), with XSS-safe tooltips, PyVis canvas height 680px, and structural path analysis.
-8. **Transparent Confidence Scoring**: Explainable 0–100 heuristic scoring based on source reliability (35%), multi-source corroboration (25%), observation recency (25%), and evidence completeness (15%), with explicit Grade F unrated state handling.
-9. **Indicator Aging Engine**: Automated lifecycle classification into `Active`, `Aging`, and `Stale` states based on configurable temporal thresholds without destructive deletion.
-10. **STIX 2.1 Standards-Compliant Export**: Serializes indicators, observables, and relationships into OASIS STIX 2.1 bundles with directory traversal protection and bidirectional re-parse validation.
-11. **Intelligence Research Design System**: Built on human-centered CTI principles documented in `DESIGN.md`, supporting Desktop (1440×900), Tablet (768×1024), and Mobile (390×844) viewports.
+4. **Isolated Local QA Environment**: Safe, isolated QA testing environment (`INTELGRAPH_ENV=qa`, `data/intelgraph_qa.db`) with conspicuous top banners, deterministic test fixtures, and zero leakage to the production database. Refuses execution in hosted mode.
+5. **Shared Database Architecture & Isolation**: Supports local SQLite and production-grade PostgreSQL via `DATABASE_URL` with fail-closed isolation (`DatabaseIsolationError`) in hosted mode, eliminating per-session split-brain databases.
+6. **Independent Ingestion Worker Daemon**: Standalone background scheduler (`python run.py worker`) fetching from authorized upstream providers (abuse.ch ThreatFox, URLhaus) with checkpointing and backoff.
+7. **Cryptographic OIDC Authentication**: Standard-compliant OpenID Connect Bearer token verification (PyJWT validating `iss`, `sub`, `aud`, `exp`, and JWKS) protecting private analyst workspaces while keeping public browsing unencumbered.
+8. **Evidence-Backed Relationship Graph**: NetworkX graph engine categorizing relationships into Direct Evidence (`#00E5A3`), Corroborated (`#38BDF8`), Analytical Hypothesis (`#E5A83B`), and Legacy Unverified (`#656D84`), with XSS-safe tooltips, PyVis canvas height 680px, and structural path analysis.
+9. **Transparent Confidence Scoring**: Explainable 0–100 heuristic scoring based on source reliability (35%), multi-source corroboration (25%), observation recency (25%), and evidence completeness (15%), with explicit Grade F unrated state handling.
+10. **Indicator Aging Engine**: Automated lifecycle classification into `Active`, `Aging`, and `Stale` states based on configurable temporal thresholds without destructive deletion.
+11. **STIX 2.1 Standards-Compliant Export**: Serializes indicators, observables, and relationships into OASIS STIX 2.1 bundles with directory traversal protection and bidirectional re-parse validation.
+12. **Intelligence Research Design System**: Built on human-centered CTI principles documented in `DESIGN.md`, supporting Desktop (1440×900), Tablet (768×1024), and Mobile (390×844) viewports.
 
 ---
 
-## Platform Visuals & Workbench Views (M10.1 Verified)
+## Platform Visuals & Workbench Views (M10.2 Verified)
 
 ### 1. Public Intelligence Explorer Home
-![IntelGraph Home](screenshots/m10_1/01_desktop_home.png)
+![IntelGraph Home](screenshots/m10_2/m10_2_01_desktop_home_ordinary.png)
 
 ### 2. Live Threat Indicator Lookup & Syntax Detection
-![Threat Lookup](screenshots/m10_1/02_desktop_threat_lookup_search_result.png)
+- **Ordinary Mode (Unindexed Notice)**: `screenshots/m10_2/m10_2_02_desktop_threat_lookup_ordinary.png`
+- **QA Mode (Corroborated Multi-Source Result)**: `screenshots/m10_2/m10_2_10_desktop_qa_lookup.png`
 
-### 3. Interactive Relationship & Infrastructure Graph
-![Relationship Graph](screenshots/m10_1/05_desktop_relationship_graph.png)
+### 3. Interactive Relationship Explorer
+- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_2/m10_2_03_desktop_relationship_explorer_ordinary.png`
+- **QA Mode (16 Nodes, 7 Edges with Path Analysis)**: `screenshots/m10_2/m10_2_11_desktop_qa_graph.png`
 
-### 4. Verified Threat Intelligence Feed & Public Corpus
-![Threat Intel Corpus](screenshots/m10_1/06_desktop_threat_intel.png)
+### 4. Verified Threat Intelligence Synthesis
+- **Ordinary Mode (Clean Empty State)**: `screenshots/m10_2/m10_2_04_desktop_threat_intel_ordinary.png`
+- **QA Mode (16 Observables & Aging Breakdown)**: `screenshots/m10_2/m10_2_12_desktop_qa_threat_intel.png`
 
-### 5. Threat Intelligence Sources & Live Ingestion Status
-![Sources and Feeds](screenshots/m10_1/07_desktop_sources_feeds.png)
+### 5. Threat Intelligence Sources & Honest Provider Availability
+- **Ordinary Mode (Initial State)**: `screenshots/m10_2/m10_2_05_desktop_sources_feeds_ordinary.png`
+- **QA Mode (Simulated Upstream Feeds)**: `screenshots/m10_2/m10_2_13_desktop_qa_sources_feeds.png`
 
-### 6. Public REST API Reference & OIDC Documentation
-![API Reference](screenshots/m10_1/08_desktop_api_docs.png)
+### 6. Standards-Based OASIS STIX 2.1 Intelligence Export
+- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_2/m10_2_06_desktop_stix_export_ordinary.png`
+- **QA Mode (Validated 26-Object STIX 2.1 Bundle)**: `screenshots/m10_2/m10_2_14_desktop_qa_stix_export.png`
 
-### 7. Standards-Based OASIS STIX 2.1 Intelligence Export
-![STIX 2.1 Export](screenshots/m10_1/09_desktop_stix_export.png)
+### 7. Isolated Local QA Environment Banner
+![QA Environment Banner](screenshots/m10_2/m10_2_09_desktop_qa_home.png)
 
 ### 8. Responsive Tablet & Mobile Workflows
-- **Tablet (768×1024):** Home (`screenshots/m10_1/10_tablet_home.png`), Sources & Feeds (`screenshots/m10_1/11_tablet_sources_feeds.png`)
-- **Mobile (390×844):** Home (`screenshots/m10_1/12_mobile_home.png`), Threat Lookup (`screenshots/m10_1/13_mobile_threat_lookup.png`)
+- **Tablet (768×1024):** `screenshots/m10_2/m10_2_07_tablet_home.png`
+- **Mobile (390×844):** `screenshots/m10_2/m10_2_08_mobile_home.png`
 
 ---
 
@@ -135,19 +141,28 @@ Open your browser at `http://localhost:8504`.
 python run.py worker --interval 60
 ```
 
-### 5. Launch Public REST API (FastAPI)
+### 5. Local Isolated Manual QA Environment
 ```bash
-python run.py api --port 8000
+# 1. Seed deterministic QA fixtures (harmless RFC documentation indicators)
+python scripts/seed_manual_qa.py
+
+# 2. Start dashboard in local QA mode
+# PowerShell:
+$env:INTELGRAPH_ENV="qa"
+python run.py dashboard --port 8504
+
+# 3. Safely reset and delete the isolated QA database when done
+python scripts/reset_manual_qa.py
 ```
 
 ---
 
 ## Automated Testing & Verification
 
-IntelGraph includes 84 comprehensive unit, security, and integration tests covering normalization, persistence, graph correlation, scoring heuristics, OTX enrichment, OIDC security, feed collection, and STIX 2.1 validation:
+IntelGraph includes 93 comprehensive unit, security, and integration tests covering normalization, persistence, graph correlation, scoring heuristics, OTX enrichment, OIDC security, feed collection, isolated QA boundaries, and STIX 2.1 validation:
 
 ```bash
-# Run complete test suite
+# Run complete test suite (93 passed)
 pytest
 
 # Verify code formatting and linting
@@ -157,8 +172,8 @@ ruff format --check .
 # Verify static typing
 mypy intelgraph
 
-# Run headless Playwright UI verification across 3 viewports
-python scripts/verify_m10_1.py
+# Run headless Playwright UI verification across Ordinary & QA modes
+python scripts/verify_m10_2.py
 ```
 
 ---
@@ -166,7 +181,9 @@ python scripts/verify_m10_1.py
 ## Documentation Index
 
 - [Design System Specification (DESIGN.md)](DESIGN.md)
-- [M10.1 Final Acceptance Report](docs/M10_1_FINAL_ACCEPTANCE_REPORT.md)
+- [M10.2 Final Acceptance Report](docs/M10_2_FINAL_ACCEPTANCE_REPORT.md)
+- [Manual QA Testing Guide](docs/MANUAL_QA_GUIDE.md)
+- [Manual QA Expected Results Specification](docs/MANUAL_QA_EXPECTED_RESULTS.md)
 - [Security Architecture & Threat Model](docs/SECURITY_MODEL.md)
 - [Deployment & Operational Runbook](docs/DEPLOYMENT.md)
 - [Data Source & Provenance Policy](docs/DATA_SOURCE_POLICY.md)

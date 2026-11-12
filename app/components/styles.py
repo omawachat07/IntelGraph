@@ -436,5 +436,30 @@ hr {
     border-top: 1px solid #252B3D;
     margin: 16px 0;
 }
+
+/* Local QA Environment Banner */
+.ig-qa-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background-color: rgba(229, 168, 59, 0.12);
+    border: 1px solid #E5A83B;
+    border-left: 4px solid #E5A83B;
+    border-radius: 4px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+}
+
+.ig-qa-badge {
+    background-color: #E5A83B;
+    color: #0D0F14;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
 </style>
 """
