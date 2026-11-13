@@ -259,7 +259,7 @@ class AlienVaultOTXClient:
                 error_message=f"Enrichment endpoint not supported for IOC type '{type_str}'",
             )
 
-        effective_key = api_key or config.otx_api_key
+        effective_key = api_key if api_key is not None else config.otx_api_key
 
         headers = {
             "Accept": "application/json",
@@ -510,7 +510,7 @@ class AlienVaultOTXClient:
                 error_message=f"Invalid endpoint for pulse ID: '{clean_id}'",
             )
 
-        effective_key = api_key or config.otx_api_key
+        effective_key = api_key if api_key is not None else config.otx_api_key
         headers = {
             "Accept": "application/json",
             "User-Agent": f"IntelGraph-Workbench/{config.app_version} (Threat Intel Pair Program)",
@@ -721,7 +721,7 @@ class AlienVaultOTXClient:
                 error_message="Could not construct valid indicators endpoint URL.",
             )
 
-        effective_key = api_key or config.otx_api_key
+        effective_key = api_key if api_key is not None else config.otx_api_key
         headers = {
             "Accept": "application/json",
             "User-Agent": f"IntelGraph-Workbench/{config.app_version} (Threat Intel Pair Program)",

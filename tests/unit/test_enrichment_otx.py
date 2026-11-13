@@ -902,7 +902,10 @@ def test_distinguish_otx_authentication_and_authorization_errors(otx_client):
 
     # Case 1: Missing credentials (key is None/empty) + HTTP 403
     mock_403 = MagicMock(status_code=403)
-    with patch("requests.get", return_value=mock_403):
+    with (
+        patch("requests.get", return_value=mock_403),
+        patch("intelgraph.enrichment.otx.config.otx_api_key", None),
+    ):
         res_missing = otx_client.get_pulse_indicators_page(pulse_id, page=1, api_key=None)
         assert res_missing.success is False
         assert "api key is missing" in res_missing.error_message.lower()

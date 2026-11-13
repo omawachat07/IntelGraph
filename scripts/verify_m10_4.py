@@ -150,14 +150,26 @@ def run_m10_4_verification() -> bool:
         find_btn.wait_for(state="visible", timeout=5000)
         find_btn.scroll_into_view_if_needed()
         find_btn.click()
-        print("  ✓ Clicked 'Find searched indicator in this pulse'")
-        page.wait_for_timeout(6000)
+        print("  ✓ Clicked 'Find searched indicator in this pulse' (evaluating multi-page search)...")
+
+        # Wait for incremental evaluation to finish and one of the outcome banners to appear
+        outcome_locator = (
+            page.locator("text=Exact Match Confirmed in Pulse Report")
+            .or_(page.locator("text=Search Incomplete: Provider Interruption"))
+            .or_(page.locator("text=Searched Indicator Not Found in This Pulse"))
+            .or_(page.locator("text=Search Incomplete: Safety Page Budget Reached"))
+            .or_(page.locator("text=Search Incomplete: Evaluation Budget Reached"))
+        )
+        outcome_locator.first.wait_for(state="visible", timeout=30000)
+        page.wait_for_timeout(1000)
 
         # Verify that an honest outcome banner is rendered
         interruption_banner = page.locator("text=Search Incomplete: Provider Interruption")
         exact_match_banner = page.locator("text=Exact Match Confirmed in Pulse Report")
         not_found_banner = page.locator("text=Searched Indicator Not Found in This Pulse")
-        budget_banner = page.locator("text=Search Incomplete: Evaluation Budget Reached")
+        budget_banner = page.locator("text=Search Incomplete: Safety Page Budget Reached").or_(
+            page.locator("text=Search Incomplete: Evaluation Budget Reached")
+        )
 
         outcome_found = (
             interruption_banner.count() > 0

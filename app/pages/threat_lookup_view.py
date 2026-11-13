@@ -239,7 +239,7 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                                     search_res = otx_client.find_indicator_in_pulse(
                                         pulse.id,
                                         normalized,
-                                        max_pages=10,
+                                        max_pages=20,
                                         page_size=100,
                                         pulse_name=pulse.name,
                                         author_name=pulse.author_name,
@@ -247,7 +247,7 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                                     st.session_state[search_key] = search_res
                                     st.rerun()
                         with col_s_info:
-                            st.caption("Searches up to 10 pages (1,000 observables) incrementally for exact match.")
+                            st.caption("Searches up to 20 pages (2,000 observables) incrementally for exact match.")
 
                         # Display Search Outcome if performed (Req 3)
                         if search_key in st.session_state:
