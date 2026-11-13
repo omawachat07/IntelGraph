@@ -287,12 +287,24 @@ class AlienVaultOTXClient:
                 )
 
             # Handle auth failure
-            if response.status_code in (401, 403):
+            if response.status_code == 401:
                 return OTXEnrichmentResult(
                     indicator_value=clean_val,
                     indicator_type=type_str,
                     success=False,
-                    error_message="AlienVault OTX request unauthorized (HTTP 403). An API key may be required for this query.",
+                    error_message="AlienVault OTX authentication failed (HTTP 401): Invalid or rejected API key.",
+                )
+
+            if response.status_code == 403:
+                if not (effective_key and effective_key.strip()):
+                    msg = "AlienVault OTX request unauthorized (HTTP 403): API key is missing. Please configure INTELGRAPH_OTX_API_KEY."
+                else:
+                    msg = "AlienVault OTX request unauthorized (HTTP 403): The configured API key was rejected by AlienVault OTX."
+                return OTXEnrichmentResult(
+                    indicator_value=clean_val,
+                    indicator_type=type_str,
+                    success=False,
+                    error_message=msg,
                 )
 
             # Handle unknown indicator (404 in OTX means no pulses recorded)
@@ -522,11 +534,22 @@ class AlienVaultOTXClient:
                     error_message="AlienVault OTX rate limit exceeded (HTTP 429).",
                 )
 
-            if response.status_code in (401, 403):
+            if response.status_code == 401:
                 return OTXPulseDetailResult(
                     pulse_id=clean_id,
                     success=False,
-                    error_message="AlienVault OTX request unauthorized (HTTP 403).",
+                    error_message="AlienVault OTX authentication failed (HTTP 401): Invalid or rejected API key.",
+                )
+
+            if response.status_code == 403:
+                if not (effective_key and effective_key.strip()):
+                    msg = "AlienVault OTX request unauthorized (HTTP 403): API key is missing. Please configure INTELGRAPH_OTX_API_KEY."
+                else:
+                    msg = "AlienVault OTX request unauthorized (HTTP 403): The configured API key was rejected by AlienVault OTX."
+                return OTXPulseDetailResult(
+                    pulse_id=clean_id,
+                    success=False,
+                    error_message=msg,
                 )
 
             if response.status_code == 404:
@@ -723,12 +746,24 @@ class AlienVaultOTXClient:
                     error_message="AlienVault OTX rate limit exceeded (HTTP 429).",
                 )
 
-            if response.status_code in (401, 403):
+            if response.status_code == 401:
                 return OTXPulseIndicatorsPage(
                     pulse_id=clean_id,
                     page_number=page,
                     success=False,
-                    error_message="AlienVault OTX request unauthorized (HTTP 403).",
+                    error_message="AlienVault OTX authentication failed (HTTP 401): Invalid or rejected API key.",
+                )
+
+            if response.status_code == 403:
+                if not (effective_key and effective_key.strip()):
+                    msg = "AlienVault OTX request unauthorized (HTTP 403): API key is missing. The pulse indicators endpoint requires authentication (configure INTELGRAPH_OTX_API_KEY)."
+                else:
+                    msg = "AlienVault OTX request unauthorized (HTTP 403): The configured API key was rejected by AlienVault OTX."
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message=msg,
                 )
 
             if response.status_code == 404:

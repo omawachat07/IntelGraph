@@ -894,3 +894,37 @@ def test_no_database_writes_during_paginated_search(otx_client):
 
     assert len(db.list_indicators()) == initial_indicators
     assert len(db.get_relationships()) == initial_relationships
+
+
+def test_distinguish_otx_authentication_and_authorization_errors(otx_client):
+    """Verify client accurately distinguishes missing credentials, invalid credentials, and authorization errors."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+
+    # Case 1: Missing credentials (key is None/empty) + HTTP 403
+    mock_403 = MagicMock(status_code=403)
+    with patch("requests.get", return_value=mock_403):
+        res_missing = otx_client.get_pulse_indicators_page(pulse_id, page=1, api_key=None)
+        assert res_missing.success is False
+        assert "api key is missing" in res_missing.error_message.lower()
+        assert "unauthorized" in res_missing.error_message.lower()
+
+    # Case 2: Configured credentials + HTTP 403 (rejected/unauthorized)
+    with patch("requests.get", return_value=mock_403):
+        res_rejected = otx_client.get_pulse_indicators_page(pulse_id, page=1, api_key="configured-dummy-key")
+        assert res_rejected.success is False
+        assert "rejected" in res_rejected.error_message.lower()
+        assert "unauthorized" in res_rejected.error_message.lower()
+
+    # Case 3: HTTP 401 Invalid API Key
+    mock_401 = MagicMock(status_code=401)
+    with patch("requests.get", return_value=mock_401):
+        res_401 = otx_client.get_pulse_indicators_page(pulse_id, page=1, api_key="bad-key")
+        assert res_401.success is False
+        assert "invalid or rejected api key" in res_401.error_message.lower()
+
+    # Case 4: HTTP 404 Endpoint / Resource Not Found
+    mock_404 = MagicMock(status_code=404)
+    with patch("requests.get", return_value=mock_404):
+        res_404 = otx_client.get_pulse_indicators_page(pulse_id, page=1)
+        assert res_404.success is False
+        assert "not found" in res_404.error_message.lower()
