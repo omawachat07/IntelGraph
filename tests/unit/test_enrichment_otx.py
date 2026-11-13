@@ -15,7 +15,9 @@ import requests
 
 from intelgraph.enrichment.otx import (
     AlienVaultOTXClient,
+    OTXPulseSearchOutcome,
     get_otx_pulse_web_url,
+    is_safe_otx_pagination_url,
     is_valid_pulse_id,
 )
 from intelgraph.indicators.types import IOCType
@@ -427,5 +429,339 @@ def test_read_only_guarantee_no_database_writes(otx_client):
         assert res.success is True
 
     # Database counts must remain strictly identical
+    assert len(db.list_indicators()) == initial_indicators
+    assert len(db.get_relationships()) == initial_relationships
+
+
+# =========================================================================
+# M10.4: OTX Paginated Observable Retrieval & Targeted IOC Correlation
+# =========================================================================
+
+
+def test_is_safe_otx_pagination_url():
+    """Verify pagination URL safety validator allows only official HTTPS OTX endpoints."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+
+    # Valid official endpoint URLs
+    valid_url_1 = f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators"
+    valid_url_2 = f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=2"
+    assert is_safe_otx_pagination_url(valid_url_1, pulse_id) is True
+    assert is_safe_otx_pagination_url(valid_url_2, pulse_id) is True
+
+    # Insecure HTTP scheme
+    assert (
+        is_safe_otx_pagination_url(f"http://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators", pulse_id) is False
+    )
+
+    # External / third-party domain (SSRF attempt)
+    assert (
+        is_safe_otx_pagination_url(f"https://attacker.evil.com/api/v1/pulses/{pulse_id}/indicators", pulse_id) is False
+    )
+
+    # Mismatched pulse ID in path
+    assert (
+        is_safe_otx_pagination_url("https://otx.alienvault.com/api/v1/pulses/different_id/indicators", pulse_id)
+        is False
+    )
+
+    # Wrong path
+    assert is_safe_otx_pagination_url(f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/export", pulse_id) is False
+
+    # None / Empty / Malformed
+    assert is_safe_otx_pagination_url(None, pulse_id) is False
+    assert is_safe_otx_pagination_url("", pulse_id) is False
+    assert is_safe_otx_pagination_url("not_a_url", pulse_id) is False
+
+
+def test_get_pulse_indicators_page_success_and_caching(otx_client):
+    """Verify single page retrieval from /api/v1/pulses/{pulse_id}/indicators and in-memory caching."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    mock_page_payload = {
+        "count": 250,
+        "next": f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=2",
+        "previous": None,
+        "results": [
+            {
+                "indicator": "malicious1.example.org",
+                "type": "domain",
+                "description": "C2 node",
+                "created": "2026-03-01T10:00:00",
+            },
+            {
+                "indicator": "198.51.100.22",
+                "type": "IPv4",
+                "description": "Relay node",
+                "created": "2026-03-01T10:05:00",
+            },
+        ],
+    }
+
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(mock_page_payload).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp) as mock_get:
+        page_res = otx_client.get_pulse_indicators_page(pulse_id, page=1, limit=100)
+        assert page_res.success is True
+        assert page_res.page_number == 1
+        assert page_res.total_count == 250
+        assert len(page_res.observables) == 2
+        assert page_res.observables[0].indicator == "malicious1.example.org"
+        assert page_res.observables[0].type == "domain"
+        assert page_res.has_next is True
+        assert page_res.cached is False
+
+        mock_get.assert_called_once()
+        expected_url = f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=1"
+        assert mock_get.call_args[0][0] == expected_url
+
+        # Cache check
+        mock_get.reset_mock()
+        cached_res = otx_client.get_pulse_indicators_page(pulse_id, page=1, limit=100)
+        assert cached_res.success is True
+        assert cached_res.cached is True
+        mock_get.assert_not_called()
+
+
+def test_multipage_observable_retrieval(otx_client):
+    """Verify multi-page incremental retrieval aggregates observables up to completion."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+
+    page1_data = {
+        "count": 3,
+        "next": f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=2&page=2",
+        "results": [
+            {"indicator": "alpha.example.com", "type": "domain"},
+            {"indicator": "beta.example.com", "type": "domain"},
+        ],
+    }
+    page2_data = {
+        "count": 3,
+        "next": None,
+        "results": [
+            {"indicator": "gamma.example.com", "type": "domain"},
+        ],
+    }
+
+    def fake_get(url, **kwargs):
+        resp = MagicMock(status_code=200)
+        if "page=1" in url or "page=2" not in url:
+            resp.iter_content.return_value = [json.dumps(page1_data).encode("utf-8")]
+        else:
+            resp.iter_content.return_value = [json.dumps(page2_data).encode("utf-8")]
+        return resp
+
+    with patch("requests.get", side_effect=fake_get):
+        res = otx_client.get_all_pulse_indicators(pulse_id, max_pages=5, limit=2)
+        assert res.success is True
+        assert res.total_reported_count == 3
+        assert len(res.observables) == 3
+        assert [o.indicator for o in res.observables] == ["alpha.example.com", "beta.example.com", "gamma.example.com"]
+        assert res.pages_checked == 2
+        assert res.is_complete is True
+
+
+def test_exact_domain_match_on_page_2_stops_immediately(otx_client):
+    """Verify targeted matching stops immediately upon finding an exact match on page 2."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "mhsohan.site"
+
+    page1_data = {
+        "count": 300,
+        "next": f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=2",
+        "results": [{"indicator": f"noise-{i}.example.org", "type": "domain"} for i in range(100)],
+    }
+    page2_data = {
+        "count": 300,
+        "next": f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=3",
+        "results": [
+            {"indicator": "other-node.com", "type": "domain"},
+            {"indicator": "mhsohan.site", "type": "domain", "description": "Confirmed C2 domain"},
+            {"indicator": "unreached-node.com", "type": "domain"},
+        ],
+    }
+
+    calls: list[str] = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        resp = MagicMock(status_code=200)
+        if "page=1" in url:
+            resp.iter_content.return_value = [json.dumps(page1_data).encode("utf-8")]
+        else:
+            resp.iter_content.return_value = [json.dumps(page2_data).encode("utf-8")]
+        return resp
+
+    with patch("requests.get", side_effect=fake_get):
+        search_res = otx_client.find_indicator_in_pulse(pulse_id, target, max_pages=10)
+        assert search_res.outcome == OTXPulseSearchOutcome.EXACT_MATCH_FOUND
+        assert search_res.matched_observable is not None
+        assert search_res.matched_observable.indicator == "mhsohan.site"
+        assert search_res.matched_observable.description == "Confirmed C2 domain"
+        assert search_res.pages_checked == 2
+        # Exactly 2 calls made, never called page 3!
+        assert len(calls) == 2
+
+
+def test_exact_match_vs_substring_match(otx_client):
+    """Verify that exact matching rejects substring variations (e.g. sub.target.com != target.com)."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "target.com"
+
+    page_data = {
+        "count": 4,
+        "next": None,
+        "results": [
+            {"indicator": "sub.target.com", "type": "domain"},
+            {"indicator": "target.com.evil.org", "type": "domain"},
+            {"indicator": "not-target.com", "type": "domain"},
+            {"indicator": "target.company", "type": "domain"},
+        ],
+    }
+
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(page_data).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp):
+        search_res = otx_client.find_indicator_in_pulse(pulse_id, target)
+        # Substring matches must be rejected; exhaustive search concludes NOT_FOUND
+        assert search_res.outcome == OTXPulseSearchOutcome.NOT_FOUND_EXHAUSTIVE
+        assert search_res.matched_observable is None
+        assert search_res.is_complete is True
+        assert search_res.pages_checked == 1
+
+
+def test_complete_search_with_no_match(otx_client):
+    """Verify complete search across all pages reports NOT_FOUND_EXHAUSTIVE when indicator is absent."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "clean-indicator.org"
+
+    page_data = {
+        "count": 2,
+        "next": None,
+        "results": [
+            {"indicator": "evil1.org", "type": "domain"},
+            {"indicator": "evil2.org", "type": "domain"},
+        ],
+    }
+
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(page_data).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp):
+        search_res = otx_client.find_indicator_in_pulse(pulse_id, target)
+        assert search_res.outcome == OTXPulseSearchOutcome.NOT_FOUND_EXHAUSTIVE
+        assert search_res.is_complete is True
+        assert search_res.pages_checked == 1
+        assert search_res.observables_retrieved == 2
+
+
+def test_incomplete_search_due_to_page_budget(otx_client):
+    """Verify that hitting the page safety budget reports INCOMPLETE_BUDGET, never a false negative."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "unfound-deep.org"
+
+    # Always return has_next=True with 100 noise indicators
+    def fake_get(url, **kwargs):
+        page_num = 1
+        if "page=" in url:
+            try:
+                page_num = int(url.split("page=")[1].split("&")[0])
+            except Exception:
+                page_num = 1
+        payload = {
+            "count": 1993,
+            "next": f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page={page_num + 1}",
+            "results": [{"indicator": f"noise-p{page_num}-{i}.org", "type": "domain"} for i in range(100)],
+        }
+        resp = MagicMock(status_code=200)
+        resp.iter_content.return_value = [json.dumps(payload).encode("utf-8")]
+        return resp
+
+    with patch("requests.get", side_effect=fake_get):
+        search_res = otx_client.find_indicator_in_pulse(pulse_id, target, max_pages=3)
+        assert search_res.outcome == OTXPulseSearchOutcome.INCOMPLETE_BUDGET
+        assert search_res.is_complete is False
+        assert search_res.pages_checked == 3
+        assert search_res.observables_retrieved == 300
+        assert search_res.total_reported_count == 1993
+        assert "page budget reached" in search_res.error_message.lower()
+
+
+def test_oversized_individual_page_handled_gracefully(otx_client):
+    """Verify that an individual page exceeding 512KB is rejected safely without crashing."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [b"X" * 100000 for _ in range(7)]  # 700 KB
+
+    with patch("requests.get", return_value=mock_resp):
+        page_res = otx_client.get_pulse_indicators_page(pulse_id, page=1)
+        assert page_res.success is False
+        assert "exceeded safe ceiling" in page_res.error_message.lower()
+
+        search_res = otx_client.find_indicator_in_pulse(pulse_id, "test.com")
+        assert search_res.outcome == OTXPulseSearchOutcome.INCOMPLETE_ERROR
+
+
+def test_repeated_pagination_url_cycle_protection(otx_client):
+    """Verify cycle detection prevents infinite loops when provider returns looping next URLs."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    loop_url = f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=1"
+
+    loop_payload = {
+        "count": 100,
+        "next": loop_url,  # Points back to itself!
+        "results": [{"indicator": "sample.org", "type": "domain"}],
+    }
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(loop_payload).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp):
+        search_res = otx_client.find_indicator_in_pulse(pulse_id, "missing.org", max_pages=5)
+        assert search_res.outcome == OTXPulseSearchOutcome.INCOMPLETE_ERROR
+        assert "cycle detected" in search_res.error_message.lower()
+
+
+def test_rate_limiting_and_timeouts_during_search(otx_client):
+    """Verify HTTP 429 and timeouts during paginated search are reported as incomplete."""
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+
+    # 1. Rate Limit 429
+    mock_429 = MagicMock(status_code=429)
+    with patch("requests.get", return_value=mock_429):
+        search_429 = otx_client.find_indicator_in_pulse(pulse_id, "test.org")
+        assert search_429.outcome == OTXPulseSearchOutcome.INCOMPLETE_RATE_LIMITED
+        assert search_429.is_complete is False
+
+    otx_client.clear_cache()
+
+    # 2. Timeout
+    with patch("requests.get", side_effect=requests.exceptions.Timeout("Timeout")):
+        search_timeout = otx_client.find_indicator_in_pulse(pulse_id, "test.org")
+        assert search_timeout.outcome == OTXPulseSearchOutcome.INCOMPLETE_TIMEOUT
+        assert search_timeout.is_complete is False
+
+
+def test_no_database_writes_during_paginated_search(otx_client):
+    """Verify that paginated indicators retrieval and targeted search never write to the database."""
+    from intelgraph.database.repository import get_active_db_manager
+
+    db = get_active_db_manager()
+    initial_indicators = len(db.list_indicators())
+    initial_relationships = len(db.get_relationships())
+
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    payload = {
+        "count": 1,
+        "next": None,
+        "results": [{"indicator": "test-read-only.org", "type": "domain"}],
+    }
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(payload).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp):
+        otx_client.get_pulse_indicators_page(pulse_id, page=1)
+        otx_client.find_indicator_in_pulse(pulse_id, "test-read-only.org")
+        otx_client.get_all_pulse_indicators(pulse_id, max_pages=2)
+
     assert len(db.list_indicators()) == initial_indicators
     assert len(db.get_relationships()) == initial_relationships

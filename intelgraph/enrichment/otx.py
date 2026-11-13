@@ -1,8 +1,8 @@
 """
 AlienVault OTX (Open Threat Exchange) Read-Only Enrichment Adapter.
 Provides on-demand, analyst-initiated query capabilities for domains, IPs, and file hashes.
-Enforces strict security boundaries: read-only queries, 5s timeout, 512KB payload bounds,
-in-memory TTL caching, and zero secret logging.
+Enforces strict security boundaries: read-only queries, 5s timeout, 512KB per-page payload bounds,
+in-memory TTL caching, safe pagination URL validation, and zero secret logging.
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import re
 import time
+import urllib.parse
 from datetime import datetime, timezone
+from enum import Enum
 
 import requests
 from pydantic import BaseModel, Field
@@ -43,12 +45,47 @@ def get_otx_pulse_web_url(pulse_id: str | None) -> str | None:
     return None
 
 
+def is_safe_otx_pagination_url(url: str | None, pulse_id: str) -> bool:
+    """
+    Validate that an OTX pagination URL strictly targets the official OTX pulse indicators endpoint.
+    Prevents SSRF, scheme tampering, host redirection, or path traversal.
+    """
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        parsed = urllib.parse.urlparse(url.strip())
+        if parsed.scheme != "https":
+            return False
+        if parsed.netloc.lower() not in ("otx.alienvault.com",):
+            return False
+        expected_path = f"/api/v1/pulses/{pulse_id.strip()}/indicators"
+        if parsed.path.rstrip("/") != expected_path:
+            return False
+        return True
+    except Exception:
+        return False
+
+
+class OTXPulseSearchOutcome(str, Enum):
+    """Outcome classification for targeted pulse observable searches."""
+
+    EXACT_MATCH_FOUND = "exact_match_found"
+    NOT_FOUND_EXHAUSTIVE = "not_found_exhaustive"
+    INCOMPLETE_BUDGET = "incomplete_budget"
+    INCOMPLETE_ERROR = "incomplete_error"
+    INCOMPLETE_RATE_LIMITED = "incomplete_rate_limited"
+    INCOMPLETE_TIMEOUT = "incomplete_timeout"
+
+
 class OTXPulseObservable(BaseModel):
     """Observable/IOC associated with a threat pulse report."""
 
     indicator: str
     type: str = "unknown"
     description: str | None = None
+    created: str | None = None
+    title: str | None = None
+    role: str | None = None
 
 
 class OTXPulse(BaseModel):
@@ -79,6 +116,49 @@ class OTXPulseDetailResult(BaseModel):
     pulse_id: str
     success: bool
     pulse: OTXPulse | None = None
+    cached: bool = False
+    error_message: str | None = None
+
+
+class OTXPulseIndicatorsPage(BaseModel):
+    """Single paginated page of observables from /api/v1/pulses/{pulse_id}/indicators."""
+
+    pulse_id: str
+    page_number: int
+    success: bool
+    total_count: int = 0
+    observables: list[OTXPulseObservable] = Field(default_factory=list)
+    has_next: bool = False
+    next_url: str | None = None
+    cached: bool = False
+    error_message: str | None = None
+
+
+class OTXPulseSearchResult(BaseModel):
+    """Result of searching for a specific indicator inside an OTX pulse."""
+
+    pulse_id: str
+    searched_indicator: str
+    outcome: OTXPulseSearchOutcome
+    matched_observable: OTXPulseObservable | None = None
+    total_reported_count: int = 0
+    observables_retrieved: int = 0
+    pages_checked: int = 0
+    is_complete: bool = False
+    pulse_name: str | None = None
+    author_name: str | None = None
+    error_message: str | None = None
+
+
+class OTXPulseObservablesResult(BaseModel):
+    """Result of retrieving observables page-by-page from /api/v1/pulses/{pulse_id}/indicators."""
+
+    pulse_id: str
+    success: bool
+    total_reported_count: int = 0
+    observables: list[OTXPulseObservable] = Field(default_factory=list)
+    pages_checked: int = 0
+    is_complete: bool = False
     cached: bool = False
     error_message: str | None = None
 
@@ -117,6 +197,8 @@ class AlienVaultOTXClient:
         self._cache: dict[tuple[str, str], tuple[float, OTXEnrichmentResult]] = {}
         # In-memory cache for pulse details: pulse_id -> (timestamp, OTXPulseDetailResult)
         self._pulse_cache: dict[str, tuple[float, OTXPulseDetailResult]] = {}
+        # In-memory cache for paginated indicators pages: (pulse_id, page, limit) -> (timestamp, OTXPulseIndicatorsPage)
+        self._page_cache: dict[tuple[str, int, int], tuple[float, OTXPulseIndicatorsPage]] = {}
 
     def get_endpoint_url(self, ioc_type: IOCType, value: str) -> str | None:
         """Map IOC type to official AlienVault OTX general indicator endpoint."""
@@ -136,6 +218,13 @@ class AlienVaultOTXClient:
         if is_valid_pulse_id(pulse_id):
             assert pulse_id is not None
             return f"{self.PULSES_BASE_URL}/{pulse_id.strip()}"
+        return None
+
+    def get_pulse_indicators_endpoint_url(self, pulse_id: str | None, page: int = 1, limit: int = 100) -> str | None:
+        """Map pulse ID to official AlienVault OTX paginated indicators endpoint."""
+        if is_valid_pulse_id(pulse_id):
+            assert pulse_id is not None
+            return f"{self.PULSES_BASE_URL}/{pulse_id.strip()}/indicators?limit={limit}&page={page}"
         return None
 
     def query_indicator(
@@ -170,7 +259,6 @@ class AlienVaultOTXClient:
                 error_message=f"Enrichment endpoint not supported for IOC type '{type_str}'",
             )
 
-        # Determine effective API key (configured env/setting takes precedence or passed parameter)
         effective_key = api_key or config.otx_api_key
 
         headers = {
@@ -228,7 +316,7 @@ class AlienVaultOTXClient:
                     error_message=f"OTX API error: HTTP status {response.status_code}",
                 )
 
-            # Enforce 512 KB payload size ceiling to prevent memory exhaustion
+            # Enforce 512 KB payload size ceiling
             raw_bytes = bytearray()
             for chunk in response.iter_content(chunk_size=8192):
                 raw_bytes.extend(chunk)
@@ -291,7 +379,7 @@ class AlienVaultOTXClient:
                 p_obs: list[OTXPulseObservable] = []
                 raw_indicators = p.get("indicators", [])
                 if isinstance(raw_indicators, list):
-                    for ind_item in raw_indicators[:50]:  # limit to 50 for safety
+                    for ind_item in raw_indicators[:50]:
                         if isinstance(ind_item, dict):
                             val = ind_item.get("indicator") or ind_item.get("value") or ""
                             if val:
@@ -300,6 +388,9 @@ class AlienVaultOTXClient:
                                         indicator=str(val),
                                         type=str(ind_item.get("type", "unknown")),
                                         description=ind_item.get("description") or ind_item.get("title"),
+                                        created=ind_item.get("created"),
+                                        title=ind_item.get("title"),
+                                        role=ind_item.get("role"),
                                     )
                                 )
                         elif isinstance(ind_item, str) and ind_item.strip():
@@ -472,11 +563,10 @@ class AlienVaultOTXClient:
                     error_message="Malformed JSON response from OTX pulse detail endpoint.",
                 )
 
-            # Parse observables
             p_obs: list[OTXPulseObservable] = []
             raw_indicators = data.get("indicators", [])
             if isinstance(raw_indicators, list):
-                for ind_item in raw_indicators[:100]:  # Cap at 100
+                for ind_item in raw_indicators[:100]:
                     if isinstance(ind_item, dict):
                         val = ind_item.get("indicator") or ind_item.get("value") or ""
                         if val:
@@ -485,6 +575,9 @@ class AlienVaultOTXClient:
                                     indicator=str(val),
                                     type=str(ind_item.get("type", "unknown")),
                                     description=ind_item.get("description") or ind_item.get("title"),
+                                    created=ind_item.get("created"),
+                                    title=ind_item.get("title"),
+                                    role=ind_item.get("role"),
                                 )
                             )
                     elif isinstance(ind_item, str) and ind_item.strip():
@@ -549,10 +642,419 @@ class AlienVaultOTXClient:
                 error_message=f"Unexpected error: {type(e).__name__}",
             )
 
+    def get_pulse_indicators_page(
+        self,
+        pulse_id: str | None,
+        page: int = 1,
+        limit: int = 100,
+        api_key: str | None = None,
+        direct_url: str | None = None,
+    ) -> OTXPulseIndicatorsPage:
+        """
+        Retrieve a single paginated page of pulse indicators from
+        GET /api/v1/pulses/{pulse_id}/indicators.
+        Supports page/limit parameters or validated direct 'next' URLs.
+        Enforces per-page 512KB payload bounds and in-memory caching.
+        """
+        if not is_valid_pulse_id(pulse_id):
+            return OTXPulseIndicatorsPage(
+                pulse_id=pulse_id or "",
+                page_number=page,
+                success=False,
+                error_message="Invalid or missing pulse ID format.",
+            )
+
+        assert pulse_id is not None
+        clean_id = pulse_id.strip()
+
+        # Check in-memory page cache
+        cache_key = (clean_id, page, limit)
+        now = time.time()
+        if cache_key in self._page_cache:
+            cached_time, cached_page = self._page_cache[cache_key]
+            if now - cached_time < self.cache_ttl:
+                copy_dict = cached_page.model_dump()
+                copy_dict["cached"] = True
+                return OTXPulseIndicatorsPage(**copy_dict)
+
+        # Resolve URL
+        if direct_url:
+            if not is_safe_otx_pagination_url(direct_url, clean_id):
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message=f"Untrusted or invalid pagination URL rejected: {direct_url}",
+                )
+            url = direct_url
+        else:
+            url = self.get_pulse_indicators_endpoint_url(clean_id, page=page, limit=limit)
+
+        if not url:
+            return OTXPulseIndicatorsPage(
+                pulse_id=clean_id,
+                page_number=page,
+                success=False,
+                error_message="Could not construct valid indicators endpoint URL.",
+            )
+
+        effective_key = api_key or config.otx_api_key
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": f"IntelGraph-Workbench/{config.app_version} (Threat Intel Pair Program)",
+        }
+        if effective_key and effective_key.strip():
+            headers["X-OTX-API-KEY"] = effective_key.strip()
+
+        try:
+            logger.info(f"Querying OTX pulse indicators page {page} for: {clean_id}")
+            response = requests.get(
+                url,
+                headers=headers,
+                timeout=config.otx_timeout_seconds,
+                stream=True,
+            )
+
+            if response.status_code == 429:
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message="AlienVault OTX rate limit exceeded (HTTP 429).",
+                )
+
+            if response.status_code in (401, 403):
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message="AlienVault OTX request unauthorized (HTTP 403).",
+                )
+
+            if response.status_code == 404:
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message="Pulse indicators not found (HTTP 404).",
+                )
+
+            if response.status_code != 200:
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message=f"OTX API error: HTTP status {response.status_code}",
+                )
+
+            # Enforce 512KB payload ceiling for this page
+            raw_bytes = bytearray()
+            for chunk in response.iter_content(chunk_size=8192):
+                raw_bytes.extend(chunk)
+                if len(raw_bytes) > config.otx_max_response_bytes:
+                    return OTXPulseIndicatorsPage(
+                        pulse_id=clean_id,
+                        page_number=page,
+                        success=False,
+                        error_message=f"Page response payload exceeded safe ceiling of {config.otx_max_response_bytes} bytes",
+                    )
+
+            data = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+            if not isinstance(data, dict):
+                return OTXPulseIndicatorsPage(
+                    pulse_id=clean_id,
+                    page_number=page,
+                    success=False,
+                    error_message="Malformed JSON response from OTX pulse indicators endpoint.",
+                )
+
+            total_count = int(data.get("count", 0))
+            next_url_raw = data.get("next")
+            next_url = str(next_url_raw).strip() if next_url_raw else None
+            has_next = bool(next_url)
+
+            raw_results = data.get("results") or data.get("indicators") or []
+            if not isinstance(raw_results, list):
+                raw_results = []
+
+            observables: list[OTXPulseObservable] = []
+            for item in raw_results:
+                if isinstance(item, dict):
+                    ind_val = item.get("indicator") or item.get("value") or ""
+                    if ind_val:
+                        observables.append(
+                            OTXPulseObservable(
+                                indicator=str(ind_val).strip(),
+                                type=str(item.get("type", "unknown")).strip(),
+                                description=item.get("description") or item.get("title"),
+                                created=item.get("created"),
+                                title=item.get("title"),
+                                role=item.get("role"),
+                            )
+                        )
+                elif isinstance(item, str) and item.strip():
+                    observables.append(OTXPulseObservable(indicator=item.strip(), type="unknown"))
+
+            page_result = OTXPulseIndicatorsPage(
+                pulse_id=clean_id,
+                page_number=page,
+                success=True,
+                total_count=total_count or len(observables),
+                observables=observables,
+                has_next=has_next,
+                next_url=next_url,
+                cached=False,
+            )
+
+            self._page_cache[cache_key] = (now, page_result)
+            return page_result
+
+        except requests.exceptions.Timeout:
+            return OTXPulseIndicatorsPage(
+                pulse_id=clean_id,
+                page_number=page,
+                success=False,
+                error_message=f"Request timed out after {config.otx_timeout_seconds}s connecting to AlienVault OTX",
+            )
+        except requests.exceptions.ConnectionError:
+            return OTXPulseIndicatorsPage(
+                pulse_id=clean_id,
+                page_number=page,
+                success=False,
+                error_message="Network connection error connecting to AlienVault OTX",
+            )
+        except Exception as e:
+            logger.error(f"Error querying OTX pulse indicators page {page} for {clean_id}: {e}")
+            return OTXPulseIndicatorsPage(
+                pulse_id=clean_id,
+                page_number=page,
+                success=False,
+                error_message=f"Unexpected error: {type(e).__name__}",
+            )
+
+    def find_indicator_in_pulse(
+        self,
+        pulse_id: str | None,
+        target_indicator: str,
+        max_pages: int = 10,
+        page_size: int = 100,
+        api_key: str | None = None,
+        pulse_name: str | None = None,
+        author_name: str | None = None,
+    ) -> OTXPulseSearchResult:
+        """
+        Targeted observable matching inside an AlienVault OTX pulse.
+        Retrieves observable pages incrementally, evaluates exact normalized match,
+        and stops immediately once an exact match is found.
+        Never declares a negative result when only partial pages were checked.
+        """
+        if not is_valid_pulse_id(pulse_id):
+            return OTXPulseSearchResult(
+                pulse_id=pulse_id or "",
+                searched_indicator=target_indicator,
+                outcome=OTXPulseSearchOutcome.INCOMPLETE_ERROR,
+                error_message="Invalid or missing pulse ID format.",
+            )
+
+        assert pulse_id is not None
+        clean_id = pulse_id.strip()
+        norm_target = target_indicator.strip().lower()
+
+        visited_urls: set[str] = set()
+        pages_checked = 0
+        observables_retrieved = 0
+        total_reported = 0
+        next_page_url: str | None = None
+
+        for page_idx in range(1, max_pages + 1):
+            page_res = self.get_pulse_indicators_page(
+                clean_id,
+                page=page_idx,
+                limit=page_size,
+                api_key=api_key,
+                direct_url=next_page_url,
+            )
+
+            if not page_res.success:
+                err_lower = (page_res.error_message or "").lower()
+                if "rate limit" in err_lower or "429" in err_lower:
+                    outcome = OTXPulseSearchOutcome.INCOMPLETE_RATE_LIMITED
+                elif "timed out" in err_lower or "timeout" in err_lower:
+                    outcome = OTXPulseSearchOutcome.INCOMPLETE_TIMEOUT
+                else:
+                    outcome = OTXPulseSearchOutcome.INCOMPLETE_ERROR
+
+                return OTXPulseSearchResult(
+                    pulse_id=clean_id,
+                    searched_indicator=target_indicator,
+                    outcome=outcome,
+                    total_reported_count=total_reported,
+                    observables_retrieved=observables_retrieved,
+                    pages_checked=pages_checked,
+                    is_complete=False,
+                    pulse_name=pulse_name,
+                    author_name=author_name,
+                    error_message=page_res.error_message,
+                )
+
+            pages_checked += 1
+            observables_retrieved += len(page_res.observables)
+            total_reported = page_res.total_count
+
+            # Cycle detection for pagination URLs
+            if page_res.next_url:
+                if page_res.next_url in visited_urls:
+                    logger.warning(f"Repeated pagination URL cycle detected for pulse {clean_id}: {page_res.next_url}")
+                    return OTXPulseSearchResult(
+                        pulse_id=clean_id,
+                        searched_indicator=target_indicator,
+                        outcome=OTXPulseSearchOutcome.INCOMPLETE_ERROR,
+                        total_reported_count=total_reported,
+                        observables_retrieved=observables_retrieved,
+                        pages_checked=pages_checked,
+                        is_complete=False,
+                        pulse_name=pulse_name,
+                        author_name=author_name,
+                        error_message="Pagination cycle detected from provider.",
+                    )
+                visited_urls.add(page_res.next_url)
+
+            next_page_url = page_res.next_url
+
+            # Evaluate exact matching on each observable
+            for obs in page_res.observables:
+                obs_norm = obs.indicator.strip().lower()
+                if obs_norm == norm_target:
+                    # STOP IMMEDIATELY UPON EXACT MATCH!
+                    return OTXPulseSearchResult(
+                        pulse_id=clean_id,
+                        searched_indicator=target_indicator,
+                        outcome=OTXPulseSearchOutcome.EXACT_MATCH_FOUND,
+                        matched_observable=obs,
+                        total_reported_count=total_reported,
+                        observables_retrieved=observables_retrieved,
+                        pages_checked=pages_checked,
+                        is_complete=not page_res.has_next,
+                        pulse_name=pulse_name,
+                        author_name=author_name,
+                    )
+
+            # If no more pages exist, search is exhaustively negative
+            if not page_res.has_next or len(page_res.observables) == 0:
+                return OTXPulseSearchResult(
+                    pulse_id=clean_id,
+                    searched_indicator=target_indicator,
+                    outcome=OTXPulseSearchOutcome.NOT_FOUND_EXHAUSTIVE,
+                    total_reported_count=total_reported,
+                    observables_retrieved=observables_retrieved,
+                    pages_checked=pages_checked,
+                    is_complete=True,
+                    pulse_name=pulse_name,
+                    author_name=author_name,
+                )
+
+        # Reached safety budget with additional pages remaining
+        return OTXPulseSearchResult(
+            pulse_id=clean_id,
+            searched_indicator=target_indicator,
+            outcome=OTXPulseSearchOutcome.INCOMPLETE_BUDGET,
+            total_reported_count=total_reported,
+            observables_retrieved=observables_retrieved,
+            pages_checked=pages_checked,
+            is_complete=False,
+            pulse_name=pulse_name,
+            author_name=author_name,
+            error_message=(
+                f"Page budget reached ({max_pages} pages, {observables_retrieved} observables evaluated of "
+                f"{total_reported} reported). Additional pages remain on OTX; search is incomplete."
+            ),
+        )
+
+    def get_all_pulse_indicators(
+        self,
+        pulse_id: str | None,
+        max_pages: int = 10,
+        limit: int = 100,
+        api_key: str | None = None,
+    ) -> OTXPulseObservablesResult:
+        """
+        Retrieve pulse observables page-by-page from /api/v1/pulses/{pulse_id}/indicators
+        up to the specified page safety budget.
+        """
+        if not is_valid_pulse_id(pulse_id):
+            return OTXPulseObservablesResult(
+                pulse_id=pulse_id or "",
+                success=False,
+                error_message="Invalid or missing pulse ID format.",
+            )
+
+        assert pulse_id is not None
+        clean_id = pulse_id.strip()
+
+        aggregated: list[OTXPulseObservable] = []
+        pages_checked = 0
+        total_reported = 0
+        has_more = False
+        next_url: str | None = None
+        visited_urls: set[str] = set()
+
+        for page_idx in range(1, max_pages + 1):
+            page_res = self.get_pulse_indicators_page(
+                clean_id,
+                page=page_idx,
+                limit=limit,
+                api_key=api_key,
+                direct_url=next_url,
+            )
+
+            if not page_res.success:
+                if pages_checked == 0:
+                    return OTXPulseObservablesResult(
+                        pulse_id=clean_id,
+                        success=False,
+                        error_message=page_res.error_message,
+                    )
+                # If subsequent page failed, return what we have with notice
+                return OTXPulseObservablesResult(
+                    pulse_id=clean_id,
+                    success=True,
+                    total_reported_count=total_reported,
+                    observables=aggregated,
+                    pages_checked=pages_checked,
+                    is_complete=False,
+                    error_message=f"Retrieval halted at page {page_idx}: {page_res.error_message}",
+                )
+
+            pages_checked += 1
+            aggregated.extend(page_res.observables)
+            total_reported = page_res.total_count
+
+            if page_res.next_url:
+                if page_res.next_url in visited_urls:
+                    break
+                visited_urls.add(page_res.next_url)
+
+            next_url = page_res.next_url
+            has_more = page_res.has_next
+
+            if not has_more or len(page_res.observables) == 0:
+                break
+
+        return OTXPulseObservablesResult(
+            pulse_id=clean_id,
+            success=True,
+            total_reported_count=total_reported or len(aggregated),
+            observables=aggregated,
+            pages_checked=pages_checked,
+            is_complete=not has_more,
+            cached=False,
+        )
+
     def clear_cache(self) -> None:
-        """Clear client in-memory cache for both indicators and pulse details."""
+        """Clear client in-memory cache for indicators, pulse details, and paginated pages."""
         self._cache.clear()
         self._pulse_cache.clear()
+        self._page_cache.clear()
 
 
 # Module singleton

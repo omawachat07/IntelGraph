@@ -20,7 +20,11 @@ from app.components.ui_cards import (
 )
 from intelgraph.aging.lifecycle import aging_engine
 from intelgraph.database.repository import get_active_db_manager
-from intelgraph.enrichment.otx import is_valid_pulse_id, otx_client
+from intelgraph.enrichment.otx import (
+    OTXPulseSearchOutcome,
+    is_valid_pulse_id,
+    otx_client,
+)
 from intelgraph.indicators.types import detect_and_normalize_ioc
 from intelgraph.scoring.model import confidence_scorer
 
@@ -216,17 +220,173 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             unsafe_allow_html=True,
                         )
 
-                    # Associated Observables
+                    # 1. Targeted Indicator Correlation (Req 2 & 3)
                     st.markdown(
-                        "<b style='color: #9BA3B8; font-size: 0.82rem;'>Associated Pulse Observables:</b>",
+                        "<div style='margin-top: 14px; margin-bottom: 6px; font-weight: 600; font-size: 0.84rem; color: #F0F3FA;'>Targeted Indicator Correlation:</div>",
                         unsafe_allow_html=True,
                     )
-                    pulse_obs_key = f"pulse_detail_{pulse.id}"
+
+                    search_key = f"pulse_search_{pulse.id}_{normalized}"
+                    if pulse.id and is_valid_pulse_id(pulse.id):
+                        col_s_btn, col_s_info = st.columns([2.2, 2.8])
+                        with col_s_btn:
+                            if st.button(
+                                "Find searched indicator in this pulse",
+                                key=f"find_ioc_{key_prefix}_{pulse.id}_{idx}",
+                                type="primary",
+                            ):
+                                with st.spinner(f"Evaluating pulse pages for exact match of '{normalized}'..."):
+                                    search_res = otx_client.find_indicator_in_pulse(
+                                        pulse.id,
+                                        normalized,
+                                        max_pages=10,
+                                        page_size=100,
+                                        pulse_name=pulse.name,
+                                        author_name=pulse.author_name,
+                                    )
+                                    st.session_state[search_key] = search_res
+                                    st.rerun()
+                        with col_s_info:
+                            st.caption("Searches up to 10 pages (1,000 observables) incrementally for exact match.")
+
+                        # Display Search Outcome if performed (Req 3)
+                        if search_key in st.session_state:
+                            s_res = st.session_state[search_key]
+                            if s_res.outcome == OTXPulseSearchOutcome.EXACT_MATCH_FOUND and s_res.matched_observable:
+                                m_obs = s_res.matched_observable
+                                st.markdown(
+                                    f"""
+                                    <div style="background: rgba(0, 229, 163, 0.08); border: 1px solid rgba(0, 229, 163, 0.4); border-radius: 6px; padding: 12px 16px; margin: 10px 0;">
+                                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                                            <span style="color: #00E5A3; font-weight: 600; font-size: 0.88rem;">✓ Exact Match Confirmed in Pulse Report</span>
+                                            <span class="ig-badge ig-badge-domain">{html.escape(m_obs.type.upper())}</span>
+                                        </div>
+                                        <div style="margin-bottom: 6px;">
+                                            <code style="font-family: 'IBM Plex Mono', monospace; font-size: 0.92rem; color: #00E5A3;">{html.escape(m_obs.indicator)}</code>
+                                        </div>
+                                        {f'<div style="font-size: 0.80rem; color: #D1D5DB; margin-bottom: 4px;"><b>Description:</b> {html.escape(m_obs.description)}</div>' if m_obs.description else ""}
+                                        <div style="font-size: 0.76rem; color: #9BA3B8;">
+                                            <b>Search Telemetry:</b> Found on page {s_res.pages_checked} ({s_res.observables_retrieved} observables evaluated of {s_res.total_reported_count} total reported by OTX).
+                                        </div>
+                                    </div>
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                            elif s_res.outcome == OTXPulseSearchOutcome.NOT_FOUND_EXHAUSTIVE:
+                                st.markdown(
+                                    f"""
+                                    <div style="background: rgba(22, 25, 34, 0.8); border: 1px solid #252B3D; border-radius: 6px; padding: 12px 16px; margin: 10px 0;">
+                                        <div style="color: #F0F3FA; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px;">
+                                            Searched Indicator Not Found in This Pulse
+                                        </div>
+                                        <div style="font-size: 0.80rem; color: #9BA3B8; line-height: 1.5;">
+                                            Exhaustively checked all {s_res.pages_checked} page(s) ({s_res.observables_retrieved} of {s_res.total_reported_count} total observables reported by OTX).
+                                            The indicator <code style="color: #00E5A3;">{html.escape(normalized)}</code> is not present in this pulse report.
+                                        </div>
+                                    </div>
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                            elif s_res.outcome == OTXPulseSearchOutcome.INCOMPLETE_BUDGET:
+                                st.markdown(
+                                    f"""
+                                    <div style="background: rgba(229, 168, 59, 0.08); border: 1px solid rgba(229, 168, 59, 0.4); border-radius: 6px; padding: 12px 16px; margin: 10px 0;">
+                                        <div style="color: #E5A83B; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px;">
+                                            ⚠ Search Incomplete: Safety Page Budget Reached
+                                        </div>
+                                        <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.5;">
+                                            Evaluated {s_res.observables_retrieved} observables across {s_res.pages_checked} page(s) (safety budget: 10 pages) without an exact match.
+                                            {s_res.total_reported_count - s_res.observables_retrieved} observables remain unchecked on OTX.
+                                            <b>Negative presence cannot be declared.</b>
+                                        </div>
+                                    </div>
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                            elif s_res.outcome == OTXPulseSearchOutcome.INCOMPLETE_RATE_LIMITED:
+                                st.markdown(
+                                    f"""
+                                    <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; padding: 12px 16px; margin: 10px 0;">
+                                        <div style="color: #EF4444; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px;">
+                                            ⚠ Search Incomplete: Rate Limit Exceeded
+                                        </div>
+                                        <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.5;">
+                                            AlienVault OTX rate limit (HTTP 429) encountered after page {s_res.pages_checked}. Search is incomplete.
+                                        </div>
+                                    </div>
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                            else:
+                                st.markdown(
+                                    f"""
+                                    <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; padding: 12px 16px; margin: 10px 0;">
+                                        <div style="color: #EF4444; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px;">
+                                            ⚠ Search Incomplete: Provider Interruption
+                                        </div>
+                                        <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.5;">
+                                            Query interrupted: {html.escape(s_res.error_message or "Unknown provider error")}. Search is incomplete.
+                                        </div>
+                                    </div>
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                    else:
+                        st.markdown(
+                            "<div style='color: #656D84; font-style: italic; font-size: 0.80rem; margin-bottom: 8px;'>Targeted indicator correlation unavailable (valid pulse ID not provided).</div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    # 2. Observables Retrieval & Telemetry (Req 1, 4 & 5)
+                    st.markdown(
+                        "<div style='margin-top: 14px; margin-bottom: 6px; font-weight: 600; font-size: 0.84rem; color: #F0F3FA;'>Pulse Observables & Evidence Telemetry:</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                    pulse_obs_key = f"pulse_obs_{pulse.id}"
                     observables_to_show = pulse.indicators
+                    pages_retrieved = 0
+                    is_retrieval_complete = False
+                    total_reported = pulse.indicator_count or len(pulse.indicators)
+
                     if pulse.id and pulse_obs_key in st.session_state:
-                        fetched_detail = st.session_state[pulse_obs_key]
-                        if fetched_detail and fetched_detail.pulse and fetched_detail.pulse.indicators:
-                            observables_to_show = fetched_detail.pulse.indicators
+                        fetched_res = st.session_state[pulse_obs_key]
+                        if fetched_res and fetched_res.success:
+                            observables_to_show = fetched_res.observables
+                            pages_retrieved = fetched_res.pages_checked
+                            is_retrieval_complete = fetched_res.is_complete
+                            total_reported = fetched_res.total_reported_count
+
+                    # Telemetry Metrics Grid (Req 5: Clearly separated information)
+                    tm1, tm2, tm3, tm4 = st.columns(4)
+                    with tm1:
+                        st.markdown(
+                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Reported by OTX</div><div style='font-size: 1.05rem; font-weight: 600; color: #F0F3FA;'>{total_reported:,}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    with tm2:
+                        st.markdown(
+                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Actually Retrieved</div><div style='font-size: 1.05rem; font-weight: 600; color: #00E5A3;'>{len(observables_to_show):,}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    with tm3:
+                        st.markdown(
+                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Pages Checked</div><div style='font-size: 1.05rem; font-weight: 600; color: #38BDF8;'>{pages_retrieved if pages_retrieved > 0 else (1 if len(observables_to_show) > 0 else 0)}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    with tm4:
+                        status_str = (
+                            "Complete"
+                            if is_retrieval_complete
+                            else ("Initial Batch" if len(observables_to_show) > 0 else "Not Loaded")
+                        )
+                        status_color = "#00E5A3" if is_retrieval_complete else "#E5A83B"
+                        st.markdown(
+                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Retrieval Status</div><div style='font-size: 0.90rem; font-weight: 600; color: {status_color};'>{status_str}</div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
 
                     if observables_to_show:
                         st.markdown(
@@ -249,31 +409,38 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                                 """,
                                 unsafe_allow_html=True,
                             )
-                    else:
-                        if pulse.id and is_valid_pulse_id(pulse.id):
-                            col_f_btn, col_f_msg = st.columns([1.8, 3.2])
+                        if len(observables_to_show) > 30:
+                            st.caption(f"... and {len(observables_to_show) - 30} additional loaded observable(s).")
+
+                    # Paginated Observable Retrieval Control (Req 1 & 4)
+                    if pulse.id and is_valid_pulse_id(pulse.id):
+                        if not is_retrieval_complete and (len(observables_to_show) < total_reported):
+                            col_f_btn, col_f_msg = st.columns([2.0, 3.0])
                             with col_f_btn:
                                 if st.button(
-                                    "Fetch Associated Observables", key=f"fetch_obs_{key_prefix}_{pulse.id}_{idx}"
+                                    "Fetch Pulse Observables (Paginated)",
+                                    key=f"fetch_obs_{key_prefix}_{pulse.id}_{idx}",
                                 ):
-                                    with st.spinner("Fetching report observables from OTX API..."):
-                                        detail_res = otx_client.get_pulse_details(pulse.id)
-                                        st.session_state[pulse_obs_key] = detail_res
+                                    with st.spinner("Retrieving observable pages via OTX paginated API..."):
+                                        paginated_res = otx_client.get_all_pulse_indicators(
+                                            pulse.id, max_pages=10, limit=100
+                                        )
+                                        st.session_state[pulse_obs_key] = paginated_res
                                         st.rerun()
                             with col_f_msg:
-                                st.caption(f"{pulse.indicator_count or 0} observable(s) recorded in pulse metadata.")
+                                st.caption("Queries GET /api/v1/pulses/{id}/indicators incrementally (100/page).")
 
                             if pulse_obs_key in st.session_state:
-                                detail_res = st.session_state[pulse_obs_key]
-                                if not detail_res.success:
+                                p_res = st.session_state[pulse_obs_key]
+                                if not p_res.success:
                                     st.warning(
-                                        f"Could not load observables: {html.escape(detail_res.error_message or 'Unknown error')}"
+                                        f"Could not load observables: {html.escape(p_res.error_message or 'Unknown error')}"
                                     )
-                        else:
-                            st.markdown(
-                                "<div style='color: #656D84; font-style: italic; font-size: 0.82rem; margin-top: 4px;'>No individual observables bundled in this summary report (valid pulse ID unavailable).</div>",
-                                unsafe_allow_html=True,
-                            )
+                    else:
+                        st.markdown(
+                            "<div style='color: #656D84; font-style: italic; font-size: 0.82rem; margin-top: 4px;'>No individual observables bundled in this summary report (valid pulse ID unavailable).</div>",
+                            unsafe_allow_html=True,
+                        )
 
 
 def render_threat_lookup_page():
