@@ -1,5 +1,5 @@
 """
-Relationship Graph Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M9.3 Public Product Edition).
+Relationship Explorer Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M10.3 Premium UI Edition).
 Provides interactive PyVis network exploration, node detail inspection,
 neighbor tracing, and structural path analysis within a dark graphite research workbench aesthetic.
 """
@@ -21,7 +21,7 @@ def render_graph_page():
     <div>
         <h2>Relationship Explorer</h2>
         <div class="ig-page-subtitle">
-            Evidence-backed relationship graph mapping C2 infrastructure, resolved domains, and payload associations.
+            Evidence-backed relationship graph mapping C2 infrastructure, resolved domains, payload distributions, and beacon telemetry.
         </div>
     </div>
     """,
@@ -45,13 +45,16 @@ def render_graph_page():
         with st.container(border=True, key="graph-empty-card"):
             st.markdown(
                 """
-                <div style="text-align: center; padding: 40px 20px;">
+                <div style="text-align: center; padding: 44px 20px;">
+                    <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 12px;">
+                        ☍
+                    </div>
                     <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Verified Public Infrastructure Relationships</h3>
-                    <p style="color: #9BA3B8; max-width: 540px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
+                    <p style="color: #9BA3B8; max-width: 540px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.55;">
                         No public infrastructure indicators or relational connections are currently indexed in the active corpus.
                         IntelGraph constructs relational telemetry (such as payload URLs linked to C2 hosts) automatically as upstream threat feeds synchronize.
                     </p>
-                    <div style="padding: 10px 14px; background: #13161F; border-radius: 4px; border: 1px solid #252B3D; max-width: 620px; margin: 0 auto 20px auto; font-size: 0.82rem; color: #9BA3B8; text-align: left;">
+                    <div style="padding: 12px 16px; background: #13161F; border-radius: 6px; border: 1px solid #252B3D; max-width: 620px; margin: 0 auto 20px auto; font-size: 0.82rem; color: #9BA3B8; text-align: left;">
                         <strong>Methodology Note:</strong> Evidence confidence measures corroboration and provenance clarity, not probability of maliciousness. Synthetic fixtures and documentation nodes are strictly quarantined from public graphs.
                     </div>
                 </div>
@@ -72,10 +75,11 @@ def render_graph_page():
         c1, c2, c3 = st.columns([1.3, 1.3, 1.4])
 
         with c1:
+            all_types = ["domain", "ipv4", "ipv6", "url", "md5", "sha1", "sha256"]
             type_filter = st.multiselect(
                 "Filter Observable Classes",
-                options=["domain", "ipv4", "ipv6", "md5", "sha1", "sha256"],
-                default=["domain", "ipv4", "ipv6", "md5", "sha1", "sha256"],
+                options=all_types,
+                default=all_types,
                 help="Show or hide specific indicator observable classes",
                 key="graph_type_multiselect",
             )
@@ -120,34 +124,44 @@ def render_graph_page():
     html_content = viz.render_to_html(filtered_graph)
 
     with st.container(border=True, key="graph-canvas-card"):
+        f_nodes = filtered_graph.graph.number_of_nodes()
+        f_edges = filtered_graph.graph.number_of_edges()
         st.caption(
-            f"Displaying {filtered_graph.graph.number_of_nodes()} nodes and {filtered_graph.graph.number_of_edges()} evidence edges. Pan, zoom, and hover nodes to inspect provenance."
+            f"Displaying {f_nodes} nodes and {f_edges} evidence edges. Pan, zoom, and hover nodes to inspect provenance."
         )
 
-        # Relationship Semantics Legend
+        # Relationship Semantics Legend & Node Semantics
         st.markdown(
             """
-            <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; background-color: #13161F; border: 1px solid #252B3D; border-radius: 4px; padding: 8px 14px; margin-bottom: 10px; font-size: 0.76rem;">
-                <span style="font-weight: 600; color: #F0F3FA;">Relationship Semantics:</span>
-                <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
-                    <span style="display: inline-block; width: 16px; height: 3px; background-color: #00E5A3; border-radius: 2px;"></span>
-                    Direct Evidence (Source-Backed)
-                </span>
-                <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
-                    <span style="display: inline-block; width: 16px; height: 3px; background-color: #38BDF8; border-radius: 2px;"></span>
-                    Corroborated Relationship
-                </span>
-                <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
-                    <span style="display: inline-block; width: 16px; height: 3px; border-top: 2px dashed #E5A83B;"></span>
-                    Analytical Hypothesis
-                </span>
-                <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
-                    <span style="display: inline-block; width: 16px; height: 3px; border-top: 2px dotted #656D84;"></span>
-                    Legacy Unverified
-                </span>
-                <span style="margin-left: auto; color: #9BA3B8;">
-                    Hover nodes or edges for provenance & evidence tooltips.
-                </span>
+            <div style="background-color: #13161F; border: 1px solid #252B3D; border-radius: 6px; padding: 10px 14px; margin-bottom: 10px;">
+                <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 0.76rem; margin-bottom: 6px;">
+                    <span style="font-weight: 600; color: #F0F3FA;">Edge Semantics:</span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
+                        <span style="display: inline-block; width: 16px; height: 3px; background-color: #00E5A3; border-radius: 2px;"></span>
+                        Direct Evidence (Source-Backed)
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
+                        <span style="display: inline-block; width: 16px; height: 3px; background-color: #38BDF8; border-radius: 2px;"></span>
+                        Corroborated Relationship
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
+                        <span style="display: inline-block; width: 16px; height: 3px; border-top: 2px dashed #E5A83B;"></span>
+                        Analytical Hypothesis
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: #F0F3FA;">
+                        <span style="display: inline-block; width: 16px; height: 3px; border-top: 2px dotted #656D84;"></span>
+                        Legacy Unverified
+                    </span>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 0.74rem; color: #9BA3B8;">
+                    <span style="font-weight: 600; color: #F0F3FA;">Node Semantics:</span>
+                    <span>● <span style="color: #38BDF8;">Domain</span> (Circle)</span>
+                    <span>◆ <span style="color: #00E5A3;">IPv4</span> (Diamond)</span>
+                    <span>▲ <span style="color: #818CF8;">IPv6</span> (Triangle)</span>
+                    <span>▼ <span style="color: #C084FC;">URL</span> (Inverted Triangle)</span>
+                    <span>■ <span style="color: #E5A83B;">Hashes</span> (Square)</span>
+                    <span style="margin-left: auto; color: #656D84;">Use mouse scroll to zoom; drag canvas to pan.</span>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -164,16 +178,11 @@ def render_graph_page():
 
             nodes = sorted([d["value"] for n, d in intel_graph.graph.nodes(data=True)], key=lambda x: str(x))
 
-            # Default node selection index (support focus from Indicator Lookup)
+            # Default node selection index (support focus from Threat Lookup)
             default_index = 0
-            focus_id = st.session_state.pop("graph_focus_id", None)
-            if focus_id:
-                for idx, (n, d) in enumerate(intel_graph.graph.nodes(data=True)):
-                    if n == focus_id:
-                        val = d.get("value")
-                        if val in nodes:
-                            default_index = nodes.index(val)
-                        break
+            focus_val = st.session_state.pop("graph_focus_node", None)
+            if focus_val and focus_val in nodes:
+                default_index = nodes.index(focus_val)
 
             if nodes:
                 selected_node_val = st.selectbox(
@@ -193,14 +202,14 @@ def render_graph_page():
 
                     st.markdown(
                         f"""
-                        <div style="background-color: #13161F; border: 1px solid #252B3D; padding: 12px 14px; border-radius: 4px; font-size: 0.85rem; margin-bottom: 14px;">
+                        <div style="background-color: #13161F; border: 1px solid #252B3D; padding: 14px 16px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 14px;">
                             <div style="margin-bottom: 4px;">
                                 <span style="color: #9BA3B8; font-size: 0.78rem;">Indicator:</span>
-                                <code class="ig-mono" style="font-weight: 600; color: #00E5A3;">{node_data.get("value")}</code>
-                                <span style="color: #9BA3B8; font-size: 0.78rem; margin-left: 6px;">({node_data.get("type").upper()})</span>
+                                <code class="ig-mono" style="font-weight: 600; color: #00E5A3;">{html.escape(str(node_data.get("value")))}</code>
+                                <span style="color: #9BA3B8; font-size: 0.78rem; margin-left: 6px;">({html.escape(str(node_data.get("type")).upper())})</span>
                             </div>
                             <div style="font-size: 0.80rem; color: #9BA3B8;">
-                                Confidence: <b style="color: #F0F3FA;">{node_data.get("confidence_score", 0):.0f}/100</b> &nbsp;|&nbsp;
+                                Confidence Score: <b style="color: #F0F3FA;">{node_data.get("confidence_score", 0):.0f}/100</b> &nbsp;|&nbsp;
                                 Observations: <b style="color: #F0F3FA;">{node_data.get("observation_count", 1)}</b>
                             </div>
                         </div>
@@ -210,7 +219,7 @@ def render_graph_page():
 
                     if neighbors:
                         st.markdown(
-                            "<p style='font-size: 0.84rem; font-weight: 600; color: #F0F3FA; margin-bottom: 8px;'>Connected Relationships & Evidence</p>",
+                            f"<p style='font-size: 0.84rem; font-weight: 600; color: #F0F3FA; margin-bottom: 8px;'>Connected Relationships & Evidence ({len(neighbors)})</p>",
                             unsafe_allow_html=True,
                         )
                         for nb in neighbors:
@@ -233,20 +242,20 @@ def render_graph_page():
 
                             st.markdown(
                                 f"""
-                                <div style="border-left: 3px solid {border_color}; padding: 8px 12px; margin-bottom: 8px; background-color: #13161F; border-top: 1px solid #252B3D; border-right: 1px solid #252B3D; border-bottom: 1px solid #252B3D; border-radius: 0 4px 4px 0; font-size: 0.84rem;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                <div style="border-left: 3px solid {border_color}; padding: 10px 14px; margin-bottom: 8px; background-color: #13161F; border-top: 1px solid #252B3D; border-right: 1px solid #252B3D; border-bottom: 1px solid #252B3D; border-radius: 0 6px 6px 0; font-size: 0.84rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; flex-wrap: wrap; gap: 4px;">
                                         <div>
                                             <span class="ig-badge {dir_badge_cls}">{dir_label}</span>
                                             {assoc_badge}
                                         </div>
-                                        <code class="ig-mono" style="color: #00E5A3; font-weight: 600;">{nb["relationship_type"]}</code>
+                                        <code class="ig-mono" style="color: #00E5A3; font-weight: 600;">{html.escape(str(nb["relationship_type"]))}</code>
                                     </div>
                                     <div style="margin-bottom: 4px;">
                                         <span style="color: #9BA3B8; font-size: 0.78rem;">Target:</span>
-                                        <code class="ig-mono" style="color: #F0F3FA;">{nb["neighbor_value"]}</code>
+                                        <code class="ig-mono" style="color: #F0F3FA;">{html.escape(str(nb["neighbor_value"]))}</code>
                                     </div>
                                     <div style="color: #9BA3B8; font-size: 0.78rem;">
-                                        Evidence: {nb.get("evidence", "Documented connection")}
+                                        Evidence: {html.escape(str(nb.get("evidence", "Documented connection")))}
                                     </div>
                                 </div>
                                 """,
@@ -261,13 +270,13 @@ def render_graph_page():
         with st.container(border=True, key="graph-path-analysis-card"):
             st.subheader("Structural Path Analysis")
             st.caption(
-                "Discover relationship paths connecting two distinct indicators across the recorded graph infrastructure."
+                "Discover relationship paths connecting two distinct observables across the recorded graph topology."
             )
 
             st.markdown(
                 """
-                <div style="font-size: 0.76rem; color: #9BA3B8; background-color: #13161F; border-left: 3px solid #38BDF8; padding: 8px 12px; margin-bottom: 14px; border-radius: 0 4px 4px 0; border-top: 1px solid #252B3D; border-right: 1px solid #252B3D; border-bottom: 1px solid #252B3D;">
-                    <b>Analyst Note:</b> A path indicates a structural sequence of recorded associations in the intelligence graph. It does not constitute a proven adversary attack chain or automated attribution unless confirmed by chronological telemetry across each hop.
+                <div style="font-size: 0.78rem; color: #9BA3B8; background-color: #13161F; border-left: 3px solid #38BDF8; padding: 10px 14px; margin-bottom: 14px; border-radius: 0 6px 6px 0; border-top: 1px solid #252B3D; border-right: 1px solid #252B3D; border-bottom: 1px solid #252B3D; line-height: 1.45;">
+                    <b>Analyst Guidance:</b> A structural path represents a sequence of recorded associations in the intelligence graph. It does not automatically prove an active adversary attack chain or operational attribution unless substantiated by chronological telemetry.
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -282,7 +291,7 @@ def render_graph_page():
                         "Destination Observable", nodes, index=min(1, len(nodes) - 1), key="graph_path_end"
                     )
 
-                if st.button("Trace Relational Path", type="primary", key="graph_trace_btn"):
+                if st.button("Trace Relational Path", type="primary", key="graph_trace_btn", use_container_width=True):
                     s_id = None
                     e_id = None
                     for n, d in intel_graph.graph.nodes(data=True):
@@ -320,7 +329,7 @@ def render_graph_page():
                                         st.markdown(
                                             f"<div style='margin-left: {step_idx * 16 + 20}px; margin-bottom: 6px; font-size: 0.78rem;'>"
                                             f"<span style='color: #656D84;'>{rel_arrow}</span> "
-                                            f"<code class='ig-mono' style='color: #38BDF8; background: rgba(56,189,248,0.1); padding: 2px 6px; border-radius: 3px;'>{html.escape(edge_info['relationship_type'])}</code> "
+                                            f"<code class='ig-mono' style='color: #38BDF8; background: rgba(56,189,248,0.1); padding: 2px 6px; border-radius: 3px;'>{html.escape(str(edge_info['relationship_type']))}</code> "
                                             f"<span style='color: #9BA3B8;'>[{html.escape(assoc_display)}]</span> "
                                             f"<span style='color: #656D84;'>({edge_info['confidence']:.0f}% confidence)</span>"
                                             f"</div>",

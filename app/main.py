@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from app.components.floating_ui import inject_floating_ui_runtime
 from app.components.styles import CUSTOM_CSS
 from app.pages.graph_view import render_graph_page
 from app.pages.home_view import render_home_page
@@ -30,8 +31,9 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Inject dark graphite design system stylesheet
+# Inject dark graphite design system stylesheet and Floating UI runtime
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+inject_floating_ui_runtime()
 
 # Public Product Navigation Routes (Strictly 6 Public Pages)
 PUBLIC_NAV_OPTIONS = [
@@ -204,15 +206,14 @@ with st.sidebar:
                 st.session_state["nav_page"] = "Home"
                 st.rerun()
 
-# Conspicuous Local QA Environment Banner
+# Conspicuous Local QA Environment Banner (Zero Database Implementation Disclosures)
 if config.env == "qa":
     st.markdown(
         """
         <div class="ig-qa-banner">
             <span class="ig-qa-badge">LOCAL QA ENVIRONMENT</span>
-            <span style="font-size: 0.84rem; color: #F0F3FA;">
-                Displaying synthetic demonstration fixtures from isolated QA database (<code>intelgraph_qa.db</code>).
-                <strong>NOT genuine threat intelligence.</strong>
+            <span style="font-size: 0.86rem; color: #F0F3FA;">
+                Demonstration data is being displayed for testing. These records are synthetic and are not genuine threat intelligence.
             </span>
         </div>
         """,

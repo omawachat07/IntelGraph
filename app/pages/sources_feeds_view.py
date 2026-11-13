@@ -1,7 +1,7 @@
 """
-Sources & Feeds Registry Page - IntelGraph Threat Intelligence & Infrastructure Explorer.
+Sources & Feeds Registry Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M10.3 Premium UI Edition).
 Presents verified provider specifications, licensing compliance, source attribution,
-and public intelligence availability.
+and public intelligence availability without exposing internal system operations or credentials.
 """
 
 from datetime import datetime
@@ -78,7 +78,7 @@ def render_sources_feeds_page():
             value=f"{total_indicators:,}",
             subtitle=f"{available_providers} of {len(providers)} providers supplying data",
             badge_text="Available" if total_indicators > 0 else "Initializing",
-            badge_class="ig-badge-active" if total_indicators > 0 else "ig-badge-hash",
+            badge_class="ig-badge-active" if total_indicators > 0 else "ig-badge-stale",
         )
     with c3:
         render_metric_card(
@@ -91,7 +91,7 @@ def render_sources_feeds_page():
 
     # Provider Specifications & Public Availability
     st.markdown(
-        "<h3 style='margin: 28px 0 12px 0; font-size: 1.10rem; color: #F0F3FA;'>Registered Intelligence Providers</h3>",
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Registered Intelligence Providers</h3>",
         unsafe_allow_html=True,
     )
 
@@ -115,12 +115,12 @@ def render_sources_feeds_page():
 
             st.markdown(
                 f"""
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; gap: 8px;">
                     <div>
-                        <div style="font-size: 1.15rem; font-weight: 700; color: #F0F3FA;">{prov.name}</div>
-                        <div style="font-size: 0.84rem; color: #9BA3B8; margin-top: 2px;">{prov.description}</div>
+                        <div style="font-size: 1.20rem; font-weight: 700; color: #F0F3FA;">{prov.name}</div>
+                        <div style="font-size: 0.86rem; color: #9BA3B8; margin-top: 2px;">{prov.description}</div>
                     </div>
-                    <div style="display: flex; gap: 6px; align-items: center;">
+                    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                         <span class="ig-badge {status_cls}">{status_text}</span>
                         {redist_badge}
                     </div>
@@ -142,9 +142,9 @@ def render_sources_feeds_page():
 
             st.markdown(
                 f"""
-                <div style="margin-top: 10px; padding: 10px; background: #13161F; border-radius: 4px; border: 1px solid #252B3D; font-size: 0.80rem; color: #9BA3B8;">
-                    <strong>Source Attribution:</strong> {prov.attribution_text}<br>
-                    <strong>Public Documentation:</strong> <a href="{prov.doc_url}" target="_blank" style="color: #00E5A3;">{prov.doc_url}</a>
+                <div style="margin-top: 12px; padding: 12px 14px; background: #13161F; border-radius: 6px; border: 1px solid #252B3D; font-size: 0.82rem; color: #9BA3B8; line-height: 1.5;">
+                    <div><strong>Source Attribution:</strong> {prov.attribution_text}</div>
+                    <div style="margin-top: 4px;"><strong>Public Documentation:</strong> <a href="{prov.doc_url}" target="_blank" style="color: #00E5A3; text-decoration: none;">{prov.doc_url}</a></div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -153,11 +153,11 @@ def render_sources_feeds_page():
     # Attribution & Licensing Policy
     st.markdown(
         """
-        <div class="ig-callout" style="margin-top: 24px; padding: 16px; background: #161922; border-left: 3px solid #00E5A3; border-radius: 4px;">
+        <div class="ig-callout" style="margin-top: 24px; padding: 16px; background: #161922; border-left: 3px solid #00E5A3; border-radius: 6px;">
             <div style="font-weight: 600; color: #F0F3FA; font-size: 0.90rem; margin-bottom: 4px;">
                 IntelGraph Attribution & Data Integrity Standards
             </div>
-            <div style="font-size: 0.84rem; color: #9BA3B8; line-height: 1.5;">
+            <div style="font-size: 0.84rem; color: #9BA3B8; line-height: 1.55;">
                 IntelGraph does not scrape unauthorized websites or claim third-party threat data as proprietary. Every ingested observation strictly maintains verbatim source timestamps, reporting organization names, and licensing classifications.
             </div>
         </div>

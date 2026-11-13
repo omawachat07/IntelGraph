@@ -1,9 +1,9 @@
 """
-IntelGraph Design System - UI Components & Cards (M9.3 Public Product Edition).
+IntelGraph Design System - UI Components & Cards (M10.3 Premium UI Edition).
 Provides clean, accessible, non-emojified intelligence presentation components:
 - Metric cards with explicit reporting context and semantic accent borders
 - Type badges and freshness indicators for Domain, IPv4, IPv6, URL, MD5, SHA1, SHA256
-- Monospace copyable indicator formatters with quick action buttons
+- Copyable observables with Floating UI anchor-positioned tooltips
 - Observation provenance cards detailing Admiralty ratings and collection timestamps
 - Purposeful empty states with clear resolution pathways
 - Comprehensive Indicator Lookup result cards
@@ -14,8 +14,9 @@ import textwrap
 
 import streamlit as st
 
+from app.components.floating_ui import render_copy_button
 from intelgraph.aging.lifecycle import AgingStatus
-from intelgraph.indicators.models import IndicatorRecord, Observation
+from intelgraph.indicators.models import Observation
 from intelgraph.indicators.types import IOCType
 
 
@@ -51,7 +52,7 @@ def get_type_badge(ioc_type: IOCType | str) -> str:
     elif "ipv6" in val:
         return '<span class="ig-badge ig-badge-ipv6">IPv6</span>'
     elif "url" in val:
-        return '<span class="ig-badge ig-badge-domain">URL</span>'
+        return '<span class="ig-badge ig-badge-url">URL</span>'
     elif "md5" in val:
         return '<span class="ig-badge ig-badge-hash">MD5</span>'
     elif "sha1" in val:
@@ -88,18 +89,18 @@ def get_aging_badge(status: AgingStatus, days: int) -> str:
 
 def render_empty_state(
     title: str = "No intelligence records located",
-    description: str = "No indicators match the selected query or filter criteria. Adjust your search or import an authorized threat feed.",
+    description: str = "No indicators match the selected query or filter criteria. Adjust your search or inspect active feeds.",
     action_button: str | None = None,
     action_key: str = "empty-state-action",
 ) -> bool:
     """Render a clean, purposeful empty state notification with actionable resolution."""
     state_html = f"""
-    <div class="ig-card" style="text-align: center; padding: 40px 24px;">
-        <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 12px;">
+    <div class="ig-card" style="text-align: center; padding: 44px 24px;">
+        <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 14px;">
             ◎
         </div>
         <h3 style="margin-bottom: 8px; color: #F0F3FA;">{html.escape(title)}</h3>
-        <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
+        <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 18px auto; font-size: 0.90rem; line-height: 1.5;">
             {html.escape(description)}
         </p>
     </div>
@@ -145,7 +146,7 @@ def render_observation_provenance_card(obs: Observation, index: int = 1) -> None
 
     obs_html = f"""
     <div class="ig-card-secondary" style="margin-bottom: 10px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
             <span style="font-weight: 600; color: #F0F3FA; font-size: 0.88rem;">
                 Observation #{index}: {safe_source}
             </span>
@@ -153,12 +154,12 @@ def render_observation_provenance_card(obs: Observation, index: int = 1) -> None
                 {reliability_badge}
             </span>
         </div>
-        <div style="font-size: 0.78rem; color: #9BA3B8; margin-bottom: 6px;">
+        <div style="font-size: 0.78rem; color: #9BA3B8; margin-bottom: 8px;">
             <span>Reference: <code class="ig-mono">{safe_ref}</code></span>
             <span style="margin: 0 8px;">|</span>
             <span>Observed: <span class="ig-mono">{observed_display}</span></span>
         </div>
-        <div style="font-size: 0.84rem; color: #F0F3FA; background-color: #161922; border: 1px solid #252B3D; padding: 8px 12px; border-radius: 4px;">
+        <div style="font-size: 0.84rem; color: #F0F3FA; background-color: #161922; border: 1px solid #252B3D; padding: 10px 14px; border-radius: 4px; line-height: 1.45;">
             {safe_desc}
         </div>
     </div>
@@ -166,55 +167,35 @@ def render_observation_provenance_card(obs: Observation, index: int = 1) -> None
     st.markdown(textwrap.dedent(obs_html).strip(), unsafe_allow_html=True)
 
 
-def render_indicator_lookup_card(
-    indicator: IndicatorRecord,
-    relationships_count: int = 0,
-    on_inspect_graph=None,
-    on_inspect_assessment=None,
+def render_copyable_observable_header(
+    observable: str,
+    ioc_type: IOCType | str,
+    aging_status: AgingStatus | None = None,
+    days_seen: int | None = None,
+    button_suffix: str = "hdr",
 ) -> None:
     """
-    Render a comprehensive, polished indicator lookup card for the public search experience.
-    Shows observable value, type badge, confidence score, observation bounds, and provenance details.
+    Render observable header with type badge, freshness, and an anchor-positioned Floating UI copy button.
     """
-    safe_val = html.escape(indicator.normalized_value)
-    type_badge = get_type_badge(indicator.type)
-    conf_pill = get_confidence_pill(indicator.confidence_score)
+    type_badge = get_type_badge(ioc_type)
+    aging_html = get_aging_badge(aging_status, days_seen or 0) if aging_status else ""
+    safe_val = html.escape(observable)
 
-    first_seen_str = indicator.first_seen.strftime("%Y-%m-%d") if indicator.first_seen else "Undated"
-    last_seen_str = indicator.last_seen.strftime("%Y-%m-%d") if indicator.last_seen else "Undated"
-
-    sources = list({obs.source_name for obs in indicator.observations}) if indicator.observations else []
-    sources_str = ", ".join(sources) if sources else "Direct Collection"
-
-    card_header = f"""
-    <div class="ig-card" style="margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-            <div>
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                    {type_badge}
-                    {conf_pill}
-                    <span class="ig-badge ig-badge-domain">{len(indicator.observations)} Observations</span>
-                    <span class="ig-badge ig-badge-ipv4">{relationships_count} Connections</span>
-                </div>
-                <div style="font-family: 'IBM Plex Mono', monospace; font-size: 1.05rem; font-weight: 600; color: #F0F3FA; word-break: break-all;">
-                    {safe_val}
-                </div>
+    c_left, c_copy = st.columns([5, 1])
+    with c_left:
+        st.markdown(
+            f"""
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+                {type_badge}
+                {aging_html}
+                <span class="ig-badge ig-badge-domain" style="text-transform: uppercase;">Public Corpus</span>
             </div>
-        </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 0.82rem; color: #9BA3B8; background: #13161F; border: 1px solid #252B3D; border-radius: 4px; padding: 10px 14px; margin-bottom: 12px;">
-            <div>
-                <span style="color: #656D84; text-transform: uppercase; font-size: 0.72rem; font-weight: 600; display: block;">First Observed</span>
-                <span style="color: #F0F3FA; font-family: 'IBM Plex Mono', monospace;">{first_seen_str}</span>
-            </div>
-            <div>
-                <span style="color: #656D84; text-transform: uppercase; font-size: 0.72rem; font-weight: 600; display: block;">Last Observed</span>
-                <span style="color: #F0F3FA; font-family: 'IBM Plex Mono', monospace;">{last_seen_str}</span>
-            </div>
-            <div>
-                <span style="color: #656D84; text-transform: uppercase; font-size: 0.72rem; font-weight: 600; display: block;">Reporting Entities</span>
-                <span style="color: #F0F3FA;">{html.escape(sources_str)}</span>
-            </div>
-        </div>
-    </div>
-    """
-    st.markdown(textwrap.dedent(card_header).strip(), unsafe_allow_html=True)
+            <h3 style="font-family: 'IBM Plex Mono', monospace; font-size: 1.35rem; color: #F0F3FA; word-break: break-all; margin: 4px 0;">
+                {safe_val}
+            </h3>
+            """,
+            unsafe_allow_html=True,
+        )
+    with c_copy:
+        st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
+        render_copy_button(value=observable, button_id=f"ioc-copy-{button_suffix}", label="Copy")

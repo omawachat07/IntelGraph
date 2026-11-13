@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-red.svg)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Test Coverage](https://img.shields.io/badge/tests-93%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
+[![Test Coverage](https://img.shields.io/badge/tests-101%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
 
 **IntelGraph** is an individual cybersecurity project and threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
@@ -33,37 +33,39 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 
 ---
 
-## Platform Visuals & Workbench Views (M10.2 Verified)
+## Platform Visuals & Workbench Views (M10.3 Verified)
 
 ### 1. Public Intelligence Explorer Home
-![IntelGraph Home](screenshots/m10_2/m10_2_01_desktop_home_ordinary.png)
+![IntelGraph Home](screenshots/m10_3/m10_3_01_desktop_home_ordinary.png)
 
 ### 2. Live Threat Indicator Lookup & Syntax Detection
-- **Ordinary Mode (Unindexed Notice)**: `screenshots/m10_2/m10_2_02_desktop_threat_lookup_ordinary.png`
-- **QA Mode (Corroborated Multi-Source Result)**: `screenshots/m10_2/m10_2_10_desktop_qa_lookup.png`
+- **Ordinary Mode (Initial Search State)**: `screenshots/m10_3/m10_3_02_desktop_threat_lookup_ordinary.png`
+- **QA Mode (Corroborated Multi-Source Result & Floating Copy Tooltip)**: `screenshots/m10_3/m10_3_11_desktop_qa_lookup.png`
 
 ### 3. Interactive Relationship Explorer
-- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_2/m10_2_03_desktop_relationship_explorer_ordinary.png`
-- **QA Mode (16 Nodes, 7 Edges with Path Analysis)**: `screenshots/m10_2/m10_2_11_desktop_qa_graph.png`
+- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_3/m10_3_03_desktop_relationship_explorer_ordinary.png`
+- **QA Mode (16 Nodes, 7 Edges with Path Analysis & Vis Physics)**: `screenshots/m10_3/m10_3_12_desktop_qa_graph.png`
 
 ### 4. Verified Threat Intelligence Synthesis
-- **Ordinary Mode (Clean Empty State)**: `screenshots/m10_2/m10_2_04_desktop_threat_intel_ordinary.png`
-- **QA Mode (16 Observables & Aging Breakdown)**: `screenshots/m10_2/m10_2_12_desktop_qa_threat_intel.png`
+- **Ordinary Mode (Clean Empty State)**: `screenshots/m10_3/m10_3_04_desktop_threat_intel_ordinary.png`
+- **QA Mode (16 Observables, Distribution Chart & Aging Breakdown)**: `screenshots/m10_3/m10_3_13_desktop_qa_threat_intel.png`
 
 ### 5. Threat Intelligence Sources & Honest Provider Availability
-- **Ordinary Mode (Initial State)**: `screenshots/m10_2/m10_2_05_desktop_sources_feeds_ordinary.png`
-- **QA Mode (Simulated Upstream Feeds)**: `screenshots/m10_2/m10_2_13_desktop_qa_sources_feeds.png`
+- **Ordinary Mode (Initial State)**: `screenshots/m10_3/m10_3_05_desktop_sources_feeds_ordinary.png`
+- **QA Mode (Simulated Upstream Feeds & Observables Count)**: `screenshots/m10_3/m10_3_14_desktop_qa_sources_feeds.png`
 
 ### 6. Standards-Based OASIS STIX 2.1 Intelligence Export
-- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_2/m10_2_06_desktop_stix_export_ordinary.png`
-- **QA Mode (Validated 26-Object STIX 2.1 Bundle)**: `screenshots/m10_2/m10_2_14_desktop_qa_stix_export.png`
+- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_3/m10_3_06_desktop_stix_export_ordinary.png`
+- **QA Mode (Validated STIX 2.1 Bundle & QA Notice)**: `screenshots/m10_3/m10_3_15_desktop_qa_stix_export.png`
 
 ### 7. Isolated Local QA Environment Banner
-![QA Environment Banner](screenshots/m10_2/m10_2_09_desktop_qa_home.png)
+![QA Environment Banner](screenshots/m10_3/m10_3_10_desktop_qa_home.png)
 
-### 8. Responsive Tablet & Mobile Workflows
-- **Tablet (768×1024):** `screenshots/m10_2/m10_2_07_tablet_home.png`
-- **Mobile (390×844):** `screenshots/m10_2/m10_2_08_mobile_home.png`
+### 8. Responsive Laptop, Tablet & Mobile Workflows
+- **Laptop (1280×800):** `screenshots/m10_3/m10_3_07_laptop_home.png`
+- **Tablet (768×1024):** `screenshots/m10_3/m10_3_08_tablet_home.png`
+- **Mobile (390×844):** `screenshots/m10_3/m10_3_09_mobile_home.png`
+- **Mobile QA (390×844):** `screenshots/m10_3/m10_3_16_mobile_qa_home.png`
 
 ---
 

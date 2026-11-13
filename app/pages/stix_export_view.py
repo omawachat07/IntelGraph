@@ -1,11 +1,13 @@
 """
-STIX Export Page for IntelGraph.
+STIX Export Page for IntelGraph (M10.3 Premium UI Edition).
 Provides standards-based OASIS STIX 2.1 export, live validation reporting,
 and bundle downloads within a dark graphite research workbench aesthetic.
+Distinguishes verified public intelligence from synthetic demonstration fixtures in QA mode.
 """
 
 import streamlit as st
 
+from intelgraph.config import config
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.stix.exporter import stix_exporter
 from intelgraph.stix.validator import stix_validator
@@ -39,9 +41,12 @@ def render_stix_export_page():
         with st.container(border=True, key="stix-empty-card"):
             st.markdown(
                 """
-                <div style="text-align: center; padding: 32px 16px;">
+                <div style="text-align: center; padding: 40px 20px;">
+                    <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 229, 163, 0.1); border: 1px solid rgba(0, 229, 163, 0.3); line-height: 44px; font-size: 20px; color: #00E5A3; margin-bottom: 12px;">
+                        ⤓
+                    </div>
                     <h3 style="margin-bottom: 8px; color: #F0F3FA;">No Public Indicators Available for STIX Export</h3>
-                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.5;">
+                    <p style="color: #9BA3B8; max-width: 520px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.55;">
                         Public indicators will appear here as authorized threat feeds synchronize.
                         Synthetic test records and documentation indicators are strictly excluded from public STIX 2.1 bundles.
                     </p>
@@ -58,20 +63,54 @@ def render_stix_export_page():
                     st.rerun()
         return
 
+    # QA Mode Notice vs Verified Public Notice
+    if config.env == "qa":
+        st.markdown(
+            """
+            <div class="ig-callout ig-callout-warning" style="margin-bottom: 16px;">
+                <div style="font-weight: 600; color: #E5A83B; font-size: 0.88rem; margin-bottom: 2px;">
+                    QA Demonstration Export Notice
+                </div>
+                <div style="font-size: 0.82rem; color: #F0F3FA; line-height: 1.45;">
+                    The active environment is running in <strong>Manual QA Mode</strong>. The generated STIX 2.1 bundle contains synthetic demonstration fixtures.
+                    Do not ingest this demonstration export into production SIEM/SOAR platforms for defensive blocking.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div class="ig-callout" style="margin-bottom: 16px;">
+                <div style="font-weight: 600; color: #00E5A3; font-size: 0.88rem; margin-bottom: 2px;">
+                    Verified Public Intelligence Export
+                </div>
+                <div style="font-size: 0.82rem; color: #F0F3FA; line-height: 1.45;">
+                    STIX 2.1 bundles export verified indicators and infrastructure relationships sourced from authorized public feeds. Private and test data are strictly excluded.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
     # Export Configuration Panel
     with st.container(border=True, key="stix-export-card"):
         st.subheader("Bundle Generation Settings")
+        st.caption("Customize observable filtering, relationship graph objects, and source identity attribution:")
 
         c1, c2, c3 = st.columns([1.5, 1.2, 1.2])
         with c1:
             type_options = ["All Types"] + ["domain", "ipv4", "ipv6", "url", "md5", "sha1", "sha256"]
-            chosen_type = st.selectbox("Filter Indicator Type", type_options)
+            chosen_type = st.selectbox("Filter Indicator Type", type_options, key="stix_type_filter")
 
         with c2:
-            inc_relationships = st.checkbox("Include Graph Relationships", value=True)
+            st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+            inc_relationships = st.checkbox("Include Graph Relationships", value=True, key="stix_inc_rels")
 
         with c3:
-            inc_identities = st.checkbox("Include Source Identities", value=True)
+            st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+            inc_identities = st.checkbox("Include Source Identities", value=True, key="stix_inc_ident")
 
         # Filter indicators
         export_indicators = indicators
@@ -81,13 +120,15 @@ def render_stix_export_page():
         export_relationships = relationships if inc_relationships else []
 
         st.markdown(
-            f"<p style='color: #9BA3B8; font-size: 0.88rem; margin: 8px 0 16px 0;'>"
-            f"Export scope: <b style='color:#00E5A3;'>{len(export_indicators)}</b> indicator(s) and <b style='color:#00E5A3;'>{len(export_relationships)}</b> relationship(s)."
-            f"</p>",
+            f"""
+            <div style="background-color: #13161F; border: 1px solid #252B3D; border-radius: 6px; padding: 10px 14px; margin: 12px 0 16px 0; font-size: 0.86rem; color: #9BA3B8;">
+                Export scope: <b style="color:#00E5A3;">{len(export_indicators)}</b> indicator(s) and <b style="color:#00E5A3;">{len(export_relationships)}</b> relationship(s).
+            </div>
+            """,
             unsafe_allow_html=True,
         )
 
-        if st.button("Generate & Validate STIX 2.1 Bundle", type="primary"):
+        if st.button("Generate & Validate STIX 2.1 Bundle", type="primary", use_container_width=True):
             with st.spinner("Serializing STIX 2.1 objects and performing validation..."):
                 bundle, serialized_json, file_path = stix_exporter.export_indicators(
                     indicators=export_indicators,
@@ -135,11 +176,9 @@ def render_stix_export_page():
                 file_name=filename,
                 mime="application/json",
                 type="primary",
+                use_container_width=True,
             )
 
             # JSON Preview Expander
-            with st.expander("Inspect Raw STIX 2.1 JSON"):
-                st.code(
-                    bundle_text[:2500] + ("\n... [truncated for display]" if len(bundle_text) > 2500 else ""),
-                    language="json",
-                )
+            with st.expander("Inspect STIX 2.1 JSON Payload"):
+                st.code(bundle_text[:2000] + ("..." if len(bundle_text) > 2000 else ""), language="json")

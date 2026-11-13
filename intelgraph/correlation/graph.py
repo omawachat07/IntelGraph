@@ -19,6 +19,7 @@ NODE_STYLE_MAP = {
     IOCType.DOMAIN: {"color": "#38BDF8", "shape": "dot", "label_prefix": ""},  # Cyan / Sky
     IOCType.IPV4: {"color": "#00E5A3", "shape": "diamond", "label_prefix": ""},  # Electric Mint
     IOCType.IPV6: {"color": "#818CF8", "shape": "triangle", "label_prefix": ""},  # Indigo-Violet
+    IOCType.URL: {"color": "#C084FC", "shape": "triangleDown", "label_prefix": ""},  # Purple URL
     IOCType.MD5: {"color": "#E5A83B", "shape": "square", "label_prefix": ""},  # Amber / Review
     IOCType.SHA1: {"color": "#E5A83B", "shape": "square", "label_prefix": ""},  # Amber / Review
     IOCType.SHA256: {"color": "#E5A83B", "shape": "square", "label_prefix": ""},  # Amber / Review

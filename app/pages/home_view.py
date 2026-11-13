@@ -2,10 +2,12 @@
 Public Home & Universal Search Portal - IntelGraph Threat Intelligence & Infrastructure Explorer.
 Provides prominent universal indicator search, real-time threat feed synchronization status,
 observable syntax guide, and methodology transparency for unauthenticated public visitors.
+Enhanced with Floating UI anchor-positioned suggestions, responsive layout, and dark graphite styling.
 """
 
 import streamlit as st
 
+from app.components.floating_ui import render_floating_search_helper
 from app.components.ui_cards import render_metric_card
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.indicators.types import detect_and_normalize_ioc
@@ -53,15 +55,16 @@ def render_home_page():
     # Hero Title & Brand Identity
     st.markdown(
         """
-    <div style="padding: 12px 0 24px 0;">
+    <div style="padding: 14px 0 24px 0;">
         <div style="font-size: 0.82rem; font-weight: 600; color: #00E5A3; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;">
-            Public Cybersecurity Intelligence
+            Public Threat Intelligence & Infrastructure Explorer
         </div>
-        <h1 style="font-size: 2.1rem; font-weight: 700; color: #F0F3FA; margin-bottom: 8px; letter-spacing: -0.02em;">
+        <h1 style="font-size: 2.15rem; font-weight: 700; color: #F0F3FA; margin-bottom: 8px; letter-spacing: -0.02em;">
             IntelGraph Explorer
         </h1>
-        <div style="font-size: 1.02rem; color: #9BA3B8; max-width: 780px; line-height: 1.55; margin-bottom: 24px;">
-            Investigate suspicious domains, IP addresses, URLs, and file hashes. Map evidence-backed infrastructure relationships, inspect source provenance, and export OASIS STIX 2.1 bundles.
+        <div style="font-size: 1.02rem; color: #9BA3B8; max-width: 820px; line-height: 1.6; margin-bottom: 22px;">
+            Investigate suspicious domains, IP addresses, URLs, and file hashes across verified threat feeds.
+            Explore evidence-backed infrastructure correlation graphs, inspect source provenance, and export OASIS STIX 2.1 bundles.
         </div>
     </div>
     """,
@@ -71,13 +74,18 @@ def render_home_page():
     # Universal Prominent Search Box (No sign-in required)
     with st.container(border=True, key="home-universal-search-card"):
         st.markdown(
-            "<h3 style='margin-bottom: 6px; font-size: 1.10rem; color: #F0F3FA;'>Universal Threat Search</h3>",
+            """
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+                <h3 style="margin: 0; font-size: 1.15rem; color: #F0F3FA;">Universal Threat Search</h3>
+                <span class="ig-badge ig-badge-active" style="text-transform: none; font-size: 0.74rem;">Anonymous Public Search</span>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
-        st.caption("Search across indexed public threat feeds without creating an account:")
+        st.caption("Search across indexed public threat collections without creating an account:")
 
         with st.form("home_search_form", border=False):
-            c_input, c_btn = st.columns([4, 1])
+            c_input, c_btn = st.columns([3.8, 1.2])
             with c_input:
                 search_query = st.text_input(
                     "Search indicator",
@@ -118,7 +126,26 @@ def render_home_page():
                     unsafe_allow_html=True,
                 )
 
-    # Real Feed Synchronization Status
+        # Floating UI Search Suggestions Panel
+        sample_suggestions = [
+            {"value": "c2-node.example.org", "label": "C2 command node in active telemetry", "type": "Domain"},
+            {"value": "192.0.2.41", "label": "Fast-flux DNS resolution host", "type": "IPv4"},
+            {"value": "https://download-check.example.net/gate.php", "label": "Payload check endpoint", "type": "URL"},
+            {"value": "payload-stage.example.net", "label": "Staging server hosting droppers", "type": "Domain"},
+            {"value": "2001:db8::1", "label": "Dual-stack relay node", "type": "IPv6"},
+            {
+                "value": "http://payload-stage.example.net/dropper.bin",
+                "label": "Binary dropper delivery URL",
+                "type": "URL",
+            },
+        ]
+        render_floating_search_helper(
+            sample_queries=sample_suggestions,
+            target_input_selector="[data-testid='stTextInput'] input",
+            container_key="home-search-floating",
+        )
+
+    # Real Feed Synchronization Status & Honest Metrics
     db = get_active_db_manager()
     feed_summary = provider_registry.get_public_sources_summary(db=db)
     total_public_indicators = db.count_indicators(public_only=True)
@@ -161,13 +188,13 @@ def render_home_page():
             value=f"{total_public_indicators:,}",
             subtitle="Verified public observables",
             badge_text="Available" if total_public_indicators > 0 else "No data received yet",
-            badge_class="ig-badge-active" if total_public_indicators > 0 else "ig-badge-hash",
+            badge_class="ig-badge-active" if total_public_indicators > 0 else "ig-badge-stale",
         )
 
     if total_public_indicators == 0:
         st.markdown(
             """
-            <div class="ig-callout ig-callout-review" style="margin-top: 16px;">
+            <div class="ig-callout" style="margin-top: 16px;">
                 <div style="font-weight: 600; color: #F0F3FA; font-size: 0.90rem; margin-bottom: 4px;">
                     Corpus Status
                 </div>
@@ -192,11 +219,11 @@ def render_home_page():
         with c1:
             st.markdown(
                 """
-                <div style="font-size: 0.88rem; line-height: 1.8;">
+                <div style="font-size: 0.88rem; line-height: 1.85;">
                     <div><span class="ig-badge ig-badge-domain">Domain</span> RFC 1035 FQDNs (e.g. <code>c2-node.example.org</code>)</div>
                     <div><span class="ig-badge ig-badge-ipv4">IPv4</span> RFC 791 IPv4 addresses (e.g. <code>198.51.100.27</code>)</div>
                     <div><span class="ig-badge ig-badge-ipv6">IPv6</span> RFC 4291 IPv6 addresses (e.g. <code>2001:db8::1</code>)</div>
-                    <div><span class="ig-badge ig-badge-domain">URL</span> Standard HTTP/HTTPS links (e.g. <code>https://...</code>)</div>
+                    <div><span class="ig-badge ig-badge-url">URL</span> Standard HTTP/HTTPS endpoints (e.g. <code>https://...</code>)</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -204,7 +231,7 @@ def render_home_page():
         with c2:
             st.markdown(
                 """
-                <div style="font-size: 0.88rem; line-height: 1.8;">
+                <div style="font-size: 0.88rem; line-height: 1.85;">
                     <div><span class="ig-badge ig-badge-hash">MD5</span> 32-character hexadecimal digest</div>
                     <div><span class="ig-badge ig-badge-hash">SHA-1</span> 40-character hexadecimal digest</div>
                     <div><span class="ig-badge ig-badge-hash">SHA-256</span> 64-character hexadecimal digest</div>
@@ -217,11 +244,11 @@ def render_home_page():
     # Forensic Methodology & Legal Notice
     st.markdown(
         """
-        <div class="ig-callout" style="margin-top: 24px; padding: 16px; background: #161922; border-left: 3px solid #38BDF8; border-radius: 4px;">
+        <div class="ig-callout" style="margin-top: 24px; padding: 16px; background: #161922; border-left: 3px solid #38BDF8; border-radius: 6px;">
             <div style="font-weight: 600; color: #F0F3FA; font-size: 0.90rem; margin-bottom: 4px;">
                 Forensic Methodology & Honest Timestamp Principles
             </div>
-            <div style="font-size: 0.84rem; color: #9BA3B8; line-height: 1.5;">
+            <div style="font-size: 0.84rem; color: #9BA3B8; line-height: 1.55;">
                 IntelGraph evaluates multi-source corroboration, source reliability, and observation recency using transparent mathematical heuristics. <strong>Evidence confidence does not represent probability of maliciousness.</strong> The absence of an indicator in currently indexed feeds does not guarantee that it is safe.
             </div>
         </div>

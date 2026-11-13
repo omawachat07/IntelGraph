@@ -1,12 +1,13 @@
 """
-IntelGraph Design System - Dark Graphite Theme Stylesheet (M9.3 Public Product Edition).
-Authoritative implementation of DESIGN.md specifications and Floating UI principles:
+IntelGraph Design System - Dark Graphite Theme Stylesheet (M10.3 Premium UI Edition).
+Authoritative implementation of DESIGN.md v2.3.0 and Floating UI principles:
 - Surface Palette: #0D0F14 (Canvas), #161922 (Surface), #1E2230 (Elevated), #13161F (Subtle)
-- Accent: #00E5A3 (Electric Mint primary highlight), #00C78E (Hover)
+- Accent: #00E5A3 (Electric Mint primary highlight), #38BDF8 (Sky Blue), #C084FC (Purple URL)
 - Borders: #252B3D (Primary), #1D2230 (Subtle)
 - Text: #F0F3FA (Crisp high-contrast primary), #9BA3B8 (Readable secondary), #656D84 (Muted)
 - Floating UI: Popovers, dialogs, dropdowns, tooltips at z-index 99999 with viewport containment
 - Material Symbol & Icon Font Protection: Prevents ligature degradation
+- Responsive Breakpoints: Desktop (1440x900), Laptop (1280x800), Tablet (768x1024), Mobile (390x844)
 """
 
 CUSTOM_CSS = """
@@ -30,6 +31,13 @@ html, body, .stApp, [data-testid="stAppViewContainer"] {
     backdrop-filter: blur(8px);
 }
 
+/* Remove distracting header anchor link hashes (#) on hover */
+.stMarkdown a.header-anchor,
+a[data-testid="stHeaderActionElements"],
+[data-testid="stHeaderActionElements"] {
+    display: none !important;
+}
+
 /* =============================================================================
    2. Typography Discipline
    ============================================================================= */
@@ -39,15 +47,22 @@ h1, h2, h3, h4, h5, h6,
     color: #F0F3FA;
 }
 
+h1 {
+    font-size: 1.85rem !important;
+    font-weight: 700 !important;
+    margin-bottom: 6px !important;
+    letter-spacing: -0.02em;
+}
+
 h2 {
-    font-size: 1.35rem !important;
+    font-size: 1.40rem !important;
     font-weight: 700 !important;
     margin-bottom: 4px !important;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
 }
 
 h3 {
-    font-size: 1.05rem !important;
+    font-size: 1.10rem !important;
     font-weight: 600 !important;
     margin-bottom: 4px !important;
 }
@@ -55,8 +70,8 @@ h3 {
 .ig-page-subtitle {
     font-size: 0.88rem;
     color: #9BA3B8;
-    margin-bottom: 18px;
-    line-height: 1.45;
+    margin-bottom: 20px;
+    line-height: 1.5;
 }
 
 /* Monospace overrides for observables, hashes, and identifiers */
@@ -101,48 +116,62 @@ div[data-testid="stDataFrame"] span[class*="material-symbols"],
 }
 
 /* =============================================================================
-   4. Sidebar & Public Navigation
+   4. Sidebar & Public Navigation (Pill Tabs, No Radio Circles)
    ============================================================================= */
 section[data-testid="stSidebar"] {
     background-color: #12141C !important;
     border-right: 1px solid #252B3D !important;
 }
 
+/* Hide default circular radio inputs */
+section[data-testid="stSidebar"] .stRadio input[type="radio"] {
+    display: none !important;
+}
+
 section[data-testid="stSidebar"] .stRadio > label {
-    display: none;
+    display: none !important;
 }
 
 section[data-testid="stSidebar"] .stRadio > div {
-    gap: 3px;
+    gap: 4px;
 }
 
+/* Modern navigation items styled as sleek tabs */
 section[data-testid="stSidebar"] .stRadio > div > label {
+    display: flex !important;
+    align-items: center !important;
     background-color: transparent !important;
-    padding: 9px 14px !important;
-    border-radius: 5px !important;
+    padding: 10px 14px !important;
+    border-radius: 6px !important;
+    border: 1px solid transparent !important;
     border-left: 3px solid transparent !important;
     color: #9BA3B8 !important;
     font-size: 0.88rem !important;
     font-weight: 500 !important;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer !important;
+    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    margin: 0 !important;
 }
 
 section[data-testid="stSidebar"] .stRadio > div > label:hover {
-    background-color: rgba(30, 36, 54, 0.6) !important;
+    background-color: rgba(30, 36, 54, 0.55) !important;
     color: #F0F3FA !important;
+    border-color: rgba(37, 43, 61, 0.8) !important;
 }
 
 section[data-testid="stSidebar"] .stRadio > div > label[data-checked="true"],
 section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     background-color: #1E2436 !important;
+    border: 1px solid #252B3D !important;
     border-left: 3px solid #00E5A3 !important;
     color: #00E5A3 !important;
     font-weight: 600 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
 }
 
 /* Sidebar Brand Header */
 .ig-sidebar-header {
-    padding: 16px 8px 18px 8px;
+    padding: 18px 8px 18px 8px;
     border-bottom: 1px solid #252B3D;
     margin-bottom: 16px;
 }
@@ -154,8 +183,8 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 }
 
 .ig-sidebar-logo-icon {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     flex-shrink: 0;
 }
 
@@ -186,7 +215,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 [data-testid="stVerticalBlockBorderWrapper"] {
     border-color: #252B3D !important;
     background-color: #161922 !important;
-    border-radius: 6px !important;
+    border-radius: 8px !important;
     margin-bottom: 16px !important;
 }
 
@@ -197,9 +226,10 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 .ig-card {
     background-color: #161922;
     border: 1px solid #252B3D;
-    border-radius: 6px;
-    padding: 18px 20px;
+    border-radius: 8px;
+    padding: 20px 22px;
     margin-bottom: 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 .ig-card-secondary {
@@ -210,14 +240,20 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     margin-bottom: 12px;
 }
 
-/* Metric Cards */
+/* Metric Cards with semantic top border */
 .ig-metric-card {
     background-color: #161922;
     border: 1px solid #252B3D;
     border-top: 2px solid #00E5A3;
-    border-radius: 6px;
-    padding: 14px 16px;
+    border-radius: 8px;
+    padding: 16px 18px;
     height: 100%;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.ig-metric-card:hover {
+    border-color: #384259;
 }
 
 .ig-metric-title {
@@ -226,7 +262,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     color: #9BA3B8;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -263,6 +299,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
 .ig-badge-domain { background-color: rgba(56, 189, 248, 0.12); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.32); }
 .ig-badge-ipv4 { background-color: rgba(0, 229, 163, 0.12); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.32); }
 .ig-badge-ipv6 { background-color: rgba(129, 140, 248, 0.12); color: #818CF8; border: 1px solid rgba(129, 140, 248, 0.32); }
+.ig-badge-url { background-color: rgba(192, 132, 252, 0.12); color: #C084FC; border: 1px solid rgba(192, 132, 252, 0.32); }
 .ig-badge-hash { background-color: rgba(229, 168, 59, 0.12); color: #E5A83B; border: 1px solid rgba(229, 168, 59, 0.32); }
 
 .ig-badge-active { background-color: rgba(0, 229, 163, 0.12); color: #00E5A3; border: 1px solid rgba(0, 229, 163, 0.32); }
@@ -288,11 +325,11 @@ section[data-testid="stSidebar"] .stRadio > div > label:has(input:checked) {
     border-top: 1px solid #252B3D;
     border-right: 1px solid #252B3D;
     border-bottom: 1px solid #252B3D;
-    padding: 10px 14px;
-    border-radius: 0 4px 4px 0;
-    font-size: 0.84rem;
+    padding: 12px 16px;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.85rem;
     color: #F0F3FA;
-    margin: 10px 0;
+    margin: 12px 0;
 }
 .ig-callout-warning { border-left-color: #E5A83B; background-color: rgba(229, 168, 59, 0.08); }
 .ig-callout-info { border-left-color: #38BDF8; background-color: rgba(56, 189, 248, 0.08); }
@@ -304,13 +341,14 @@ input, textarea {
     background-color: #13161F !important;
     color: #F0F3FA !important;
     border-color: #252B3D !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
+    font-size: 0.90rem !important;
 }
 
 [data-baseweb="select"] {
     background-color: #13161F !important;
     border-color: #252B3D !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
 }
 
 [data-baseweb="select"] div {
@@ -325,7 +363,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 /* =============================================================================
-   8. Floating UI: Popovers, Menus, Dialogs & Modals
+   8. Floating UI: Popovers, Menus, Dialogs & Suggestion Panels
    ============================================================================= */
 [data-baseweb="popover"],
 [data-baseweb="menu"],
@@ -335,7 +373,7 @@ div[role="listbox"],
     background-color: #1E2230 !important;
     border: 1px solid #252B3D !important;
     border-radius: 6px !important;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6) !important;
     max-width: 90vw !important;
 }
 
@@ -349,6 +387,70 @@ div[role="option"] {
 div[role="option"]:hover {
     background-color: #252B3D !important;
     color: #00E5A3 !important;
+}
+
+/* Custom Floating UI Suggestion Panel */
+.ig-floating-panel {
+    background-color: #1E2230;
+    border: 1px solid #252B3D;
+    border-radius: 6px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    max-height: 280px;
+    overflow-y: auto;
+    font-size: 0.82rem;
+}
+
+.ig-suggestion-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #1D2230;
+    transition: background-color 0.12s ease;
+}
+
+.ig-suggestion-item:last-child {
+    border-bottom: none;
+}
+
+.ig-suggestion-item:hover,
+.ig-suggestion-item:focus {
+    background-color: #252B3D;
+    outline: none;
+}
+
+/* Custom Floating Copy Button & Tooltip */
+.ig-copy-btn {
+    background-color: #161922;
+    border: 1px solid #252B3D;
+    color: #9BA3B8;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    padding: 3px 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.15s ease;
+}
+
+.ig-copy-btn:hover {
+    border-color: #00E5A3;
+    color: #00E5A3;
+    background-color: #1E2436;
+}
+
+.ig-floating-tooltip {
+    background-color: #1E2230;
+    border: 1px solid #00E5A3;
+    color: #00E5A3;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+    white-space: nowrap;
 }
 
 /* Dialog / Modal Container */
@@ -366,11 +468,11 @@ div[role="option"]:hover {
     background-color: #161922 !important;
     border: 1px solid #252B3D !important;
     color: #F0F3FA !important;
-    border-radius: 4px !important;
-    font-size: 0.84rem !important;
+    border-radius: 6px !important;
+    font-size: 0.85rem !important;
     font-weight: 500 !important;
-    padding: 7px 16px !important;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+    padding: 8px 18px !important;
+    transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .stButton > button:hover {
@@ -384,12 +486,14 @@ div[role="option"]:hover {
     border: 1px solid #00C78E !important;
     color: #0D0F14 !important;
     font-weight: 600 !important;
+    box-shadow: 0 2px 10px rgba(0, 229, 163, 0.25) !important;
 }
 
 .stButton > button[kind="primary"]:hover {
     background-color: #00C78E !important;
     border-color: #00AB79 !important;
     color: #0D0F14 !important;
+    box-shadow: 0 4px 14px rgba(0, 229, 163, 0.4) !important;
 }
 
 /* =============================================================================
@@ -397,7 +501,7 @@ div[role="option"]:hover {
    ============================================================================= */
 div[data-testid="stDataFrame"] {
     border: 1px solid #252B3D !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
     background-color: #161922 !important;
 }
 
@@ -412,32 +516,34 @@ table {
 table th {
     background-color: #1A1E2B !important;
     color: #9BA3B8 !important;
-    font-size: 0.78rem !important;
+    font-size: 0.76rem !important;
     font-weight: 600 !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.04em !important;
+    letter-spacing: 0.05em !important;
     border-bottom: 1px solid #252B3D !important;
-    padding: 8px 12px !important;
+    padding: 10px 14px !important;
     text-align: left;
 }
 
 table td {
-    padding: 8px 12px !important;
+    padding: 10px 14px !important;
     border-bottom: 1px solid #1D2230 !important;
     color: #F0F3FA !important;
 }
 
 table tr:hover td {
-    background-color: rgba(30, 36, 54, 0.3) !important;
+    background-color: rgba(30, 36, 54, 0.35) !important;
 }
 
 hr {
     border: 0;
     border-top: 1px solid #252B3D;
-    margin: 16px 0;
+    margin: 20px 0;
 }
 
-/* Local QA Environment Banner */
+/* =============================================================================
+   11. Local QA Environment Banner (Zero Database Implementation Disclosures)
+   ============================================================================= */
 .ig-qa-banner {
     display: flex;
     align-items: center;
@@ -445,9 +551,10 @@ hr {
     background-color: rgba(229, 168, 59, 0.12);
     border: 1px solid #E5A83B;
     border-left: 4px solid #E5A83B;
-    border-radius: 4px;
-    padding: 10px 16px;
-    margin-bottom: 20px;
+    border-radius: 6px;
+    padding: 12px 18px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 
 .ig-qa-badge {
@@ -457,9 +564,27 @@ hr {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    padding: 2px 8px;
+    padding: 3px 9px;
     border-radius: 3px;
     white-space: nowrap;
+}
+
+/* =============================================================================
+   12. Responsive Breakpoints & Adaptations
+   ============================================================================= */
+@media (max-width: 1024px) {
+    h1 { font-size: 1.65rem !important; }
+    h2 { font-size: 1.25rem !important; }
+    .ig-metric-value { font-size: 1.40rem !important; }
+    .ig-card { padding: 16px 18px !important; }
+}
+
+@media (max-width: 768px) {
+    h1 { font-size: 1.45rem !important; }
+    h2 { font-size: 1.15rem !important; }
+    .ig-metric-value { font-size: 1.25rem !important; }
+    .ig-metric-card { padding: 12px 14px !important; margin-bottom: 8px !important; }
+    .ig-qa-banner { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 14px; }
 }
 </style>
 """
