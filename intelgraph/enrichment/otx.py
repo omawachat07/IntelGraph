@@ -939,8 +939,8 @@ class AlienVaultOTXClient:
                         author_name=author_name,
                     )
 
-            # If no more pages exist, search is exhaustively negative
-            if not page_res.has_next or len(page_res.observables) == 0:
+            # Only return NOT_FOUND_EXHAUSTIVE when OTX confirms there is no next page
+            if not page_res.has_next:
                 return OTXPulseSearchResult(
                     pulse_id=clean_id,
                     searched_indicator=target_indicator,
@@ -1031,13 +1031,22 @@ class AlienVaultOTXClient:
 
             if page_res.next_url:
                 if page_res.next_url in visited_urls:
-                    break
+                    logger.warning(f"Repeated pagination URL cycle detected for pulse {clean_id}: {page_res.next_url}")
+                    return OTXPulseObservablesResult(
+                        pulse_id=clean_id,
+                        success=True,
+                        total_reported_count=total_reported,
+                        observables=aggregated,
+                        pages_checked=pages_checked,
+                        is_complete=False,
+                        error_message="Pagination cycle detected from provider.",
+                    )
                 visited_urls.add(page_res.next_url)
 
             next_url = page_res.next_url
             has_more = page_res.has_next
 
-            if not has_more or len(page_res.observables) == 0:
+            if not has_more:
                 break
 
         return OTXPulseObservablesResult(

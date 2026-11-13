@@ -434,6 +434,135 @@ def test_read_only_guarantee_no_database_writes(otx_client):
 
 
 # =========================================================================
+# M10.4.1: OTX Pagination Edge-Case Corrections
+# =========================================================================
+
+
+def test_empty_page_with_next_link_finds_match_on_page_2(otx_client):
+    """
+    Regression Test (M10.4.1):
+    When page 1 returns 0 observables but has a valid next link,
+    client must continue pagination and successfully find exact match on page 2.
+    """
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "mhsohan.site"
+
+    page1_data = {
+        "count": 50,
+        "next": f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=2",
+        "results": [],  # Empty first page!
+    }
+    page2_data = {
+        "count": 50,
+        "next": None,
+        "results": [
+            {"indicator": "mhsohan.site", "type": "domain", "description": "Targeted C2 node"},
+        ],
+    }
+
+    def fake_get(url, **kwargs):
+        resp = MagicMock(status_code=200)
+        if "page=1" in url or "page=2" not in url:
+            resp.iter_content.return_value = [json.dumps(page1_data).encode("utf-8")]
+        else:
+            resp.iter_content.return_value = [json.dumps(page2_data).encode("utf-8")]
+        return resp
+
+    with patch("requests.get", side_effect=fake_get):
+        res = otx_client.find_indicator_in_pulse(pulse_id, target, max_pages=5)
+        # Must NOT prematurely exit with NOT_FOUND_EXHAUSTIVE!
+        assert res.outcome == OTXPulseSearchOutcome.EXACT_MATCH_FOUND
+        assert res.matched_observable is not None
+        assert res.matched_observable.indicator == "mhsohan.site"
+        assert res.pages_checked == 2
+
+
+def test_empty_page_with_no_next_link_is_exhaustive_negative(otx_client):
+    """
+    Regression Test (M10.4.1):
+    When a page is empty and OTX confirms next is None, exhaustive negative is valid.
+    """
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "absent.example.org"
+
+    page_data = {
+        "count": 0,
+        "next": None,
+        "results": [],
+    }
+
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(page_data).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp):
+        res = otx_client.find_indicator_in_pulse(pulse_id, target)
+        assert res.outcome == OTXPulseSearchOutcome.NOT_FOUND_EXHAUSTIVE
+        assert res.is_complete is True
+        assert res.matched_observable is None
+        assert res.pages_checked == 1
+
+
+def test_empty_page_followed_by_repeated_url_reports_incomplete_error(otx_client):
+    """
+    Regression Test (M10.4.1):
+    When an empty page is followed by a repeated/cycling pagination URL,
+    client must return an explicit INCOMPLETE_ERROR outcome, never a negative result.
+    """
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    target = "mhsohan.site"
+    loop_url = f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=2"
+
+    page1_data = {
+        "count": 50,
+        "next": loop_url,
+        "results": [],
+    }
+    page2_data = {
+        "count": 50,
+        "next": loop_url,  # Loop points to itself
+        "results": [],
+    }
+
+    def fake_get(url, **kwargs):
+        resp = MagicMock(status_code=200)
+        if "page=1" in url:
+            resp.iter_content.return_value = [json.dumps(page1_data).encode("utf-8")]
+        else:
+            resp.iter_content.return_value = [json.dumps(page2_data).encode("utf-8")]
+        return resp
+
+    with patch("requests.get", side_effect=fake_get):
+        res = otx_client.find_indicator_in_pulse(pulse_id, target, max_pages=5)
+        # Must be incomplete error, NEVER not_found_exhaustive!
+        assert res.outcome == OTXPulseSearchOutcome.INCOMPLETE_ERROR
+        assert res.is_complete is False
+        assert "cycle detected" in res.error_message.lower()
+
+
+def test_bulk_retrieval_cycle_reports_explicit_error(otx_client):
+    """
+    Regression Test (M10.4.1):
+    Verify bulk retrieval explicitly reports pagination cycles with error message and incomplete status.
+    """
+    pulse_id = "5f1b2c3d4e5f6a7b8c9d0e1f"
+    loop_url = f"https://otx.alienvault.com/api/v1/pulses/{pulse_id}/indicators?limit=100&page=1"
+
+    loop_payload = {
+        "count": 100,
+        "next": loop_url,
+        "results": [{"indicator": "node1.org", "type": "domain"}],
+    }
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.iter_content.return_value = [json.dumps(loop_payload).encode("utf-8")]
+
+    with patch("requests.get", return_value=mock_resp):
+        res = otx_client.get_all_pulse_indicators(pulse_id, max_pages=5)
+        assert res.is_complete is False
+        assert res.error_message is not None
+        assert "cycle detected" in res.error_message.lower()
+
+
+# =========================================================================
 # M10.4: OTX Paginated Observable Retrieval & Targeted IOC Correlation
 # =========================================================================
 
