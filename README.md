@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-red.svg)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Test Coverage](https://img.shields.io/badge/tests-129%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
+[![Test Coverage](https://img.shields.io/badge/tests-136%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
 
 **IntelGraph** is an individual cybersecurity project and threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
@@ -66,6 +66,15 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 - **Tablet (768×1024):** `screenshots/m10_3/m10_3_08_tablet_home.png`
 - **Mobile (390×844):** `screenshots/m10_3/m10_3_09_mobile_home.png`
 - **Mobile QA (390×844):** `screenshots/m10_3/m10_3_16_mobile_qa_home.png`
+
+### 9. AlienVault OTX Community Enrichment & Exact IOC Correlation (M10.4 & M10.5 Verified)
+- **Collection Boundary Distinction:** `screenshots/m10_5/01_collection_boundaries_distinction.png`
+- **Publication Series Detection & Corroboration Warning:** `screenshots/m10_5/02_publication_series_detected.png`
+- **Pulse Card Provenance & Telemetry Scope Distinction:** `screenshots/m10_5/03_pulse_card_provenance_and_telemetry_scope.png`
+- **Exact IOC Match Found in OTX Pulse & Non-Maliciousness Disclaimer:** `screenshots/m10_5/04_exact_ioc_match_and_targeted_telemetry.png`
+- **Bulk Observable Evidence Preview Grid (5-Metric Sampled Telemetry):** `screenshots/m10_5/05_bulk_preview_metrics_grid.png`
+- **Responsive Tablet Viewport (768×1024):** `screenshots/m10_5/06_tablet_responsive_otx_view.png`
+- **Responsive Mobile Viewport (390×844):** `screenshots/m10_5/07_mobile_responsive_otx_view.png`
 
 ---
 
@@ -161,10 +170,10 @@ python scripts/reset_manual_qa.py
 
 ## Automated Testing & Verification
 
-IntelGraph includes 129 comprehensive unit, security, and integration tests covering normalization, persistence, graph correlation, scoring heuristics, OTX enrichment, OIDC security, feed collection, isolated QA boundaries, and STIX 2.1 validation:
+IntelGraph includes 136 comprehensive unit, security, and integration tests covering normalization, persistence, graph correlation, scoring heuristics, OTX enrichment, OIDC security, feed collection, isolated QA boundaries, and STIX 2.1 validation:
 
 ```bash
-# Run complete test suite (129 passed)
+# Run complete test suite (136 passed)
 pytest
 
 # Verify code formatting and linting

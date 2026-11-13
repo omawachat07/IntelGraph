@@ -22,6 +22,7 @@ from intelgraph.aging.lifecycle import aging_engine
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.enrichment.otx import (
     OTXPulseSearchOutcome,
+    detect_publication_series,
     is_valid_pulse_id,
     otx_client,
 )
@@ -88,6 +89,40 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             unsafe_allow_html=True,
                         )
 
+            # Publication Series Detection (Req 5: Identify repeated automated reports)
+            series_groups = detect_publication_series(otx_res.pulses)
+            pulse_to_series: dict[str, str] = {}
+            for s_name, s_pulses in series_groups.items():
+                for p in s_pulses:
+                    if p.id:
+                        pulse_to_series[p.id] = s_name
+
+            if series_groups:
+                series_items = "".join(
+                    [
+                        f"<li><b style='color: #38BDF8;'>{html.escape(s_name)}</b>: <span style='color: #F0F3FA;'>{len(p_list)} report(s)</span></li>"
+                        for s_name, p_list in series_groups.items()
+                    ]
+                )
+                st.markdown(
+                    f"""
+                    <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 12px 16px; margin: 12px 0;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                            <span class="ig-badge ig-badge-ipv4">Publication Series Detected</span>
+                            <span style="font-weight: 600; color: #38BDF8; font-size: 0.88rem;">Recurring Automated Reports Identified</span>
+                        </div>
+                        <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.55;">
+                            The following threat reports originate from recurring publication series:
+                            <ul style="margin: 4px 0 6px 0; padding-left: 20px;">
+                                {series_items}
+                            </ul>
+                            <strong>Corroboration Warning:</strong> Multiple pulses from a single publication series or automated publisher represent repeated tracking records over time, <em>not independent multi-source corroboration</em>.
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
             st.markdown(
                 "<div style='margin: 14px 0 8px 0; font-size: 0.85rem; color: #9BA3B8; font-weight: 500;'>Detailed Community Pulse Reports:</div>",
                 unsafe_allow_html=True,
@@ -96,7 +131,10 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
             for idx, pulse in enumerate(otx_res.pulses[:10]):
                 pulse_title = pulse.name or "Untitled Threat Pulse"
                 pulse_id_display = f"#{pulse.id[:8]}..." if pulse.id else "No ID"
-                with st.expander(f"📋 {pulse_title}  ({pulse_id_display})", expanded=False):
+                pulse_series_badge = (
+                    f"  [{pulse_to_series[pulse.id]}]" if pulse.id and pulse.id in pulse_to_series else ""
+                )
+                with st.expander(f"📋 {pulse_title}  ({pulse_id_display}){pulse_series_badge}", expanded=False):
                     # Header Action: Official AlienVault OTX Web Link (Req 5)
                     if pulse.web_url:
                         st.markdown(
@@ -120,18 +158,32 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             unsafe_allow_html=True,
                         )
 
-                    # Metadata Grid (Req 3 & 6)
+                    # Metadata Grid (Req 3, 4 & 5: Clear Provenance)
                     col_m1, col_m2 = st.columns(2)
                     with col_m1:
+                        series_meta_html = ""
+                        if pulse.id and pulse.id in pulse_to_series:
+                            series_meta_html = f"""
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Publication Series:</b>
+                                <span style="color: #38BDF8; font-weight: 500;">{html.escape(pulse_to_series[pulse.id])}</span>
+                                <span style="color: #656D84; font-size: 0.74rem; font-style: italic; margin-left: 4px;">(Recurring tracking)</span>
+                            </div>
+                            """
                         st.markdown(
                             f"""
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Intelligence Provider:</b>
+                                <span style="color: #F0F3FA;">AlienVault OTX (Open Threat Exchange)</span>
+                            </div>
                             <div style="font-size: 0.82rem; margin-bottom: 6px;">
                                 <b style="color: #9BA3B8;">Pulse ID:</b>
                                 {'<code style="color: #00E5A3; font-family: monospace;">' + html.escape(pulse.id) + "</code>" if pulse.id else '<span style="color: #656D84; font-style: italic;">Unavailable</span>'}
                             </div>
+                            {series_meta_html}
                             <div style="font-size: 0.82rem; margin-bottom: 6px;">
-                                <b style="color: #9BA3B8;">Author:</b>
-                                <span style="color: #F0F3FA;">{html.escape(pulse.author_name) if pulse.author_name else '<span style="color: #656D84; font-style: italic;">Not specified</span>'}</span>
+                                <b style="color: #9BA3B8;">Author / Publisher:</b>
+                                <span style="color: #F0F3FA;">{html.escape(pulse.author_name) if pulse.author_name else '<span style="color: #656D84; font-style: italic;">Not specified by community contributor</span>'}</span>
                             </div>
                             <div style="font-size: 0.82rem; margin-bottom: 6px;">
                                 <b style="color: #9BA3B8;">Threat Actor:</b>
@@ -143,6 +195,10 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                     with col_m2:
                         st.markdown(
                             f"""
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Pulse Title:</b>
+                                <span style="color: #F0F3FA;">{html.escape(pulse.name)}</span>
+                            </div>
                             <div style="font-size: 0.82rem; margin-bottom: 6px;">
                                 <b style="color: #9BA3B8;">Created:</b>
                                 <span style="color: #9BA3B8;">{html.escape(pulse.created) if pulse.created else '<span style="color: #656D84; font-style: italic;">Not recorded</span>'}</span>
@@ -254,22 +310,48 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             s_res = st.session_state[search_key]
                             if s_res.outcome == OTXPulseSearchOutcome.EXACT_MATCH_FOUND and s_res.matched_observable:
                                 m_obs = s_res.matched_observable
+                                desc_html = (
+                                    f'<div style="font-size: 0.80rem; color: #D1D5DB; margin-bottom: 8px;"><b>Reported Description:</b> {html.escape(m_obs.description)}</div>'
+                                    if m_obs.description
+                                    else ""
+                                )
                                 st.markdown(
-                                    f"""
-                                    <div style="background: rgba(0, 229, 163, 0.08); border: 1px solid rgba(0, 229, 163, 0.4); border-radius: 6px; padding: 12px 16px; margin: 10px 0;">
-                                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                                            <span style="color: #00E5A3; font-weight: 600; font-size: 0.88rem;">✓ Exact Match Confirmed in Pulse Report</span>
-                                            <span class="ig-badge ig-badge-domain">{html.escape(m_obs.type.upper())}</span>
-                                        </div>
-                                        <div style="margin-bottom: 6px;">
-                                            <code style="font-family: 'IBM Plex Mono', monospace; font-size: 0.92rem; color: #00E5A3;">{html.escape(m_obs.indicator)}</code>
-                                        </div>
-                                        {f'<div style="font-size: 0.80rem; color: #D1D5DB; margin-bottom: 4px;"><b>Description:</b> {html.escape(m_obs.description)}</div>' if m_obs.description else ""}
-                                        <div style="font-size: 0.76rem; color: #9BA3B8;">
-                                            <b>Search Telemetry:</b> Found on page {s_res.pages_checked} ({s_res.observables_retrieved} observables evaluated of {s_res.total_reported_count} total reported by OTX).
-                                        </div>
-                                    </div>
-                                    """,
+                                    f"""<div style="background: rgba(0, 229, 163, 0.08); border: 1px solid rgba(0, 229, 163, 0.4); border-radius: 6px; padding: 14px 18px; margin: 12px 0;">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+<span style="color: #00E5A3; font-weight: 600; font-size: 0.90rem;">✓ Exact IOC Match Found in OTX Pulse</span>
+<span class="ig-badge ig-badge-domain">{html.escape(m_obs.type.upper())}</span>
+</div>
+<div style="margin-bottom: 6px;">
+<code style="font-family: 'IBM Plex Mono', monospace; font-size: 0.95rem; color: #00E5A3;">{html.escape(m_obs.indicator)}</code>
+</div>
+<div style="font-size: 0.78rem; color: #9BA3B8; margin-bottom: 8px;">
+<b>Targeted Indicator:</b> <code style="color: #00E5A3;">{html.escape(s_res.searched_indicator or normalized)}</code> &nbsp;|&nbsp;
+<b>Pulse ID:</b> <code>{html.escape(pulse.id or "Unavailable")}</code> &nbsp;|&nbsp;
+<b>Pulse Title:</b> <span style="color: #F0F3FA;">{html.escape(pulse.name)}</span>
+</div>
+{desc_html}
+<div style="padding: 10px 12px; background: #0D0F14; border-radius: 4px; border: 1px solid #1E2230; margin-bottom: 10px;">
+<div style="font-size: 0.78rem; font-weight: 600; color: #E5A83B; margin-bottom: 2px;">Report Presence Confirmation:</div>
+<div style="font-size: 0.76rem; color: #9BA3B8; line-height: 1.5;">
+This confirms that the observable is explicitly documented within this community pulse report.
+<strong>Notice:</strong> Pulse inclusion establishes report association and threat context, but does <em>not</em> independently verify that this observable is intrinsically malicious (e.g. benign shared infrastructure, sinkholes, research nodes, or legitimate domains cited in evidence may be reported).
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 8px; border-top: 1px solid rgba(0, 229, 163, 0.2); font-size: 0.76rem;">
+<div>
+<span style="color: #9BA3B8;">Pages Evaluated:</span>
+<b style="color: #F0F3FA; display: block; font-size: 0.85rem;">{s_res.pages_checked} of 20 max budget</b>
+</div>
+<div>
+<span style="color: #9BA3B8;">Observables Evaluated:</span>
+<b style="color: #00E5A3; display: block; font-size: 0.85rem;">{s_res.observables_retrieved:,} items</b>
+</div>
+<div>
+<span style="color: #9BA3B8;">Match Position:</span>
+<b style="color: #38BDF8; display: block; font-size: 0.85rem;">Found on page {s_res.pages_checked} of {s_res.total_reported_count:,}</b>
+</div>
+</div>
+</div>""",
                                     unsafe_allow_html=True,
                                 )
                             elif s_res.outcome == OTXPulseSearchOutcome.NOT_FOUND_EXHAUSTIVE:
@@ -337,9 +419,20 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             unsafe_allow_html=True,
                         )
 
-                    # 2. Observables Retrieval & Telemetry (Req 1, 4 & 5)
+                    # 2. Observables Retrieval & Telemetry (Req 2 & 3: Clearly separated from targeted search)
                     st.markdown(
-                        "<div style='margin-top: 14px; margin-bottom: 6px; font-weight: 600; font-size: 0.84rem; color: #F0F3FA;'>Pulse Observables & Evidence Telemetry:</div>",
+                        "<div style='margin-top: 18px; margin-bottom: 6px; font-weight: 600; font-size: 0.84rem; color: #F0F3FA;'>Bulk Observable Evidence Preview (Sampled Telemetry):</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                    st.markdown(
+                        """
+                        <div style="background: #13161F; border: 1px solid #252B3D; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.80rem; color: #9BA3B8; line-height: 1.5;">
+                            <strong style="color: #F0F3FA;">Telemetry Scope & Distinction:</strong>
+                            The <em>Targeted IOC Correlation</em> above performs an exact single-indicator search across up to 20 pages (2,000 observables) to identify match position without downloading all records.
+                            In contrast, this <em>Bulk Observable Preview</em> downloads an initial sample of up to 10 pages (1,000 observables) for analyst browsing of associated infrastructure without downloading entire multi-thousand observable pulse datasets.
+                        </div>
+                        """,
                         unsafe_allow_html=True,
                     )
 
@@ -357,32 +450,57 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             is_retrieval_complete = fetched_res.is_complete
                             total_reported = fetched_res.total_reported_count
 
-                    # Telemetry Metrics Grid (Req 5: Clearly separated information)
-                    tm1, tm2, tm3, tm4 = st.columns(4)
+                    status_str = (
+                        "Complete (All loaded)"
+                        if is_retrieval_complete
+                        else (
+                            f"Bounded Sample ({len(observables_to_show):,} of {total_reported:,})"
+                            if len(observables_to_show) > 0
+                            else "Unloaded Preview"
+                        )
+                    )
+                    status_color = (
+                        "#00E5A3"
+                        if is_retrieval_complete
+                        else ("#38BDF8" if len(observables_to_show) > 0 else "#9BA3B8")
+                    )
+
+                    # Bulk Preview Metrics Grid (Req 1 & 2)
+                    unloaded_count = max(0, total_reported - len(observables_to_show))
+                    tm1, tm2, tm3, tm4, tm5 = st.columns(5)
                     with tm1:
                         st.markdown(
-                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Reported by OTX</div><div style='font-size: 1.05rem; font-weight: 600; color: #F0F3FA;'>{total_reported:,}</div>",
+                            f"<div style='font-size: 0.72rem; color: #9BA3B8; text-transform: uppercase;'>Total Reported by OTX</div><div style='font-size: 1.05rem; font-weight: 600; color: #F0F3FA;'>{total_reported:,}</div>",
                             unsafe_allow_html=True,
                         )
                     with tm2:
                         st.markdown(
-                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Actually Retrieved</div><div style='font-size: 1.05rem; font-weight: 600; color: #00E5A3;'>{len(observables_to_show):,}</div>",
+                            f"<div style='font-size: 0.72rem; color: #9BA3B8; text-transform: uppercase;'>Observables Retrieved</div><div style='font-size: 1.05rem; font-weight: 600; color: #00E5A3;'>{len(observables_to_show):,}</div>",
                             unsafe_allow_html=True,
                         )
                     with tm3:
                         st.markdown(
-                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Pages Checked</div><div style='font-size: 1.05rem; font-weight: 600; color: #38BDF8;'>{pages_retrieved if pages_retrieved > 0 else (1 if len(observables_to_show) > 0 else 0)}</div>",
+                            f"<div style='font-size: 0.72rem; color: #9BA3B8; text-transform: uppercase;'>Pages Retrieved</div><div style='font-size: 1.05rem; font-weight: 600; color: #38BDF8;'>{pages_retrieved if pages_retrieved > 0 else (1 if len(observables_to_show) > 0 else 0)}</div>",
                             unsafe_allow_html=True,
                         )
                     with tm4:
-                        status_str = (
-                            "Complete"
-                            if is_retrieval_complete
-                            else ("Initial Batch" if len(observables_to_show) > 0 else "Not Loaded")
-                        )
-                        status_color = "#00E5A3" if is_retrieval_complete else "#E5A83B"
                         st.markdown(
-                            f"<div style='font-size: 0.75rem; color: #9BA3B8;'>Retrieval Status</div><div style='font-size: 0.90rem; font-weight: 600; color: {status_color};'>{status_str}</div>",
+                            f"<div style='font-size: 0.72rem; color: #9BA3B8; text-transform: uppercase;'>Preview Completeness</div><div style='font-size: 0.85rem; font-weight: 600; color: {status_color}; margin-top: 2px;'>{status_str}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    with tm5:
+                        st.markdown(
+                            f"<div style='font-size: 0.72rem; color: #9BA3B8; text-transform: uppercase;'>Additional Unloaded</div><div style='font-size: 1.05rem; font-weight: 600; color: {'#E5A83B' if unloaded_count > 0 else '#656D84'};'>{unloaded_count:,}</div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    if unloaded_count > 0:
+                        st.markdown(
+                            f"""
+                            <div style="background: rgba(229, 168, 59, 0.08); border-left: 3px solid #E5A83B; padding: 8px 12px; border-radius: 4px; margin: 8px 0 12px 0; font-size: 0.78rem; color: #D1D5DB; line-height: 1.45;">
+                                <strong style="color: #E5A83B;">Bounded Preview Scope:</strong> {unloaded_count:,} reported observables remain on AlienVault OTX and are not loaded into this preview. This sampled preview is intended for contextual infrastructure exploration, not an exhaustive export of the entire {total_reported:,}-observable pulse corpus.
+                            </div>
+                            """,
                             unsafe_allow_html=True,
                         )
 
@@ -539,25 +657,37 @@ def render_threat_lookup_page():
             indicator = db.get_indicator_by_value(normalized, ioc_type=ioc_type, public_only=True)
 
         if not indicator:
-            # OUTCOME: No Matching Intelligence Found (Honest Caveat)
+            # OUTCOME: No Matching Intelligence Found (Honest Caveat & Clear Boundary Distinction)
+            badge_html = get_type_badge(ioc_type)
+            norm_escaped = html.escape(normalized)
             st.markdown(
-                f"""
-                <div class="ig-card" style="border-left: 3px solid #38BDF8; padding: 22px 24px; margin-top: 16px;">
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                        {get_type_badge(ioc_type)}
-                        <code style="font-size: 0.95rem; color: #F0F3FA;">{html.escape(normalized)}</code>
-                    </div>
-                    <div style="font-weight: 600; color: #F0F3FA; font-size: 1.05rem; margin: 8px 0 4px 0;">
-                        No Intelligence Recorded in Currently Indexed Collections
-                    </div>
-                    <p style="font-size: 0.88rem; color: #9BA3B8; line-height: 1.55; margin-bottom: 14px;">
-                        IntelGraph searched active public threat collections (ThreatFox, URLhaus) and found no reported observations for this observable.
-                    </p>
-                    <div style="padding: 12px 16px; background: #13161F; border-radius: 6px; border: 1px solid #252B3D; font-size: 0.82rem; color: #E5A83B; line-height: 1.5;">
-                        <strong>Important Security Caveat:</strong> The absence of intelligence in currently indexed sources does <em>not</em> guarantee that this observable is benign or safe. Targeted or zero-day infrastructure may not yet be recorded in public feeds.
-                    </div>
-                </div>
-                """,
+                f"""<div class="ig-card" style="border-left: 3px solid #38BDF8; padding: 22px 24px; margin-top: 16px;">
+<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+{badge_html}
+<code style="font-size: 0.95rem; color: #F0F3FA;">{norm_escaped}</code>
+</div>
+<div style="font-weight: 600; color: #F0F3FA; font-size: 1.05rem; margin: 8px 0 4px 0;">
+No Intelligence Recorded in Currently Indexed Collections
+</div>
+<p style="font-size: 0.88rem; color: #9BA3B8; line-height: 1.55; margin-bottom: 14px;">
+IntelGraph searched active primary threat collections (ThreatFox, URLhaus) and found no reported observations for this observable in the indexed local threat corpus.
+</p>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+<div style="background: #13161F; padding: 12px 14px; border-radius: 6px; border: 1px solid #252B3D;">
+<div style="color: #9BA3B8; font-size: 0.74rem; font-weight: 600; text-transform: uppercase;">Indexed Threat Collections (ThreatFox / URLhaus)</div>
+<div style="color: #EF4444; font-size: 0.88rem; font-weight: 600; margin-top: 4px;">0 Observations Indexed</div>
+<div style="color: #656D84; font-size: 0.76rem; margin-top: 4px; line-height: 1.4;">No verified malware payloads, command-and-control records, or threat relationships exist in the local SQLite database.</div>
+</div>
+<div style="background: #13161F; padding: 12px 14px; border-radius: 6px; border: 1px solid #252B3D;">
+<div style="color: #9BA3B8; font-size: 0.74rem; font-weight: 600; text-transform: uppercase;">External OSINT (AlienVault OTX Community)</div>
+<div style="color: #00E5A3; font-size: 0.88rem; font-weight: 600; margin-top: 4px;">Ad-Hoc Real-Time Lookup Available</div>
+<div style="color: #656D84; font-size: 0.76rem; margin-top: 4px; line-height: 1.4;">External community pulse reports may be queried on demand below. OTX records remain strictly external and read-only.</div>
+</div>
+</div>
+<div style="padding: 12px 16px; background: #13161F; border-radius: 6px; border: 1px solid #252B3D; font-size: 0.82rem; color: #E5A83B; line-height: 1.5;">
+<strong>Important Security Caveat:</strong> The absence of intelligence in currently indexed sources does <em>not</em> guarantee that this observable is benign or safe. Targeted or zero-day infrastructure may not yet be recorded in public feeds.
+</div>
+</div>""",
                 unsafe_allow_html=True,
             )
 

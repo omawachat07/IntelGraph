@@ -66,6 +66,67 @@ def is_safe_otx_pagination_url(url: str | None, pulse_id: str) -> bool:
         return False
 
 
+def extract_pulse_series_identifier(name: str | None) -> str | None:
+    """
+    Extract publication series title or automated feed prefix from a pulse report name.
+    Detects recurring patterns such as 'SeriesName | Date | Part' or 'SeriesName: Date'.
+    """
+    if not name or not isinstance(name, str):
+        return None
+    name_clean = name.strip()
+    if "|" in name_clean:
+        prefix = name_clean.split("|")[0].strip()
+        if len(prefix) >= 3:
+            return prefix
+    if ":" in name_clean:
+        prefix = name_clean.split(":")[0].strip()
+        if len(prefix) >= 3:
+            return prefix
+    m = re.match(
+        r"^([A-Za-z0-9_\s]{4,})\s*-\s*(?:20\d\d|[0-9]|Part|Vol|Daily|Issue)",
+        name_clean,
+        re.IGNORECASE,
+    )
+    if m:
+        return m.group(1).strip()
+    return None
+
+
+def detect_publication_series(pulses: list[OTXPulse]) -> dict[str, list[OTXPulse]]:
+    """
+    Detect recurring publication series, automated feeds, or author groupings across pulse reports.
+    Returns a mapping of series_identifier -> list of OTXPulse objects (only for series with >= 2 pulses).
+    Used to inform analysts that repeated pulses from the same series do not represent independent corroboration.
+    """
+    series_groups: dict[str, list[OTXPulse]] = {}
+    title_groups: dict[str, list[OTXPulse]] = {}
+
+    for pulse in pulses:
+        series_name = extract_pulse_series_identifier(pulse.name)
+        if series_name:
+            title_groups.setdefault(series_name, []).append(pulse)
+
+    for series_name, grouped_pulses in title_groups.items():
+        if len(grouped_pulses) >= 2:
+            series_groups[series_name] = grouped_pulses
+
+    author_groups: dict[str, list[OTXPulse]] = {}
+    for pulse in pulses:
+        if pulse.author_name and pulse.author_name.strip():
+            author_groups.setdefault(pulse.author_name.strip(), []).append(pulse)
+
+    for author_name, grouped_pulses in author_groups.items():
+        if len(grouped_pulses) >= 2:
+            series_key = f"Author: {author_name}"
+            if not any(
+                set(p.id for p in grouped_pulses).issubset(set(p.id for p in existing))
+                for existing in series_groups.values()
+            ):
+                series_groups[series_key] = grouped_pulses
+
+    return series_groups
+
+
 class OTXPulseSearchOutcome(str, Enum):
     """Outcome classification for targeted pulse observable searches."""
 

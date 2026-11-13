@@ -138,9 +138,10 @@ def run_m10_4_verification() -> bool:
         assert page.locator("text=Targeted Indicator Correlation:").count() > 0, (
             "Targeted Indicator Correlation section missing"
         )
-        assert page.locator("text=Pulse Observables & Evidence Telemetry:").count() > 0, (
-            "Pulse Observables & Evidence Telemetry section missing"
+        telemetry_sec = page.locator("text=Bulk Observable Evidence Preview").or_(
+            page.locator("text=Pulse Observables & Evidence Telemetry:")
         )
+        assert telemetry_sec.count() > 0, "Pulse Observables & Evidence Telemetry section missing"
         save_screenshot(page, "02_pulse_detail_expanded")
         print("  ✓ Pulse details and telemetry sections verified")
 
@@ -154,7 +155,8 @@ def run_m10_4_verification() -> bool:
 
         # Wait for incremental evaluation to finish and one of the outcome banners to appear
         outcome_locator = (
-            page.locator("text=Exact Match Confirmed in Pulse Report")
+            page.locator("text=Exact IOC Match Found in OTX Pulse")
+            .or_(page.locator("text=Exact Match Confirmed in Pulse Report"))
             .or_(page.locator("text=Search Incomplete: Provider Interruption"))
             .or_(page.locator("text=Searched Indicator Not Found in This Pulse"))
             .or_(page.locator("text=Search Incomplete: Safety Page Budget Reached"))
@@ -165,7 +167,9 @@ def run_m10_4_verification() -> bool:
 
         # Verify that an honest outcome banner is rendered
         interruption_banner = page.locator("text=Search Incomplete: Provider Interruption")
-        exact_match_banner = page.locator("text=Exact Match Confirmed in Pulse Report")
+        exact_match_banner = page.locator("text=Exact IOC Match Found in OTX Pulse").or_(
+            page.locator("text=Exact Match Confirmed in Pulse Report")
+        )
         not_found_banner = page.locator("text=Searched Indicator Not Found in This Pulse")
         budget_banner = page.locator("text=Search Incomplete: Safety Page Budget Reached").or_(
             page.locator("text=Search Incomplete: Evaluation Budget Reached")
@@ -182,7 +186,7 @@ def run_m10_4_verification() -> bool:
         )
 
         if exact_match_banner.count() > 0:
-            print("  ✓ Outcome: Exact Match Confirmed in Pulse Report")
+            print("  ✓ Outcome: Exact IOC Match Found in OTX Pulse")
         elif interruption_banner.count() > 0:
             print("  ✓ Outcome: Search Incomplete: Provider Interruption (honest failure/auth reporting)")
         elif not_found_banner.count() > 0:
