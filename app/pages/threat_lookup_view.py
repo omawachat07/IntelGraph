@@ -20,9 +20,260 @@ from app.components.ui_cards import (
 )
 from intelgraph.aging.lifecycle import aging_engine
 from intelgraph.database.repository import get_active_db_manager
-from intelgraph.enrichment.otx import otx_client
+from intelgraph.enrichment.otx import is_valid_pulse_id, otx_client
 from intelgraph.indicators.types import detect_and_normalize_ioc
 from intelgraph.scoring.model import confidence_scorer
+
+
+def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "lookup") -> None:
+    """Render interactive AlienVault OTX community intelligence section."""
+    st.markdown("<div style='margin-top: 18px;'></div>", unsafe_allow_html=True)
+    with st.expander("Perform Ad-Hoc Community Lookup (AlienVault OTX)", expanded=False):
+        st.caption(
+            "Query AlienVault OTX community pulses in real-time. Operates strictly read-only; queries are cached in-memory for 1 hour and never write into the public threat corpus."
+        )
+
+        col_q_btn, col_q_info = st.columns([1.8, 3.2])
+        cache_key = f"otx_result_{normalized}"
+        query_btn_label = "Refresh AlienVault OTX" if cache_key in st.session_state else "Check AlienVault OTX"
+
+        with col_q_btn:
+            if st.button(query_btn_label, key=f"{key_prefix}_otx_check_btn", type="secondary"):
+                with st.spinner("Querying AlienVault OTX REST API..."):
+                    otx_res = otx_client.query_indicator(ioc_type, normalized)
+                    st.session_state[cache_key] = otx_res
+
+        if cache_key in st.session_state:
+            otx_res = st.session_state[cache_key]
+            if not otx_res.success:
+                st.warning(f"AlienVault OTX notice: {html.escape(otx_res.error_message or 'Unknown error')}")
+                return
+
+            if otx_res.pulse_count == 0:
+                st.info(f"AlienVault OTX recorded 0 community threat pulses referencing {html.escape(normalized)}.")
+                return
+
+            cache_label = "Cached (1h TTL)" if otx_res.cached else "Live Query"
+            st.markdown(
+                f"""
+                <div style="display: flex; align-items: center; justify-content: space-between; margin: 12px 0; padding: 10px 14px; background: #161922; border: 1px solid #252B3D; border-radius: 6px; flex-wrap: wrap; gap: 8px;">
+                    <div>
+                        <span style="font-weight: 600; color: #F0F3FA;">OTX Community Pulse Matches:</span>
+                        <b style="color: #00E5A3; margin-left: 6px; font-size: 1.05rem;">{otx_res.pulse_count}</b>
+                    </div>
+                    <div>
+                        <span class="ig-badge ig-badge-domain">{cache_label}</span>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            if otx_res.threat_names or otx_res.malware_families:
+                c_adv, c_mal = st.columns(2)
+                with c_adv:
+                    if otx_res.threat_names:
+                        st.markdown(
+                            f"<div style='font-size: 0.82rem; margin-bottom: 8px;'><b style='color: #9BA3B8;'>Threat Actors:</b> <span style='color: #E5A83B;'>{html.escape(', '.join(otx_res.threat_names))}</span></div>",
+                            unsafe_allow_html=True,
+                        )
+                with c_mal:
+                    if otx_res.malware_families:
+                        st.markdown(
+                            f"<div style='font-size: 0.82rem; margin-bottom: 8px;'><b style='color: #9BA3B8;'>Malware:</b> <span style='color: #C084FC;'>{html.escape(', '.join(otx_res.malware_families))}</span></div>",
+                            unsafe_allow_html=True,
+                        )
+
+            st.markdown(
+                "<div style='margin: 14px 0 8px 0; font-size: 0.85rem; color: #9BA3B8; font-weight: 500;'>Detailed Community Pulse Reports:</div>",
+                unsafe_allow_html=True,
+            )
+
+            for idx, pulse in enumerate(otx_res.pulses[:10]):
+                pulse_title = pulse.name or "Untitled Threat Pulse"
+                pulse_id_display = f"#{pulse.id[:8]}..." if pulse.id else "No ID"
+                with st.expander(f"📋 {pulse_title}  ({pulse_id_display})", expanded=False):
+                    # Header Action: Official AlienVault OTX Web Link (Req 5)
+                    if pulse.web_url:
+                        st.markdown(
+                            f"""
+                            <div style="margin-bottom: 12px; display: flex; justify-content: flex-end;">
+                                <a href="{pulse.web_url}" target="_blank" rel="noopener noreferrer"
+                                   style="color: #38BDF8; font-size: 0.82rem; font-weight: 500; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); padding: 4px 10px; border-radius: 4px; background: rgba(56, 189, 248, 0.08); display: inline-flex; align-items: center; gap: 4px;">
+                                    Open on AlienVault OTX ↗
+                                </a>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(
+                            """
+                            <div style="margin-bottom: 12px; font-size: 0.80rem; color: #656D84; font-style: italic;">
+                                External AlienVault OTX link unavailable (valid pulse ID not provided).
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
+                    # Metadata Grid (Req 3 & 6)
+                    col_m1, col_m2 = st.columns(2)
+                    with col_m1:
+                        st.markdown(
+                            f"""
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Pulse ID:</b>
+                                {'<code style="color: #00E5A3; font-family: monospace;">' + html.escape(pulse.id) + "</code>" if pulse.id else '<span style="color: #656D84; font-style: italic;">Unavailable</span>'}
+                            </div>
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Author:</b>
+                                <span style="color: #F0F3FA;">{html.escape(pulse.author_name) if pulse.author_name else '<span style="color: #656D84; font-style: italic;">Not specified</span>'}</span>
+                            </div>
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Threat Actor:</b>
+                                <span style="color: #E5A83B;">{html.escape(pulse.adversary) if pulse.adversary else '<span style="color: #656D84; font-style: italic;">None identified</span>'}</span>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with col_m2:
+                        st.markdown(
+                            f"""
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Created:</b>
+                                <span style="color: #9BA3B8;">{html.escape(pulse.created) if pulse.created else '<span style="color: #656D84; font-style: italic;">Not recorded</span>'}</span>
+                            </div>
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Modified:</b>
+                                <span style="color: #9BA3B8;">{html.escape(pulse.modified) if pulse.modified else '<span style="color: #656D84; font-style: italic;">Not recorded</span>'}</span>
+                            </div>
+                            <div style="font-size: 0.82rem; margin-bottom: 6px;">
+                                <b style="color: #9BA3B8;">Malware Families:</b>
+                                <span style="color: #C084FC;">{html.escape(", ".join(pulse.malware_families)) if pulse.malware_families else '<span style="color: #656D84; font-style: italic;">None identified</span>'}</span>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
+                    # Report Description
+                    st.markdown(
+                        "<b style='color: #9BA3B8; font-size: 0.82rem;'>Report Description:</b>", unsafe_allow_html=True
+                    )
+                    if pulse.description and pulse.description.strip():
+                        st.markdown(
+                            f"""
+                            <div style="background: #0D0F14; border-left: 3px solid #00E5A3; padding: 10px 14px; border-radius: 4px; margin: 6px 0 12px 0; color: #D1D5DB; font-size: 0.84rem; line-height: 1.5; white-space: pre-wrap;">{html.escape(pulse.description)}</div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(
+                            "<div style='color: #656D84; font-style: italic; font-size: 0.82rem; margin: 4px 0 10px 0;'>No description provided by author.</div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    # Tags
+                    st.markdown(
+                        "<b style='color: #9BA3B8; font-size: 0.82rem;'>Associated Tags:</b>", unsafe_allow_html=True
+                    )
+                    if pulse.tags:
+                        tags_html = " ".join(
+                            [
+                                f"<span class='ig-badge ig-badge-domain' style='margin-right: 4px;'>{html.escape(t)}</span>"
+                                for t in pulse.tags[:15]
+                            ]
+                        )
+                        st.markdown(f"<div style='margin: 4px 0 12px 0;'>{tags_html}</div>", unsafe_allow_html=True)
+                    else:
+                        st.markdown(
+                            "<div style='color: #656D84; font-style: italic; font-size: 0.82rem; margin: 4px 0 10px 0;'>No tags assigned.</div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    # References
+                    st.markdown(
+                        "<b style='color: #9BA3B8; font-size: 0.82rem;'>References:</b>", unsafe_allow_html=True
+                    )
+                    if pulse.references:
+                        ref_items = []
+                        for r in pulse.references[:8]:
+                            r_str = r.strip()
+                            if r_str.startswith("http://") or r_str.startswith("https://"):
+                                ref_items.append(
+                                    f"<li><a href='{html.escape(r_str)}' target='_blank' rel='noopener noreferrer' style='color: #38BDF8; font-size: 0.80rem; word-break: break-all;'>{html.escape(r_str)} ↗</a></li>"
+                                )
+                            else:
+                                ref_items.append(
+                                    f"<li style='color: #9BA3B8; font-size: 0.80rem;'>{html.escape(r_str)}</li>"
+                                )
+                        st.markdown(
+                            f"<ul style='margin: 4px 0 12px 0; padding-left: 20px;'>{''.join(ref_items)}</ul>",
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(
+                            "<div style='color: #656D84; font-style: italic; font-size: 0.82rem; margin: 4px 0 10px 0;'>No reference links provided.</div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    # Associated Observables
+                    st.markdown(
+                        "<b style='color: #9BA3B8; font-size: 0.82rem;'>Associated Pulse Observables:</b>",
+                        unsafe_allow_html=True,
+                    )
+                    pulse_obs_key = f"pulse_detail_{pulse.id}"
+                    observables_to_show = pulse.indicators
+                    if pulse.id and pulse_obs_key in st.session_state:
+                        fetched_detail = st.session_state[pulse_obs_key]
+                        if fetched_detail and fetched_detail.pulse and fetched_detail.pulse.indicators:
+                            observables_to_show = fetched_detail.pulse.indicators
+
+                    if observables_to_show:
+                        st.markdown(
+                            f"<div style='color: #9BA3B8; font-size: 0.78rem; margin-bottom: 6px;'>Displaying {len(observables_to_show)} observable(s) associated with this pulse:</div>",
+                            unsafe_allow_html=True,
+                        )
+                        for obs in observables_to_show[:30]:
+                            obs_val = html.escape(obs.indicator.strip())
+                            obs_type = html.escape(obs.type.strip())
+                            obs_desc = html.escape(obs.description.strip()) if obs.description else ""
+                            st.markdown(
+                                f"""
+                                <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; background: #0D0F14; border: 1px solid #252B3D; border-radius: 4px; margin-bottom: 4px; flex-wrap: wrap; gap: 6px;">
+                                    <div>
+                                        <code style="font-family: 'IBM Plex Mono', monospace; color: #00E5A3; font-size: 0.82rem;">{obs_val}</code>
+                                        <span class="ig-badge ig-badge-domain" style="margin-left: 8px; font-size: 0.70rem;">{obs_type}</span>
+                                    </div>
+                                    {f'<span style="font-size: 0.78rem; color: #9BA3B8;">{obs_desc}</span>' if obs_desc else ""}
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+                    else:
+                        if pulse.id and is_valid_pulse_id(pulse.id):
+                            col_f_btn, col_f_msg = st.columns([1.8, 3.2])
+                            with col_f_btn:
+                                if st.button(
+                                    "Fetch Associated Observables", key=f"fetch_obs_{key_prefix}_{pulse.id}_{idx}"
+                                ):
+                                    with st.spinner("Fetching report observables from OTX API..."):
+                                        detail_res = otx_client.get_pulse_details(pulse.id)
+                                        st.session_state[pulse_obs_key] = detail_res
+                                        st.rerun()
+                            with col_f_msg:
+                                st.caption(f"{pulse.indicator_count or 0} observable(s) recorded in pulse metadata.")
+
+                            if pulse_obs_key in st.session_state:
+                                detail_res = st.session_state[pulse_obs_key]
+                                if not detail_res.success:
+                                    st.warning(
+                                        f"Could not load observables: {html.escape(detail_res.error_message or 'Unknown error')}"
+                                    )
+                        else:
+                            st.markdown(
+                                "<div style='color: #656D84; font-style: italic; font-size: 0.82rem; margin-top: 4px;'>No individual observables bundled in this summary report (valid pulse ID unavailable).</div>",
+                                unsafe_allow_html=True,
+                            )
 
 
 def render_threat_lookup_page():
@@ -144,25 +395,7 @@ def render_threat_lookup_page():
             )
 
             # Optional OTX Community Lookup on-demand
-            st.markdown("<div style='margin-top: 18px;'></div>", unsafe_allow_html=True)
-            with st.expander("Perform Ad-Hoc Community Lookup (AlienVault OTX)"):
-                st.caption(
-                    "Query AlienVault OTX community pulses in real-time. Operates read-only; queries are cached for 1 hour."
-                )
-                if st.button("Check AlienVault OTX", key="otx_check_btn"):
-                    with st.spinner("Querying AlienVault OTX REST API..."):
-                        otx_res = otx_client.query_indicator(ioc_type, normalized)
-                    if otx_res.success:
-                        if otx_res.pulse_count > 0:
-                            st.success(
-                                f"AlienVault OTX reports {otx_res.pulse_count} active threat pulse(s) referencing this indicator."
-                            )
-                            for p in otx_res.pulse_names[:5]:
-                                st.markdown(f"- **{p}**")
-                        else:
-                            st.info("AlienVault OTX recorded 0 threat pulses for this indicator.")
-                    else:
-                        st.warning(f"AlienVault OTX: {otx_res.error_message}")
+            render_otx_enrichment_section(ioc_type, normalized, key_prefix="unindexed")
             return
 
         # OUTCOME: Verified Intelligence Located!
@@ -294,6 +527,9 @@ def render_threat_lookup_page():
                     """,
                     unsafe_allow_html=True,
                 )
+
+        # External Threat Intelligence (AlienVault OTX)
+        render_otx_enrichment_section(indicator.type, indicator.normalized_value, key_prefix="verified")
 
         # Quick Actions Row (Graph exploration & STIX export)
         col_act1, col_act2, col_act3 = st.columns([1.5, 1.5, 2])
