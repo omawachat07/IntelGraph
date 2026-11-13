@@ -38,12 +38,23 @@ class STIXValidator:
         data: dict[str, Any] | None = None
 
         try:
-            if isinstance(bundle_content_or_path, (str, Path)) and Path(bundle_content_or_path).is_file():
-                raw_text = Path(bundle_content_or_path).read_text(encoding="utf-8")
+            if isinstance(bundle_content_or_path, Path):
+                raw_text = bundle_content_or_path.read_text(encoding="utf-8")
                 data = json.loads(raw_text)
             elif isinstance(bundle_content_or_path, str):
-                raw_text = bundle_content_or_path
-                data = json.loads(raw_text)
+                # Parse in-memory JSON first. Calling Path.is_file() on a JSON
+                # document can raise OSError when the document exceeds the OS
+                # maximum filename length.
+                try:
+                    parsed = json.loads(bundle_content_or_path)
+                except json.JSONDecodeError:
+                    raw_text = Path(bundle_content_or_path).read_text(encoding="utf-8")
+                    data = json.loads(raw_text)
+                else:
+                    if not isinstance(parsed, dict):
+                        raise ValueError("STIX bundle JSON must be an object")
+                    raw_text = bundle_content_or_path
+                    data = parsed
             elif isinstance(bundle_content_or_path, dict):
                 data = bundle_content_or_path
                 raw_text = json.dumps(data)
