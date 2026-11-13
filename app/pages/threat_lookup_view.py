@@ -98,25 +98,32 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                         pulse_to_series[p.id] = s_name
 
             if series_groups:
-                series_items = "".join(
-                    [
-                        f"<li><b style='color: #38BDF8;'>{html.escape(s_name)}</b>: <span style='color: #F0F3FA;'>{len(p_list)} report(s)</span></li>"
-                        for s_name, p_list in series_groups.items()
-                    ]
-                )
+                series_items_parts = []
+                for s_name, p_list in series_groups.items():
+                    if s_name.startswith("Author: "):
+                        author_val = html.escape(s_name[len("Author: ") :])
+                        label = f"<span style='color:#9BA3B8; font-size:0.74rem; text-transform:uppercase;'>Author Attribution</span> <b style='color:#38BDF8;'>{author_val}</b>"
+                        note = " <em style='color:#656D84;'>(metadata-based grouping only)</em>"
+                    else:
+                        label = f"<span style='color:#9BA3B8; font-size:0.74rem; text-transform:uppercase;'>Title Prefix</span> <b style='color:#38BDF8;'>{html.escape(s_name)}</b>"
+                        note = ""
+                    series_items_parts.append(
+                        f"<li>{label}: <span style='color:#F0F3FA;'>{len(p_list)} pulse(s) share this pattern</span>{note}</li>"
+                    )
+                series_items = "".join(series_items_parts)
                 st.markdown(
                     f"""
                     <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 12px 16px; margin: 12px 0;">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                             <span class="ig-badge ig-badge-ipv4">Publication Series Detected</span>
-                            <span style="font-weight: 600; color: #38BDF8; font-size: 0.88rem;">Recurring Automated Reports Identified</span>
+                            <span style="font-weight: 600; color: #38BDF8; font-size: 0.88rem;">Repeated Reporting Pattern Detected</span>
                         </div>
                         <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.55;">
-                            The following threat reports originate from recurring publication series:
+                            The following pulses share a common metadata pattern. Groupings are based on title prefix similarity or repeated author attribution — this is a <em>metadata-based inference</em>, not evidence of automated publication or verified common authorship:
                             <ul style="margin: 4px 0 6px 0; padding-left: 20px;">
                                 {series_items}
                             </ul>
-                            <strong>Corroboration Warning:</strong> Multiple pulses from a single publication series or automated publisher represent repeated tracking records over time, <em>not independent multi-source corroboration</em>.
+                            <strong>Corroboration Warning:</strong> Pulses grouped by shared title prefix or author attribution represent repeated tracking records over time, <em>not independent multi-source corroboration</em>. Source identity cannot be verified from metadata alone.
                         </div>
                     </div>
                     """,
@@ -339,16 +346,16 @@ This confirms that the observable is explicitly documented within this community
 </div>
 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 8px; border-top: 1px solid rgba(0, 229, 163, 0.2); font-size: 0.76rem;">
 <div>
-<span style="color: #9BA3B8;">Pages Evaluated:</span>
-<b style="color: #F0F3FA; display: block; font-size: 0.85rem;">{s_res.pages_checked} of 20 max budget</b>
+<span style="color: #9BA3B8;">Match Found on Page:</span>
+<b style="color: #38BDF8; display: block; font-size: 0.85rem;">{s_res.pages_checked}</b>
 </div>
 <div>
 <span style="color: #9BA3B8;">Observables Evaluated:</span>
-<b style="color: #00E5A3; display: block; font-size: 0.85rem;">{s_res.observables_retrieved:,} items</b>
+<b style="color: #00E5A3; display: block; font-size: 0.85rem;">{s_res.observables_retrieved:,} of {s_res.total_reported_count:,}</b>
 </div>
 <div>
-<span style="color: #9BA3B8;">Match Position:</span>
-<b style="color: #38BDF8; display: block; font-size: 0.85rem;">Found on page {s_res.pages_checked} of {s_res.total_reported_count:,}</b>
+<span style="color: #9BA3B8;">Pages Evaluated:</span>
+<b style="color: #F0F3FA; display: block; font-size: 0.85rem;">{s_res.pages_checked} of 20 safety budget</b>
 </div>
 </div>
 </div>""",
@@ -377,7 +384,7 @@ This confirms that the observable is explicitly documented within this community
                                             ⚠ Search Incomplete: Safety Page Budget Reached
                                         </div>
                                         <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.5;">
-                                            Evaluated {s_res.observables_retrieved} observables across {s_res.pages_checked} page(s) (safety budget: 10 pages) without an exact match.
+                                            Evaluated {s_res.observables_retrieved:,} observables across {s_res.pages_checked} page(s) (20-page safety budget) without an exact match.
                                             {s_res.total_reported_count - s_res.observables_retrieved} observables remain unchecked on OTX.
                                             <b>Negative presence cannot be declared.</b>
                                         </div>
@@ -676,7 +683,7 @@ IntelGraph searched active primary threat collections (ThreatFox, URLhaus) and f
 <div style="background: #13161F; padding: 12px 14px; border-radius: 6px; border: 1px solid #252B3D;">
 <div style="color: #9BA3B8; font-size: 0.74rem; font-weight: 600; text-transform: uppercase;">Indexed Threat Collections (ThreatFox / URLhaus)</div>
 <div style="color: #EF4444; font-size: 0.88rem; font-weight: 600; margin-top: 4px;">0 Observations Indexed</div>
-<div style="color: #656D84; font-size: 0.76rem; margin-top: 4px; line-height: 1.4;">No verified malware payloads, command-and-control records, or threat relationships exist in the local SQLite database.</div>
+<div style="color: #656D84; font-size: 0.76rem; margin-top: 4px; line-height: 1.4;">No matching observations for this indicator were found in the currently indexed ThreatFox/URLhaus collections.</div>
 </div>
 <div style="background: #13161F; padding: 12px 14px; border-radius: 6px; border: 1px solid #252B3D;">
 <div style="color: #9BA3B8; font-size: 0.74rem; font-weight: 600; text-transform: uppercase;">External OSINT (AlienVault OTX Community)</div>

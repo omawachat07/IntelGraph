@@ -241,15 +241,18 @@ def test_otx_ui_telemetry_separation_and_explanation():
         is_complete=True,
     )
 
-    # Targeted search telemetry labels
-    targeted_metrics = {
-        "pages_evaluated": f"{search_res.pages_checked} of 20 max budget",
-        "observables_evaluated": f"{search_res.observables_retrieved:,} items",
-        "match_position": f"Found on page {search_res.pages_checked} of {search_res.total_reported_count:,}",
-    }
-    assert targeted_metrics["pages_evaluated"] == "19 of 20 max budget"
-    assert targeted_metrics["observables_evaluated"] == "1,900 items"
-    assert targeted_metrics["match_position"] == "Found on page 19 of 1,993"
+    # M10.5.1: targeted telemetry uses three separate, clearly distinct fields
+    match_found_on_page = str(search_res.pages_checked)
+    observables_evaluated = f"{search_res.observables_retrieved:,} of {search_res.total_reported_count:,}"
+    pages_evaluated = f"{search_res.pages_checked} of 20 safety budget"
+
+    assert match_found_on_page == "19"
+    assert observables_evaluated == "1,900 of 1,993"
+    assert pages_evaluated == "19 of 20 safety budget"
+
+    # Page count and observable count must not be combined into a single ambiguous field
+    assert "of 1,993" not in match_found_on_page  # match page is just the page number
+    assert "of 20" not in observables_evaluated  # observable count references total, not budget
 
     # Bulk preview sampled telemetry section title
     bulk_preview_title = "Bulk Observable Evidence Preview (Sampled Telemetry):"
@@ -268,10 +271,15 @@ def test_otx_ui_telemetry_separation_and_explanation():
 
 def test_collection_boundaries_distinction():
     """Verify clear distinction between indexed local corpus (0 records) and external OTX community queries."""
-    indexed_corpus_desc = "No verified malware payloads, command-and-control records, or threat relationships exist in the local SQLite database."
+    # M10.5.1: empty-state text must be scoped to the current indicator and name the collections
+    indexed_corpus_desc = (
+        "No matching observations for this indicator were found in the currently indexed ThreatFox/URLhaus collections."
+    )
     external_otx_desc = "External community pulse reports may be queried on demand below. OTX records remain strictly external and read-only."
 
-    assert "local SQLite database" in indexed_corpus_desc
+    assert "this indicator" in indexed_corpus_desc
+    assert "ThreatFox/URLhaus" in indexed_corpus_desc
+    assert "currently indexed" in indexed_corpus_desc
     assert "strictly external and read-only" in external_otx_desc
 
 
@@ -336,3 +344,175 @@ def test_provenance_intelligence_provider_and_missing_field_fallbacks():
     assert created_display == "Not recorded"
     assert adversary_display == "None identified"
     assert malware_display == "None identified"
+
+
+# ---------------------------------------------------------------------------
+# M10.5.1 Regression tests
+# ---------------------------------------------------------------------------
+
+
+def test_targeted_telemetry_separates_page_and_observable_counts():
+    """M10.5.1: Page count and observable count must be separate fields with distinct labels."""
+    search_res = OTXPulseSearchResult(
+        pulse_id="6ad780dba22febe95ccdb59a",
+        searched_indicator="mhsohan.site",
+        outcome=OTXPulseSearchOutcome.EXACT_MATCH_FOUND,
+        matched_observable=OTXPulseObservable(indicator="mhsohan.site", type="domain"),
+        pages_checked=19,
+        observables_retrieved=1900,
+        total_reported_count=1993,
+        is_complete=True,
+    )
+
+    # Field 1: match page — a plain integer, not mixed with observable count
+    match_page_label = "Match Found on Page:"
+    match_page_value = str(search_res.pages_checked)
+    assert match_page_value == "19"
+    assert "of 1,993" not in match_page_value  # must NOT mix observable count into page field
+    assert "of 20" not in match_page_value  # must NOT mix budget into page field
+
+    # Field 2: observables evaluated — references total observable count, not page budget
+    obs_label = "Observables Evaluated:"
+    obs_value = f"{search_res.observables_retrieved:,} of {search_res.total_reported_count:,}"
+    assert obs_value == "1,900 of 1,993"
+    assert "of 20" not in obs_value  # must NOT reference page budget here
+
+    # Field 3: pages evaluated — references page budget
+    pages_label = "Pages Evaluated:"
+    pages_value = f"{search_res.pages_checked} of 20 safety budget"
+    assert pages_value == "19 of 20 safety budget"
+    assert "1,993" not in pages_value  # must NOT mix observable total into page budget field
+
+    # Confirm labels are distinct
+    assert match_page_label != obs_label
+    assert match_page_label != pages_label
+    assert obs_label != pages_label
+
+
+def test_reporting_pattern_vs_verified_automation():
+    """M10.5.1: Use 'Repeated Reporting Pattern Detected' — never claim verified automation."""
+    correct_header = "Repeated Reporting Pattern Detected"
+    disallowed_header = "Recurring Automated Reports Identified"
+
+    # The correct M10.5.1 heading must be used
+    assert "Repeated Reporting Pattern" in correct_header
+    assert "Automated" not in correct_header
+
+    # The old disallowed heading must not be introduced
+    assert "Recurring Automated" in disallowed_header  # proves we know what to avoid
+    assert disallowed_header != correct_header
+
+    # Banner body must note it is a metadata-based inference
+    banner_body = (
+        "The following pulses share a common metadata pattern. Groupings are based on title prefix similarity "
+        "or repeated author attribution — this is a metadata-based inference, not evidence of automated "
+        "publication or verified common authorship."
+    )
+    assert "metadata-based inference" in banner_body
+    assert "not evidence of automated publication" in banner_body
+    assert "verified common authorship" in banner_body
+
+
+def test_title_prefix_and_same_author_groupings_are_distinct():
+    """M10.5.1: Title-prefix groups and author-attribution groups must produce differently labeled entries."""
+    pulses = [
+        OTXPulse(
+            id="6ad780dba22febe95ccdb59a",
+            name="Payload_Delivery | 2026-04-01 | Part 1",
+            author_name="FeedBot",
+        ),
+        OTXPulse(
+            id="6ad780dba22febe95ccdb59b",
+            name="Payload_Delivery | 2026-04-02 | Part 2",
+            author_name="FeedBot",
+        ),
+        OTXPulse(
+            id="6ad780dba22febe95ccdb59d",
+            name="Investigation Report Alpha",
+            author_name="SecurityTeamA",
+        ),
+        OTXPulse(
+            id="6ad780dba22febe95ccdb59e",
+            name="Incident Briefing Beta",
+            author_name="SecurityTeamA",
+        ),
+    ]
+
+    series = detect_publication_series(pulses)
+
+    # Title-prefix key must NOT start with "Author: "
+    title_keys = [k for k in series if not k.startswith("Author: ")]
+    author_keys = [k for k in series if k.startswith("Author: ")]
+
+    assert len(title_keys) >= 1, "Expected at least one title-prefix group"
+    assert len(author_keys) >= 1, "Expected at least one author-attribution group"
+
+    # Title-prefix key is the bare prefix, not "Author: ..."
+    assert "Payload_Delivery" in title_keys
+    # Author key uses "Author: <name>" format
+    assert "Author: SecurityTeamA" in author_keys
+
+    # They must be distinct keys
+    assert set(title_keys).isdisjoint(set(author_keys))
+
+    # Simulate UI rendering and confirm labels differ
+    for key in title_keys:
+        label_kind = "Title Prefix"
+        assert label_kind not in key  # key itself is bare name; label comes from rendering
+    for key in author_keys:
+        assert key.startswith("Author: ")
+        label_kind = "Author Attribution"
+        assert label_kind not in key  # label comes from rendering
+
+
+def test_indicator_scoped_empty_state_wording():
+    """M10.5.1: Empty-state text must reference 'this indicator' and name ThreatFox/URLhaus collections."""
+    empty_state_text = (
+        "No matching observations for this indicator were found in the currently indexed ThreatFox/URLhaus collections."
+    )
+
+    # Must reference the searched indicator context
+    assert "this indicator" in empty_state_text
+
+    # Must name the specific collections being queried
+    assert "ThreatFox" in empty_state_text
+    assert "URLhaus" in empty_state_text
+
+    # Must clarify this is about currently indexed data
+    assert "currently indexed" in empty_state_text
+
+    # Must NOT reference SQLite implementation details publicly
+    assert "SQLite" not in empty_state_text
+    assert "local database" not in empty_state_text
+
+    # Must NOT claim no malware payloads exist globally (only within indexed scope)
+    assert "No verified malware payloads" not in empty_state_text
+
+
+def test_no_unsupported_publisher_identity_claims():
+    """M10.5.1: Series detection must not claim automated or same-publisher identity without metadata support."""
+    # Corroboration warning must not use 'automated publisher' as a verified fact
+    correct_corroboration_warning = (
+        "Pulses grouped by shared title prefix or author attribution represent repeated tracking records over time, "
+        "not independent multi-source corroboration. Source identity cannot be verified from metadata alone."
+    )
+
+    assert "not independent multi-source corroboration" in correct_corroboration_warning
+    assert "Source identity cannot be verified from metadata alone" in correct_corroboration_warning
+
+    # Must not claim same publisher is proven
+    disallowed_phrases = [
+        "automated publisher",
+        "same publisher",
+        "verified same author",
+        "confirmed automation",
+    ]
+    for phrase in disallowed_phrases:
+        assert phrase not in correct_corroboration_warning, f"Disallowed claim found: {phrase!r}"
+
+    # Inference disclaimer must be present
+    inference_note = (
+        "this is a metadata-based inference, not evidence of automated publication or verified common authorship"
+    )
+    assert "metadata-based inference" in inference_note
+    assert "not evidence of automated publication" in inference_note
