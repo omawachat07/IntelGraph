@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-red.svg)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Test Coverage](https://img.shields.io/badge/tests-136%20passed-brightgreen.svg)](https://github.com/omawachat07/IntelGraph)
+[![M11 Release](https://img.shields.io/badge/release-M11%20beta-00E5A3.svg)](https://github.com/omawachat07/IntelGraph)
 
 **IntelGraph** is an individual cybersecurity project and threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
@@ -29,64 +29,44 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 9. **Transparent Confidence Scoring**: Explainable 0–100 heuristic scoring based on source reliability (35%), multi-source corroboration (25%), observation recency (25%), and evidence completeness (15%), with explicit Grade F unrated state handling.
 10. **Indicator Aging Engine**: Automated lifecycle classification into `Active`, `Aging`, and `Stale` states based on configurable temporal thresholds without destructive deletion.
 11. **STIX 2.1 Standards-Compliant Export**: Serializes indicators, observables, and relationships into OASIS STIX 2.1 bundles with directory traversal protection and bidirectional re-parse validation.
-12. **Intelligence Research Design System**: Built on human-centered CTI principles documented in `DESIGN.md`, supporting Desktop (1440×900), Tablet (768×1024), and Mobile (390×844) viewports.
+12. **OTX Community Pulse Enrichment**: Analyst-initiated, read-only, session-scoped pulse lookup with exact-observable matching and a pulse-centered context graph. OTX enrichment is not ingested into the public corpus and is excluded from STIX exports.
+13. **Intelligence Research Design System**: Built on human-centered CTI principles documented in `DESIGN.md`, supporting Desktop (1440×900), Tablet (768×1024), and Mobile (390×844) viewports.
 
 ---
 
-## Platform Visuals & Workbench Views (M10.3 Verified)
+## Platform Visuals & Workbench Views (M11 Verified)
 
-### 1. Public Intelligence Explorer Home
-![IntelGraph Home](screenshots/m10_3/m10_3_01_desktop_home_ordinary.png)
+The current M11 release contains six public explorer pages. Screenshots below document the live-feed-backed product views and the separate, read-only OTX enrichment workflow.
 
-### 2. Live Threat Indicator Lookup & Syntax Detection
-- **Ordinary Mode (Initial Search State)**: `screenshots/m10_3/m10_3_02_desktop_threat_lookup_ordinary.png`
-- **QA Mode (Corroborated Multi-Source Result & Floating Copy Tooltip)**: `screenshots/m10_3/m10_3_11_desktop_qa_lookup.png`
+### 1. Public Home & Feed Health
+![IntelGraph Home](screenshots/m11/01_home_public.png)
 
-### 3. Interactive Relationship Explorer
-- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_3/m10_3_03_desktop_relationship_explorer_ordinary.png`
-- **QA Mode (16 Nodes, 7 Edges with Path Analysis & Vis Physics)**: `screenshots/m10_3/m10_3_12_desktop_qa_graph.png`
+### 2. Sources & Feeds
+![Sources and Feeds](screenshots/m11/02_sources_feeds_public.png)
 
-### 4. Verified Threat Intelligence Synthesis
-- **Ordinary Mode (Clean Empty State)**: `screenshots/m10_3/m10_3_04_desktop_threat_intel_ordinary.png`
-- **QA Mode (16 Observables, Distribution Chart & Aging Breakdown)**: `screenshots/m10_3/m10_3_13_desktop_qa_threat_intel.png`
+### 3. Threat Intelligence Synthesis
+![Threat Intelligence](screenshots/m11/03_threat_intel_public.png)
 
-### 5. Threat Intelligence Sources & Honest Provider Availability
-- **Ordinary Mode (Initial State)**: `screenshots/m10_3/m10_3_05_desktop_sources_feeds_ordinary.png`
-- **QA Mode (Simulated Upstream Feeds & Observables Count)**: `screenshots/m10_3/m10_3_14_desktop_qa_sources_feeds.png`
+### 4. Indexed Relationship Explorer
+![Relationship Explorer](screenshots/m11/05_relationship_explorer_indexed.png)
 
-### 6. Standards-Based OASIS STIX 2.1 Intelligence Export
-- **Ordinary Mode (Honest Empty State)**: `screenshots/m10_3/m10_3_06_desktop_stix_export_ordinary.png`
-- **QA Mode (Validated STIX 2.1 Bundle & QA Notice)**: `screenshots/m10_3/m10_3_15_desktop_qa_stix_export.png`
+### 5. Threat Lookup & OTX Community Enrichment
+- Exact IOC lookup: `screenshots/m11/06_threat_lookup_mhsohan.png`
+- OTX pulse details: `screenshots/m11/07_threat_lookup_pulse_expanded.png`
+- Session-scoped pulse graph: `screenshots/m11/08_otx_pulse_graph_rendered.png`
 
-### 7. Isolated Local QA Environment Banner
-![QA Environment Banner](screenshots/m10_3/m10_3_10_desktop_qa_home.png)
-
-### 8. Responsive Laptop, Tablet & Mobile Workflows
-- **Laptop (1280×800):** `screenshots/m10_3/m10_3_07_laptop_home.png`
-- **Tablet (768×1024):** `screenshots/m10_3/m10_3_08_tablet_home.png`
-- **Mobile (390×844):** `screenshots/m10_3/m10_3_09_mobile_home.png`
-- **Mobile QA (390×844):** `screenshots/m10_3/m10_3_16_mobile_qa_home.png`
-
-### 9. AlienVault OTX Community Enrichment & Exact IOC Correlation (M10.4 & M10.5 Verified)
-- **Collection Boundary Distinction:** `screenshots/m10_5/01_collection_boundaries_distinction.png`
-- **Publication Series Detection & Corroboration Warning:** `screenshots/m10_5/02_publication_series_detected.png`
-- **Pulse Card Provenance & Telemetry Scope Distinction:** `screenshots/m10_5/03_pulse_card_provenance_and_telemetry_scope.png`
-- **Exact IOC Match Found in OTX Pulse & Non-Maliciousness Disclaimer:** `screenshots/m10_5/04_exact_ioc_match_and_targeted_telemetry.png`
-- **Bulk Observable Evidence Preview Grid (5-Metric Sampled Telemetry):** `screenshots/m10_5/05_bulk_preview_metrics_grid.png`
-- **Responsive Tablet Viewport (768×1024):** `screenshots/m10_5/06_tablet_responsive_otx_view.png`
-- **Responsive Mobile Viewport (390×844):** `screenshots/m10_5/07_mobile_responsive_otx_view.png`
-
----
+### 6. STIX 2.1 Export
+![STIX Export](screenshots/m11/04_stix_export_public.png)
 
 ## Architecture Overview
 
 ```text
 IntelGraph/
 │
-├── app/                      # Streamlit Analyst Dashboard
+├── app/                      # Streamlit Public Explorer (six public pages)
 │   ├── main.py               # Application entrypoint & navigation
 │   ├── components/           # Intelligence styling & metric cards
-│   └── pages/                # 7 dedicated investigation views
+│   └── pages/                # Six public explorer pages
 │
 ├── intelgraph/               # Core Threat Intelligence Engine
 │   ├── ingestion/            # Parsers for CSV, JSON & feeds
@@ -104,7 +84,7 @@ IntelGraph/
 │   ├── samples/              # Realistic synthetic datasets (RFC documentation IPs/domains)
 │   └── exports/              # STIX 2.1 exported JSON bundles
 │
-├── tests/                    # Comprehensive Pytest suite (33 tests)
+├── tests/                    # Unit, integration, and security regression tests
 │   ├── unit/                 # Unit tests per subsystem
 │   ├── integration/          # End-to-end investigation workflow tests
 │   └── conftest.py           # Test fixtures
@@ -170,10 +150,10 @@ python scripts/reset_manual_qa.py
 
 ## Automated Testing & Verification
 
-IntelGraph includes 136 comprehensive unit, security, and integration tests covering normalization, persistence, graph correlation, scoring heuristics, OTX enrichment, OIDC security, feed collection, isolated QA boundaries, and STIX 2.1 validation:
+IntelGraph includes unit, security, and integration tests covering normalization, persistence, graph correlation, scoring heuristics, OTX enrichment, OIDC security, feed collection, isolated QA boundaries, and STIX 2.1 validation:
 
 ```bash
-# Run complete test suite (136 passed)
+# Run complete test suite
 pytest
 
 # Verify code formatting and linting
@@ -203,6 +183,8 @@ python scripts/verify_m10_2.py
 - [Architecture Decision Records (ADRs)](docs/ARCHITECTURE_DECISIONS.md)
 - [Confidence Scoring Model](docs/SCORING_MODEL.md)
 - [STIX 2.1 Export & Validation](docs/STIX_EXPORT.md)
+- [Portfolio Hosting & Production Deployment](docs/PORTFOLIO_HOSTING.md)
+- [M11 Database Count Reconciliation](docs/M11_COUNT_RECONCILIATION_REPORT.md)
 - [Known Limitations & Roadmap](docs/KNOWN_LIMITATIONS.md)
 
 ---
