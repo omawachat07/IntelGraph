@@ -9,8 +9,18 @@ import streamlit as st
 
 from intelgraph.config import config
 from intelgraph.database.repository import get_active_db_manager
-from intelgraph.stix.exporter import stix_exporter
+from intelgraph.stix.exporter import filter_relationships_for_indicator_scope, stix_exporter
 from intelgraph.stix.validator import stix_validator
+
+
+def load_stix_export_indicators(db, current_user: str | None = None):
+    """Load the complete database scope for STIX export without a fixed 1,000-row cap."""
+    if current_user:
+        scoped_count = db.count_indicators(owner_id=current_user)
+        return db.list_indicators(limit=max(int(scoped_count or 0), 1), owner_id=current_user)
+
+    scoped_count = db.count_indicators(public_only=True)
+    return db.list_indicators(limit=max(int(scoped_count or 0), 1), public_only=True)
 
 
 def render_stix_export_page():
@@ -31,10 +41,10 @@ def render_stix_export_page():
     current_user = st.session_state.get("authenticated_user") if is_auth else None
 
     if is_auth and current_user:
-        indicators = db.list_indicators(limit=1000, owner_id=current_user)
+        indicators = load_stix_export_indicators(db, current_user=current_user)
         relationships = db.get_relationships(owner_id=current_user)
     else:
-        indicators = db.list_indicators(limit=1000, public_only=True)
+        indicators = load_stix_export_indicators(db)
         relationships = db.get_relationships(public_only=True)
 
     if not indicators:
@@ -117,7 +127,9 @@ def render_stix_export_page():
         if chosen_type != "All Types":
             export_indicators = [i for i in indicators if i.type.value == chosen_type]
 
-        export_relationships = relationships if inc_relationships else []
+        export_relationships = (
+            filter_relationships_for_indicator_scope(export_indicators, relationships) if inc_relationships else []
+        )
 
         st.markdown(
             f"""
