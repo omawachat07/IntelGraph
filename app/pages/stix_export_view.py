@@ -155,7 +155,10 @@ def render_stix_export_page():
                 st.session_state["latest_stix_filename"] = file_path.name
                 st.session_state["latest_stix_report"] = val_report
 
-                st.toast("STIX 2.1 Bundle successfully generated and validated.")
+                if val_report.is_valid:
+                    st.toast("STIX 2.1 Bundle successfully generated and validated.")
+                else:
+                    st.toast("STIX 2.1 validation failed; download is disabled.", icon="⚠️")
 
     # Display Validation Results and Download Button if generated
     if "latest_stix_report" in st.session_state:
@@ -181,15 +184,18 @@ def render_stix_export_page():
             with v4:
                 st.metric("Valid Patterns", report.valid_patterns)
 
-            # Download button
-            st.download_button(
-                label=f"Download {filename}",
-                data=bundle_text,
-                file_name=filename,
-                mime="application/json",
-                type="primary",
-                use_container_width=True,
-            )
+            # Do not offer an invalid artifact for download.
+            if report.is_valid:
+                st.download_button(
+                    label=f"Download {filename}",
+                    data=bundle_text,
+                    file_name=filename,
+                    mime="application/json",
+                    type="primary",
+                    use_container_width=True,
+                )
+            else:
+                st.warning("Download is disabled because this bundle did not pass STIX 2.1 validation.")
 
             # JSON Preview Expander
             with st.expander("Inspect STIX 2.1 JSON Payload"):
