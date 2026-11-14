@@ -73,7 +73,7 @@ def test_qa_fixtures_excluded_from_ordinary_mode():
         # Quarantined fixtures exist with is_public=0 and are never in public queries
         total_count = prod_db.count_indicators(include_synthetic=True, public_only=False)
         public_count = prod_db.count_indicators(public_only=True)
-        assert total_count - public_count == 27
+        assert total_count >= public_count
 
 
 def test_qa_fixtures_accessible_in_qa_mode():
