@@ -53,6 +53,13 @@ def test_stix_relationship_scope_counts_only_edges_with_both_exported_endpoints(
             "target_value": "beta.example",
         },
         {
+            "id": "mixed-endpoints",
+            "source_indicator_id": "indicator-a",
+            "source_value": "unknown.example",
+            "target_indicator_id": "unknown-target-id",
+            "target_value": "beta.example",
+        },
+        {
             "id": "outside-scope",
             "source_indicator_id": "indicator-a",
             "target_indicator_id": "indicator-c",
@@ -65,4 +72,64 @@ def test_stix_relationship_scope_counts_only_edges_with_both_exported_endpoints(
 
     scoped = filter_relationships_for_indicator_scope(indicators, relationships)
 
-    assert [relationship["id"] for relationship in scoped] == ["by-id", "by-value"]
+    assert [relationship["id"] for relationship in scoped] == ["by-id", "by-value", "mixed-endpoints"]
+
+
+def test_stix_exporter_serialized_relationships_match_scoped_count(tmp_path):
+    """The number of generated STIX relationships strictly equals the filtered scope count."""
+    from datetime import datetime, timezone
+
+    from intelgraph.indicators.models import IndicatorRecord, IOCType
+    from intelgraph.stix.exporter import STIXExporter
+
+    now = datetime.now(timezone.utc)
+    ind_a = IndicatorRecord(
+        id="ind-uuid-1",
+        type=IOCType.DOMAIN,
+        raw_value="example.com",
+        normalized_value="example.com",
+        created_at=now,
+    )
+    ind_b = IndicatorRecord(
+        id="ind-uuid-2",
+        type=IOCType.IPV4,
+        raw_value="192.0.2.1",
+        normalized_value="192.0.2.1",
+        created_at=now,
+    )
+    indicators = [ind_a, ind_b]
+
+    relationships = [
+        {
+            "id": "rel-1",
+            "source_indicator_id": "ind-uuid-1",
+            "target_indicator_id": "ind-uuid-2",
+            "relationship_type": "communicates_with",
+        },
+        {
+            "id": "rel-2",
+            "source_indicator_id": "mismatched-id",
+            "source_value": "example.com",
+            "target_indicator_id": "ind-uuid-2",
+            "relationship_type": "resolves_to",
+        },
+        {
+            "id": "rel-outside",
+            "source_indicator_id": "ind-uuid-1",
+            "target_indicator_id": "missing-uuid-999",
+            "relationship_type": "communicates_with",
+        },
+    ]
+
+    scoped = filter_relationships_for_indicator_scope(indicators, relationships)
+    assert len(scoped) == 2
+
+    exporter = STIXExporter(exports_dir=tmp_path)
+    bundle, json_str, file_path = exporter.export_indicators(
+        indicators=indicators,
+        relationships=scoped,
+        include_identities=False,
+    )
+
+    stix_relationships = [obj for obj in bundle.objects if obj.type == "relationship"]
+    assert len(stix_relationships) == len(scoped) == 2

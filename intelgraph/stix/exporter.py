@@ -78,28 +78,31 @@ def filter_relationships_for_indicator_scope(
 
     This mirrors the endpoint lookup used during STIX serialization so the UI's
     displayed relationship scope cannot count edges that the exporter will drop.
-    Both database IDs and normalized values are indexed, matching the exporter.
+    Both database IDs and values (normalized and raw) are indexed, matching the exporter.
     """
     if not relationships:
         return []
 
     included_keys: set[str] = set()
     for indicator in indicators:
-        if indicator.id:
+        if getattr(indicator, "id", None):
             included_keys.add(str(indicator.id))
-        if indicator.normalized_value:
+        if getattr(indicator, "normalized_value", None):
             included_keys.add(str(indicator.normalized_value))
+        if getattr(indicator, "raw_value", None):
+            included_keys.add(str(indicator.raw_value))
 
     scoped_relationships: list[dict[str, Any]] = []
     for relationship in relationships:
-        source_key = relationship.get("source_indicator_id") or relationship.get("source_value")
-        target_key = relationship.get("target_indicator_id") or relationship.get("target_value")
-        if (
-            source_key
-            and target_key
-            and str(source_key) in included_keys
-            and str(target_key) in included_keys
-        ):
+        src_id = str(relationship.get("source_indicator_id") or "")
+        src_val = str(relationship.get("source_value") or "")
+        tgt_id = str(relationship.get("target_indicator_id") or "")
+        tgt_val = str(relationship.get("target_value") or "")
+
+        has_source = (src_id in included_keys if src_id else False) or (src_val in included_keys if src_val else False)
+        has_target = (tgt_id in included_keys if tgt_id else False) or (tgt_val in included_keys if tgt_val else False)
+
+        if has_source and has_target:
             scoped_relationships.append(relationship)
 
     return scoped_relationships
@@ -227,48 +230,56 @@ class STIXExporter:
             stix_ind = stix2.Indicator(**kwargs)
             stix_objects.append(stix_ind)
 
-            # Map both internal UUID and normalized value to STIX id
+            # Map internal UUID, normalized value, and raw value to STIX id
             if ind.id:
-                indicator_id_map[ind.id] = stix_ind.id
-            indicator_id_map[ind.normalized_value] = stix_ind.id
+                indicator_id_map[str(ind.id)] = stix_ind.id
+            if ind.normalized_value:
+                indicator_id_map[str(ind.normalized_value)] = stix_ind.id
+            if getattr(ind, "raw_value", None):
+                indicator_id_map[str(ind.raw_value)] = stix_ind.id
 
         # 3. Generate STIX 2.1 Relationship objects
         if relationships:
             for rel in filter_relationships_for_indicator_scope(indicators, relationships):
-                src_key = rel.get("source_indicator_id") or rel.get("source_value")
-                tgt_key = rel.get("target_indicator_id") or rel.get("target_value")
+                src_id = str(rel.get("source_indicator_id") or "")
+                src_val = str(rel.get("source_value") or "")
+                tgt_id = str(rel.get("target_indicator_id") or "")
+                tgt_val = str(rel.get("target_value") or "")
 
-                if src_key and tgt_key:
-                    stix_src_id = indicator_id_map.get(str(src_key))
-                    stix_tgt_id = indicator_id_map.get(str(tgt_key))
+                stix_src_id = (indicator_id_map.get(src_id) if src_id else None) or (
+                    indicator_id_map.get(src_val) if src_val else None
+                )
+                stix_tgt_id = (indicator_id_map.get(tgt_id) if tgt_id else None) or (
+                    indicator_id_map.get(tgt_val) if tgt_val else None
+                )
 
-                    if stix_src_id and stix_tgt_id:
-                        stix_rel_type = map_relationship_type_to_stix(rel.get("relationship_type", "related-to"))
-                        rel_desc = rel.get("description") or "Evidence-backed relationship"
-                        rel_kwargs: dict[str, Any] = {
-                            "source_ref": stix_src_id,
-                            "target_ref": stix_tgt_id,
-                            "relationship_type": stix_rel_type,
-                            "description": rel_desc,
-                            "allow_custom": True,
-                            "custom_properties": {
-                                "x_intelgraph_association_class": rel.get("association_class", "DIRECT_EVIDENCE"),
-                                "x_intelgraph_synthetic": bool(rel.get("is_synthetic", False)),
-                            },
-                        }
-                        # Only populate standard confidence on relationship if explicitly asserted
-                        if "asserted_confidence" in rel and rel["asserted_confidence"] is not None:
-                            rel_kwargs["confidence"] = int(rel["asserted_confidence"])
+                if stix_src_id and stix_tgt_id:
+                    stix_rel_type = map_relationship_type_to_stix(rel.get("relationship_type", "related-to"))
+                    rel_desc = rel.get("description") or "Evidence-backed relationship"
+                    rel_kwargs: dict[str, Any] = {
+                        "source_ref": stix_src_id,
+                        "target_ref": stix_tgt_id,
+                        "relationship_type": stix_rel_type,
+                        "description": rel_desc,
+                        "allow_custom": True,
+                        "custom_properties": {
+                            "x_intelgraph_association_class": rel.get("association_class", "DIRECT_EVIDENCE"),
+                            "x_intelgraph_synthetic": bool(rel.get("is_synthetic", False)),
+                        },
+                    }
+                    # Only populate standard confidence on relationship if explicitly asserted
+                    if "asserted_confidence" in rel and rel["asserted_confidence"] is not None:
+                        rel_kwargs["confidence"] = int(rel["asserted_confidence"])
 
-                        if rel.get("source_ref"):
-                            rel_kwargs["external_references"] = [
-                                stix2.ExternalReference(
-                                    source_name="Relationship Provenance",
-                                    external_id=str(rel["source_ref"]),
-                                )
-                            ]
-                        stix_rel = stix2.Relationship(**rel_kwargs)
-                        stix_objects.append(stix_rel)
+                    if rel.get("source_ref"):
+                        rel_kwargs["external_references"] = [
+                            stix2.ExternalReference(
+                                source_name="Relationship Provenance",
+                                external_id=str(rel["source_ref"]),
+                            )
+                        ]
+                    stix_rel = stix2.Relationship(**rel_kwargs)
+                    stix_objects.append(stix_rel)
 
         # 4. Construct STIX 2.1 Bundle
         bundle = stix2.Bundle(objects=stix_objects, allow_custom=True)
