@@ -1,7 +1,7 @@
 # IntelGraph — Security Architecture & Threat Model (SECURITY_MODEL.md)
 
 **Product**: IntelGraph — Public Threat Intelligence & Infrastructure Explorer  
-**Milestone**: M10.1 — Public Product Cleanup, UI Repair & Architecture Hardening  
+**Milestone**: M11 — Public Threat Intelligence & Infrastructure Explorer  
 **Status**: Authoritative Security Architecture Specification  
 
 ---
@@ -36,8 +36,9 @@ IntelGraph operates under strict security boundaries designed for public threat 
    - Web import UI and REST endpoints require authenticated analyst sessions with OIDC tokens, and only permit writing to private workspace scopes (`is_public = 0`).
 
 5. **No Automatic Ingestion of Search Queries**:
-   - Queries typed into the search bar are evaluated strictly read-only.
-   - Search strings are never persisted to the database or transmitted to third parties.
+   - Ordinary local corpus lookups are read-only and do not persist the search string.
+   - Only when the visitor explicitly requests OTX community enrichment is the target observable sent to AlienVault OTX for an on-demand lookup.
+   - OTX pulse results remain session-scoped, are not ingested into the public corpus, and are excluded from STIX exports.
 
 6. **Input Sanitization & Output Encoding**:
    - Observable strings are normalized against RFC standards.
@@ -63,6 +64,6 @@ IntelGraph operates under strict security boundaries designed for public threat 
 ## 3. Secret Management & Credential Safety
 
 - **No Hardcoded Secrets**: Zero credentials, tokens, or private keys exist in version control.
-- **Provider API Keys**: Configured via `INTELGRAPH_THREATFOX_API_KEY`, `INTELGRAPH_URLHAUS_API_KEY`, `INTELGRAPH_OTX_API_KEY`.
+- **Provider API Keys**: One shared abuse.ch Auth-Key is configured via `INTELGRAPH_ABUSECH_API_KEY` for both ThreatFox and URLhaus. Legacy provider-specific aliases remain supported. OTX uses `INTELGRAPH_OTX_API_KEY` for explicit, read-only enrichment.
 - **ThreatFox Header**: Configured with `Auth-Key: <key>` header (correct abuse.ch specification).
 - **Zero Secret Exposure**: Passwords and API keys are masked in diagnostics and excluded from logs.
