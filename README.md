@@ -185,6 +185,7 @@ For manual browser acceptance, launch the dashboard at `http://localhost:8504` a
 - [Portfolio Hosting & Production Deployment](docs/PORTFOLIO_HOSTING.md)
 - [M11 Database Count Reconciliation](docs/M11_COUNT_RECONCILIATION_REPORT.md)
 - [Known Limitations & Roadmap](docs/KNOWN_LIMITATIONS.md)
+- [M12 Production Hardening Audit](docs/M12_PRODUCTION_HARDENING_AUDIT.md)
 
 ---
 
