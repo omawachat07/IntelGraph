@@ -65,9 +65,13 @@ class URLhausCollector:
 
                 query_status = data.get("query_status")
                 if query_status == "ok":
-                    raw_urls = data.get("urls")
-                    if raw_urls is None:
-                        return []
+                    if "urls" not in data or data["urls"] is None:
+                        msg = (
+                            "URLhaus response schema error: required 'urls' field is missing when query_status is 'ok'"
+                        )
+                        logger.error(msg)
+                        raise ValueError(msg)
+                    raw_urls = data["urls"]
                     if not isinstance(raw_urls, list):
                         msg = (
                             f"URLhaus response schema error: 'urls' field must be a list, got {type(raw_urls).__name__}"
@@ -112,7 +116,7 @@ class URLhausCollector:
     def parse_records(self, raw_items: list[dict[str, Any]]) -> list[IndicatorRecord]:
         """
         Normalize URLhaus items into verified IntelGraph IndicatorRecord entities.
-        Extracts both the malicious URL observable and its associated hosting domain/IP.
+        Extracts both the malicious URL observable and its extracted hostname (domain or IP).
         """
         indicators, _ = self.parse_records_with_relationships(raw_items)
         return indicators
@@ -165,7 +169,7 @@ class URLhausCollector:
                 observed_time=obs_time,
                 raw_observed_time=date_str,
                 ingested_at=utc_now(),
-                evidence_description=f"Malware distribution host for payload URL: {raw_url} (Threat: {threat_type}, Sensor status: {url_status})",
+                evidence_description=f"Hostname extracted from URLhaus-reported URL: {raw_url} (Threat: {threat_type}, Sensor status: {url_status})",
                 raw_payload=json.dumps(item),
                 is_synthetic=False,
                 is_public=True,

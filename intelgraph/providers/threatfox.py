@@ -67,9 +67,11 @@ class ThreatFoxCollector:
 
                 query_status = data.get("query_status")
                 if query_status == "ok":
-                    raw_data = data.get("data")
-                    if raw_data is None:
-                        return []
+                    if "data" not in data or data["data"] is None:
+                        msg = "ThreatFox response schema error: required 'data' field is missing when query_status is 'ok'"
+                        logger.error(msg)
+                        raise ValueError(msg)
+                    raw_data = data["data"]
                     if not isinstance(raw_data, list):
                         msg = f"ThreatFox response schema error: 'data' field must be a list, got {type(raw_data).__name__}"
                         logger.error(msg)

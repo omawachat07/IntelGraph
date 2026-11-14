@@ -248,6 +248,51 @@ def test_threatfox_valid_no_result_returns_empty_list():
     assert res == []
 
 
+def test_threatfox_ok_valid_empty_list_returns_empty_list():
+    """ThreatFox returns empty list when query_status is 'ok' and data is an actual empty list."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "ok", "data": []}
+
+    with patch("requests.post", return_value=mock_resp):
+        res = collector.fetch_recent_iocs(days=1)
+    assert res == []
+
+
+def test_threatfox_ok_missing_data_field_raises_value_error():
+    """ThreatFox raises ValueError when query_status is 'ok' but required 'data' field is missing or None."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "ok"}  # missing 'data'
+
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_iocs(days=1)
+        assert "required 'data' field is missing" in str(exc.value)
+
+    # Test explicit None value
+    mock_resp.json.return_value = {"query_status": "ok", "data": None}
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_iocs(days=1)
+        assert "required 'data' field is missing" in str(exc.value)
+
+
+def test_threatfox_ok_non_list_data_raises_value_error():
+    """ThreatFox raises ValueError when query_status is 'ok' but 'data' field is not a list."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "ok", "data": "invalid_string"}
+
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_iocs(days=1)
+        assert "must be a list" in str(exc.value)
+
+
 def test_threatfox_malformed_json_raises_value_error():
     """ThreatFox raises ValueError on malformed JSON response (ingestion/parsing failure)."""
     collector = ThreatFoxCollector(api_key="test-key")
@@ -297,6 +342,51 @@ def test_urlhaus_valid_no_results_returns_empty_list():
     with patch("requests.get", return_value=mock_resp):
         res = collector.fetch_recent_urls()
     assert res == []
+
+
+def test_urlhaus_ok_valid_empty_list_returns_empty_list():
+    """URLhaus returns empty list when query_status is 'ok' and urls is an actual empty list."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "ok", "urls": []}
+
+    with patch("requests.get", return_value=mock_resp):
+        res = collector.fetch_recent_urls()
+    assert res == []
+
+
+def test_urlhaus_ok_missing_urls_field_raises_value_error():
+    """URLhaus raises ValueError when query_status is 'ok' but required 'urls' field is missing or None."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "ok"}  # missing 'urls'
+
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_urls()
+        assert "required 'urls' field is missing" in str(exc.value)
+
+    # Test explicit None value
+    mock_resp.json.return_value = {"query_status": "ok", "urls": None}
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_urls()
+        assert "required 'urls' field is missing" in str(exc.value)
+
+
+def test_urlhaus_ok_non_list_urls_raises_value_error():
+    """URLhaus raises ValueError when query_status is 'ok' but 'urls' field is not a list."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "ok", "urls": "invalid_string"}
+
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_urls()
+        assert "must be a list" in str(exc.value)
 
 
 def test_urlhaus_malformed_json_raises_value_error():
@@ -361,6 +451,14 @@ def test_urlhaus_relationship_semantics_url_uses_hostname():
     assert spec["relationship_type"] == "URL-uses-hostname"
     assert spec["association_class"] == "DERIVED_METADATA"
     assert "derived from URL string parsing" in spec["description"]
+
+    # Verify extracted hostname evidence description avoids misleading hosting claims
+    host_ind = next(ind for ind in indicators if ind.normalized_value == "malware-drop.adversary.org")
+    assert len(host_ind.observations) == 1
+    obs_desc = host_ind.observations[0].evidence_description
+    assert "Hostname extracted from URLhaus-reported URL" in obs_desc
+    assert "Malware distribution host" not in obs_desc
+    assert "associated hosting domain" not in obs_desc
 
 
 # ===========================================================================
