@@ -7,7 +7,7 @@ provenance exploration, STIX 2.1 export, and authenticated private analyst workf
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -216,8 +216,13 @@ def get_indicator_sources(
 ) -> list[SourceObservationResponse]:
     """Retrieve all provenance observations for an indicator from public sources."""
     is_valid, normalized, ioc_type, _ = detect_and_normalize_ioc(indicator_value.strip())
-    if not is_valid or not normalized:
+    if not is_valid or not normalized or not ioc_type:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid indicator format.")
+    if indicator_type.lower() != "auto" and indicator_type.lower() != ioc_type.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Detected indicator type is '{ioc_type.value}', does not match path parameter '{indicator_type}'.",
+        )
 
     ind = db.get_indicator_by_value(normalized, ioc_type=ioc_type, public_only=True)
     if not ind:
@@ -250,8 +255,13 @@ def get_indicator_relationships(
 ) -> list[RelationshipResponse]:
     """Retrieve connected infrastructure relationships for an indicator from public intelligence."""
     is_valid, normalized, ioc_type, _ = detect_and_normalize_ioc(indicator_value.strip())
-    if not is_valid or not normalized:
+    if not is_valid or not normalized or not ioc_type:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid indicator format.")
+    if indicator_type.lower() != "auto" and indicator_type.lower() != ioc_type.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Detected indicator type is '{ioc_type.value}', does not match path parameter '{indicator_type}'.",
+        )
 
     ind = db.get_indicator_by_value(normalized, ioc_type=ioc_type, public_only=True)
     if not ind or not ind.id:
