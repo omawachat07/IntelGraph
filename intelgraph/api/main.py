@@ -7,7 +7,7 @@ provenance exploration, STIX 2.1 export, and authenticated private analyst workf
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -36,9 +36,15 @@ app = FastAPI(
     openapi_url=None,
 )
 
+cors_origins_list = (
+    [origin.strip() for origin in config.cors_allowed_origins.split(",") if origin.strip()]
+    if config.cors_allowed_origins
+    else config.cors_origins
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=config.cors_origins,
+    allow_origins=cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -320,10 +326,25 @@ def export_stix_bundle(
     db: DatabaseManager = Depends(get_db),
 ) -> dict[str, Any]:
     """Export public threat intelligence in OASIS STIX 2.1 JSON bundle format."""
-    total_public = db.count_indicators(public_only=True)
-    fetch_limit = limit if limit is not None else max(total_public, 1)
+    if limit is not None:
+        indicators = db.list_indicators(limit=limit, public_only=True, include_synthetic=False)
+    else:
+        # Fetch the full eligible public corpus in bounded pages; never silently truncate.
+        page_size = 500
+        indicators = []
+        offset = 0
+        while True:
+            page = db.list_indicators(
+                limit=page_size,
+                offset=offset,
+                public_only=True,
+                include_synthetic=False,
+            )
+            indicators.extend(page)
+            if len(page) < page_size:
+                break
+            offset += page_size
 
-    indicators = db.list_indicators(limit=fetch_limit, public_only=True, include_synthetic=False)
     relationships = db.get_relationships(public_only=True, include_synthetic=False)
 
     scoped_relationships = filter_relationships_for_indicator_scope(indicators, relationships)

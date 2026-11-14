@@ -187,6 +187,7 @@ For manual browser acceptance, launch the dashboard at `http://localhost:8504` a
 - [M11 Final GitHub Synchronization Report](docs/M11_FINAL_GITHUB_SYNC_REPORT.md)
 - [M12 Full Project Audit & Verification Report](docs/M12_FULL_PROJECT_AUDIT_REPORT.md)
 - [Known Limitations & Roadmap](docs/KNOWN_LIMITATIONS.md)
+- [M12 Production Hardening Audit](docs/M12_PRODUCTION_HARDENING_AUDIT.md)
 
 ---
 

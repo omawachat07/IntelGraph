@@ -79,6 +79,7 @@ class IntelGraphConfig(BaseSettings):
     # Streamlit configuration
     server_port: int = 8501
     server_address: str = "localhost"
+    cors_allowed_origins: str = Field(default="", description="Comma-separated trusted browser origins for the API")
 
     # API & CORS Security Configuration
     cors_origins: list[str] = Field(

@@ -91,7 +91,7 @@ def test_api_private_endpoint_with_valid_oidc_token():
 
 def test_api_stix_export():
     """Verify GET /api/v1/stix/export returns valid STIX 2.1 bundle structure."""
-    response = client.get("/api/v1/stix/export?limit=10")
+    response = client.get("/api/v1/stix/export")
     assert response.status_code == 200
     bundle = response.json()
     assert bundle["type"] == "bundle"
@@ -208,3 +208,17 @@ def test_api_documentation_routes_disabled():
     for route in disabled_routes:
         res = client.get(route)
         assert res.status_code == 404, f"Route {route} was expected to return 404, got {res.status_code}"
+
+
+def test_api_sources_rejects_indicator_type_mismatch():
+    """Source provenance endpoint must enforce the requested IOC type."""
+    response = client.get("/api/v1/indicators/domain/192.0.2.1/sources")
+    assert response.status_code == 400
+    assert "does not match path parameter" in response.json()["detail"]
+
+
+def test_api_relationships_rejects_indicator_type_mismatch():
+    """Relationship endpoint must enforce the requested IOC type."""
+    response = client.get("/api/v1/indicators/domain/192.0.2.1/relationships")
+    assert response.status_code == 400
+    assert "does not match path parameter" in response.json()["detail"]
