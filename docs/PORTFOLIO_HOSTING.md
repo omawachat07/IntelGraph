@@ -48,7 +48,7 @@ IntelGraph is an independent, full-stack cyber threat intelligence platform and 
 3. **Domain / DNS:** A domain or subdomain (e.g., `intelgraph.yourdomain.com`) pointing to the VPS public IP (`A` record).
 4. **Threat Intelligence Provider API Keys (Free Registration):**
    - **abuse.ch (ThreatFox & URLhaus):** Register a free account at [https://auth.abuse.ch/](https://auth.abuse.ch/). A single Auth-Key works for both ThreatFox and URLhaus.
-   - **AlienVault OTX:** Register a free API key at [https://otx.alienvault.com/](https://otx.alienvault.com/) for analyst-initiated on-demand pulse lookups.
+   - **AlienVault OTX:** Register a free API key at [https://otx.alienvault.com/](https://otx.alienvault.com/) for analyst-initiated on-demand pulse lookups. OTX results remain session-scoped and are not inserted into the public corpus or STIX exports.
 
 ---
 
@@ -77,9 +77,10 @@ POSTGRES_DB=intelgraph_db
 POSTGRES_USER=intelgraph_user
 POSTGRES_PASSWORD=generate_a_strong_random_password_here
 
-# Threat Intelligence Provider Keys (Required for Live Feed Ingestion)
-INTELGRAPH_THREATFOX_API_KEY=your_abuse_ch_auth_key
-INTELGRAPH_URLHAUS_API_KEY=your_abuse_ch_auth_key
+# Threat Intelligence Provider Keys
+# One abuse.ch Auth-Key authenticates both ThreatFox and URLhaus ingestion.
+INTELGRAPH_ABUSECH_API_KEY=your_abuse_ch_auth_key
+# OTX is used only for analyst-initiated, read-only, session-scoped enrichment.
 INTELGRAPH_OTX_API_KEY=your_alienvault_otx_api_key
 
 # Public Ports
