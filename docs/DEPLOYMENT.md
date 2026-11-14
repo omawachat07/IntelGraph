@@ -66,8 +66,8 @@
 | `INTELGRAPH_OIDC_ISSUER` | String | `None` | OIDC issuer URL (e.g. `https://auth.corp.internal`). |
 | `INTELGRAPH_OIDC_JWKS_URI` | String | `None` | OIDC JWKS URI for cryptographic token signature verification. |
 | `INTELGRAPH_OIDC_AUDIENCE` | String | `None` | Expected audience claim for JWT verification. |
-| `INTELGRAPH_THREATFOX_API_KEY`| String | `None` | (Optional) abuse.ch ThreatFox API key for high-frequency pulls. |
-| `INTELGRAPH_URLHAUS_API_KEY` | String | `None` | (Optional) abuse.ch URLhaus API key. |
+| `INTELGRAPH_ABUSECH_API_KEY` | String | `None` | Shared abuse.ch Auth-Key used by both ThreatFox and URLhaus. Legacy provider-specific aliases remain supported. |
+| `INTELGRAPH_OTX_API_KEY` | String | `None` | OTX key for analyst-initiated, read-only, session-scoped enrichment; OTX data is excluded from public ingestion and STIX exports. |
 | `INTELGRAPH_PROVIDER_TIMEOUT_SECONDS` | Float | `10.0` | Timeout in seconds for upstream threat feed API calls. |
 | `INTELGRAPH_SYNC_INTERVAL_HOURS` | Integer | `6` | Base interval between automated feed collection cycles. |
 
