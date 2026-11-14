@@ -70,8 +70,10 @@ class ThreatFoxCollector:
                 logger.warning("ThreatFox API rate limit exceeded (HTTP 429). Backing off.")
                 raise RuntimeError("ThreatFox API rate limit exceeded (HTTP 429)")
             elif response.status_code == 401:
-                logger.error("ThreatFox API rejected authentication (HTTP 401). Check Auth-Key.")
-                raise RuntimeError("ThreatFox authentication failed (HTTP 401)")
+                logger.error(
+                    "ThreatFox authentication failed (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch and set INTELGRAPH_THREATFOX_API_KEY in .env"
+                )
+                raise RuntimeError("ThreatFox API key required (HTTP 401). Register free at https://auth.abuse.ch")
             else:
                 msg = f"ThreatFox API returned HTTP status {response.status_code}"
                 logger.error(msg)

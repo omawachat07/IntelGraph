@@ -142,28 +142,62 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                     f"  [{pulse_to_series[pulse.id]}]" if pulse.id and pulse.id in pulse_to_series else ""
                 )
                 with st.expander(f"📋 {pulse_title}  ({pulse_id_display}){pulse_series_badge}", expanded=False):
-                    # Header Action: Official AlienVault OTX Web Link (Req 5)
-                    if pulse.web_url:
-                        st.markdown(
-                            f"""
-                            <div style="margin-bottom: 12px; display: flex; justify-content: flex-end;">
-                                <a href="{pulse.web_url}" target="_blank" rel="noopener noreferrer"
-                                   style="color: #38BDF8; font-size: 0.82rem; font-weight: 500; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); padding: 4px 10px; border-radius: 4px; background: rgba(56, 189, 248, 0.08); display: inline-flex; align-items: center; gap: 4px;">
-                                    Open on AlienVault OTX ↗
-                                </a>
-                            </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
-                    else:
-                        st.markdown(
-                            """
-                            <div style="margin-bottom: 12px; font-size: 0.80rem; color: #656D84; font-style: italic;">
-                                External AlienVault OTX link unavailable (valid pulse ID not provided).
-                            </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
+                    # Header Actions: Explore in Graph & Official OTX Web Link
+                    col_act_left, col_act_right = st.columns([1.5, 1.2])
+                    with col_act_left:
+                        if st.button(
+                            "Explore in Relationship Graph ☍",
+                            key=f"{key_prefix}_explore_graph_{pulse.id or idx}",
+                            help="Visualize this community pulse and its reported observables in the Relationship Explorer",
+                            use_container_width=True,
+                        ):
+                            st.session_state["graph_mode"] = "otx_pulse"
+                            pulse_obs = []
+                            if pulse.id and pulse.id in st.session_state.get(f"{key_prefix}_pulse_obs_cache", {}):
+                                cached_page = st.session_state[f"{key_prefix}_pulse_obs_cache"][pulse.id]
+                                pulse_obs = cached_page.observables
+                            elif pulse.indicators:
+                                pulse_obs = pulse.indicators
+
+                            st.session_state["otx_pulse_graph_context"] = {
+                                "pulse_id": pulse.id or f"pulse-{idx}",
+                                "pulse_name": pulse.name or "Untitled Threat Pulse",
+                                "pulse_author": pulse.author_name or "Community Contributor",
+                                "pulse_created": pulse.created or "Not recorded",
+                                "pulse_tags": pulse.tags or [],
+                                "pulse_web_url": pulse.web_url,
+                                "pulse_indicator_count": pulse.indicator_count or len(pulse_obs),
+                                "searched_indicator": normalized,
+                                "observables": [
+                                    {"indicator": obs.indicator, "type": obs.type, "description": obs.description}
+                                    for obs in pulse_obs
+                                ],
+                            }
+                            st.session_state["nav_page"] = "Relationship Explorer"
+                            st.rerun()
+
+                    with col_act_right:
+                        if pulse.web_url:
+                            st.markdown(
+                                f"""
+                                <div style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 12px;">
+                                    <a href="{pulse.web_url}" target="_blank" rel="noopener noreferrer"
+                                       style="color: #38BDF8; font-size: 0.82rem; font-weight: 500; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); padding: 4px 10px; border-radius: 4px; background: rgba(56, 189, 248, 0.08); display: inline-flex; align-items: center; gap: 4px;">
+                                        Open on AlienVault OTX ↗
+                                    </a>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+                        else:
+                            st.markdown(
+                                """
+                                <div style="margin-bottom: 12px; font-size: 0.80rem; color: #656D84; font-style: italic;">
+                                    External AlienVault OTX link unavailable (valid pulse ID not provided).
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
 
                     # Metadata Grid (Req 3, 4 & 5: Clear Provenance)
                     col_m1, col_m2 = st.columns(2)

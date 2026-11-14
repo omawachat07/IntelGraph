@@ -128,6 +128,11 @@ class DatabaseManager:
         self.is_qa = is_qa
         self.engine: Any = None
         self.database_url = database_url or (config.database_url if config.app_mode == "hosted" else None)
+        if config.app_mode == "hosted" and not self.database_url and not self.is_qa:
+            raise ValueError(
+                "Hosted deployment mode ('INTELGRAPH_APP_MODE=hosted') requires a shared PostgreSQL database URL "
+                "('INTELGRAPH_DATABASE_URL' or 'DATABASE_URL'). Refusing silent fallback to local SQLite in multi-container deployment."
+            )
         if self.database_url and (
             self.database_url.startswith("postgresql") or self.database_url.startswith("postgres")
         ):

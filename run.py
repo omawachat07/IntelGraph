@@ -164,6 +164,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Scheduler polling interval in seconds (default: 60)",
     )
 
+    api_parser = subparsers.add_parser("api", help="Start the FastAPI REST service")
+    api_parser.add_argument("--host", type=str, default="0.0.0.0", help="Host/IP to bind API server")
+    api_parser.add_argument("--port", type=int, default=8000, help="TCP port to bind API server")
+
     return parser
 
 
@@ -176,6 +180,11 @@ def main() -> None:
         print(f"Status: {report['status']}")
         for k, v in report["details"].items():
             print(f"  {k}: {v}")
+    elif args.command == "api":
+        import uvicorn
+
+        logger.info(f"Starting IntelGraph REST API on {args.host}:{args.port}")
+        uvicorn.run("intelgraph.api.main:app", host=args.host, port=args.port)
     elif args.command == "worker":
         from intelgraph.ingestion.worker import run_scheduler_loop
 

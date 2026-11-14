@@ -1,7 +1,7 @@
 """
 Public Home & Universal Search Portal - IntelGraph Threat Intelligence & Infrastructure Explorer.
 Provides prominent universal indicator search, real-time threat feed synchronization status,
-observable syntax guide, and methodology transparency for unauthenticated public visitors.
+observable syntax guide, observable distribution breakdown, and direct navigation across all public tools.
 Enhanced with Floating UI anchor-positioned suggestions, responsive layout, and dark graphite styling.
 """
 
@@ -82,7 +82,7 @@ def render_home_page():
             """,
             unsafe_allow_html=True,
         )
-        st.caption("Search across indexed public threat collections without creating an account:")
+        st.caption("Search across indexed public threat collections and external OSINT without creating an account:")
 
         with st.form("home_search_form", border=False):
             c_input, c_btn = st.columns([3.8, 1.2])
@@ -126,21 +126,24 @@ def render_home_page():
                     unsafe_allow_html=True,
                 )
 
-        # Floating UI Search Suggestions Panel
-        sample_suggestions = [
-            {"value": "c2-node.example.org", "label": "C2 command node in active telemetry", "type": "Domain"},
-            {"value": "192.0.2.41", "label": "Fast-flux DNS resolution host", "type": "IPv4"},
-            {"value": "https://download-check.example.net/gate.php", "label": "Payload check endpoint", "type": "URL"},
-            {"value": "payload-stage.example.net", "label": "Staging server hosting droppers", "type": "Domain"},
-            {"value": "2001:db8::1", "label": "Dual-stack relay node", "type": "IPv6"},
+        # Floating UI Syntax Reference Examples
+        sample_syntax_examples = [
+            {"value": "c2-node.example.org", "label": "Syntax Reference: FQDN Domain", "type": "Domain"},
+            {"value": "198.51.100.27", "label": "Syntax Reference: IPv4 Address", "type": "IPv4"},
+            {"value": "2001:db8::1", "label": "Syntax Reference: IPv6 Address", "type": "IPv6"},
             {
                 "value": "http://payload-stage.example.net/dropper.bin",
-                "label": "Binary dropper delivery URL",
+                "label": "Syntax Reference: HTTP URL",
                 "type": "URL",
+            },
+            {
+                "value": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+                "label": "Syntax Reference: SHA-256 Digest",
+                "type": "SHA-256",
             },
         ]
         render_floating_search_helper(
-            sample_queries=sample_suggestions,
+            sample_queries=sample_syntax_examples,
             target_input_selector="[data-testid='stTextInput'] input",
             container_key="home-search-floating",
         )
@@ -149,9 +152,16 @@ def render_home_page():
     db = get_active_db_manager()
     feed_summary = provider_registry.get_public_sources_summary(db=db)
     total_public_indicators = db.count_indicators(public_only=True)
+    public_indicators = db.list_indicators(limit=1000, public_only=True)
+
+    # Compute actual observable category distribution from database
+    dom_count = sum(1 for i in public_indicators if i.type.value == "domain")
+    ip_count = sum(1 for i in public_indicators if i.type.value in ("ipv4", "ipv6"))
+    url_count = sum(1 for i in public_indicators if i.type.value == "url")
+    hash_count = sum(1 for i in public_indicators if i.type.value in ("md5", "sha1", "sha256"))
 
     st.markdown(
-        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Public Feed Status & Freshness</h3>",
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Public Threat Intelligence Overview</h3>",
         unsafe_allow_html=True,
     )
 
@@ -191,6 +201,45 @@ def render_home_page():
             badge_class="ig-badge-active" if total_public_indicators > 0 else "ig-badge-stale",
         )
 
+    # Observable Category Breakdown Row
+    st.markdown(
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Indexed Observable Breakdown</h3>",
+        unsafe_allow_html=True,
+    )
+    b1, b2, b3, b4 = st.columns(4)
+    with b1:
+        render_metric_card(
+            title="Domains",
+            value=f"{dom_count:,}",
+            subtitle="DNS infrastructure" if dom_count > 0 else "0 indexed",
+            badge_text="Host",
+            badge_class="ig-badge-domain",
+        )
+    with b2:
+        render_metric_card(
+            title="IP Addresses",
+            value=f"{ip_count:,}",
+            subtitle="IPv4 / IPv6 addresses" if ip_count > 0 else "0 indexed",
+            badge_text="Network",
+            badge_class="ig-badge-ipv4",
+        )
+    with b3:
+        render_metric_card(
+            title="Malicious URLs",
+            value=f"{url_count:,}",
+            subtitle="Distribution endpoints" if url_count > 0 else "0 indexed",
+            badge_text="Payload",
+            badge_class="ig-badge-url",
+        )
+    with b4:
+        render_metric_card(
+            title="File Hashes",
+            value=f"{hash_count:,}",
+            subtitle="MD5 / SHA-1 / SHA-256" if hash_count > 0 else "0 indexed",
+            badge_text="Digest",
+            badge_class="ig-badge-hash",
+        )
+
     if total_public_indicators == 0:
         st.markdown(
             """
@@ -207,6 +256,94 @@ def render_home_page():
             """,
             unsafe_allow_html=True,
         )
+
+    # Section Navigation Directory
+    st.markdown(
+        "<h3 style='margin: 28px 0 12px 0; font-size: 1.15rem; color: #F0F3FA;'>Public Platform Sections</h3>",
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True, key="home-sections-nav"):
+        n1, n2, n3 = st.columns(3)
+        with n1:
+            st.markdown(
+                """
+                <div style="padding: 10px; background: #13161F; border: 1px solid #252B3D; border-radius: 6px; margin-bottom: 8px;">
+                    <div style="font-weight: 600; color: #00E5A3; font-size: 0.92rem;">🔍 Threat Lookup</div>
+                    <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 4px; line-height: 1.45;">
+                        Single-observable search, normalized matching, and on-demand AlienVault OTX community enrichment.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Open Threat Lookup", use_container_width=True, key="home_nav_lookup"):
+                st.session_state["nav_page"] = "Threat Lookup"
+                st.rerun()
+
+        with n2:
+            st.markdown(
+                """
+                <div style="padding: 10px; background: #13161F; border: 1px solid #252B3D; border-radius: 6px; margin-bottom: 8px;">
+                    <div style="font-weight: 600; color: #38BDF8; font-size: 0.92rem;">☍ Relationship Explorer</div>
+                    <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 4px; line-height: 1.45;">
+                        Interactive correlation graph, node inspector, path analyzer, and OTX pulse context networks.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Open Relationship Explorer", use_container_width=True, key="home_nav_graph"):
+                st.session_state["nav_page"] = "Relationship Explorer"
+                st.rerun()
+
+        with n3:
+            st.markdown(
+                """
+                <div style="padding: 10px; background: #13161F; border: 1px solid #252B3D; border-radius: 6px; margin-bottom: 8px;">
+                    <div style="font-weight: 600; color: #818CF8; font-size: 0.92rem;">📊 Threat Intelligence</div>
+                    <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 4px; line-height: 1.45;">
+                        Observable distribution charts, temporal lifecycle aging, and filterable intelligence table.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Open Threat Intelligence", use_container_width=True, key="home_nav_intel"):
+                st.session_state["nav_page"] = "Threat Intelligence"
+                st.rerun()
+
+        n4, n5, _ = st.columns([1, 1, 1])
+        with n4:
+            st.markdown(
+                """
+                <div style="padding: 10px; background: #13161F; border: 1px solid #252B3D; border-radius: 6px; margin-bottom: 8px;">
+                    <div style="font-weight: 600; color: #E5A83B; font-size: 0.92rem;">🌐 Sources & Feeds</div>
+                    <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 4px; line-height: 1.45;">
+                        Provider registry, licensing compliance, CC0 attribution, and on-demand feed synchronization.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Open Sources & Feeds", use_container_width=True, key="home_nav_sources"):
+                st.session_state["nav_page"] = "Sources & Feeds"
+                st.rerun()
+
+        with n5:
+            st.markdown(
+                """
+                <div style="padding: 10px; background: #13161F; border: 1px solid #252B3D; border-radius: 6px; margin-bottom: 8px;">
+                    <div style="font-weight: 600; color: #C084FC; font-size: 0.92rem;">⤓ Export STIX</div>
+                    <div style="font-size: 0.78rem; color: #9BA3B8; margin-top: 4px; line-height: 1.45;">
+                        OASIS STIX 2.1 compliant bundle generator with automated schema validation and download.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Open STIX Export", use_container_width=True, key="home_nav_stix"):
+                st.session_state["nav_page"] = "Export STIX"
+                st.rerun()
 
     # Supported Observable Formats
     st.markdown(

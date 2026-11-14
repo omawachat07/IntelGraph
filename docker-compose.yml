@@ -1,4 +1,27 @@
+# IntelGraph Threat Intelligence & Infrastructure Explorer
+# Multi-Service Production Deployment Specification
+# Uses shared PostgreSQL in hosted mode for UI, API, and scheduled ingestion worker.
+
 services:
+  # 0. Shared Relational Database (PostgreSQL 16)
+  postgres:
+    image: postgres:16-alpine
+    container_name: intelgraph-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-intelgraph_db}
+      POSTGRES_USER: ${POSTGRES_USER:-intelgraph_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-intelgraph_user} -d ${POSTGRES_DB:-intelgraph_db} || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - intelgraph_net
+
   # 1. IntelGraph Web UI (Streamlit Public Explorer)
   intelgraph-ui:
     build:
@@ -8,17 +31,23 @@ services:
     container_name: intelgraph-ui
     restart: unless-stopped
     ports:
-      - "8502:8502"
+      - "${PORT:-8502}:8502"
     environment:
       - PORT=8502
       - HOST=0.0.0.0
       - INTELGRAPH_ENV=production
       - INTELGRAPH_APP_MODE=hosted
-      - INTELGRAPH_DB_PATH=/app/data/intelgraph.db
+      - INTELGRAPH_DATABASE_URL=postgresql://intelgraph_user:${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - INTELGRAPH_THREATFOX_API_KEY=${INTELGRAPH_THREATFOX_API_KEY:-}
+      - INTELGRAPH_URLHAUS_API_KEY=${INTELGRAPH_URLHAUS_API_KEY:-}
+      - INTELGRAPH_OTX_API_KEY=${INTELGRAPH_OTX_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
-      - intelgraph_data:/app/data
+      - intelgraph_exports:/app/data/exports
     healthcheck:
-      test: ["CMD", "python", "run.py", "health"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8502/_stcore/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -33,14 +62,18 @@ services:
     image: intelgraph:latest
     container_name: intelgraph-api
     restart: unless-stopped
-    command: ["python", "-m", "uvicorn", "intelgraph.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["api", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "8000:8000"
+      - "${INTELGRAPH_API_PORT:-8000}:8000"
     environment:
       - INTELGRAPH_ENV=production
-      - INTELGRAPH_DB_PATH=/app/data/intelgraph.db
+      - INTELGRAPH_APP_MODE=hosted
+      - INTELGRAPH_DATABASE_URL=postgresql://intelgraph_user:${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
-      - intelgraph_data:/app/data
+      - intelgraph_exports:/app/data/exports
     networks:
       - intelgraph_net
 
@@ -51,18 +84,27 @@ services:
       dockerfile: Dockerfile
     image: intelgraph:latest
     container_name: intelgraph-worker
-    restart: unless-stopped
-    command: ["python", "run.py", "worker"]
+    restart: on-failure
+    command: ["worker", "--interval", "60"]
     environment:
       - INTELGRAPH_ENV=production
-      - INTELGRAPH_DB_PATH=/app/data/intelgraph.db
+      - INTELGRAPH_APP_MODE=hosted
+      - INTELGRAPH_DATABASE_URL=postgresql://intelgraph_user:${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - INTELGRAPH_THREATFOX_API_KEY=${INTELGRAPH_THREATFOX_API_KEY:-}
+      - INTELGRAPH_URLHAUS_API_KEY=${INTELGRAPH_URLHAUS_API_KEY:-}
+      - INTELGRAPH_OTX_API_KEY=${INTELGRAPH_OTX_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
-      - intelgraph_data:/app/data
+      - intelgraph_exports:/app/data/exports
     networks:
       - intelgraph_net
 
 volumes:
-  intelgraph_data:
+  postgres_data:
+    driver: local
+  intelgraph_exports:
     driver: local
 
 networks:

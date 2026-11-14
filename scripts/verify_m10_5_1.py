@@ -51,6 +51,17 @@ def save(page: Page, name: str) -> None:
     print(f"  [SCREENSHOT] Saved: {name}")
 
 
+def goto_threat_lookup(page: Page) -> None:
+    page.goto(QA_URL, wait_until="networkidle")
+    page.wait_for_selector("text=IntelGraph Explorer", timeout=15000)
+    nav_option = page.locator('[data-testid="stRadioOption"]:has-text("Threat Lookup")')
+    if nav_option.count() > 0:
+        nav_option.click()
+    else:
+        page.locator("text=Threat Lookup").first.click()
+    page.wait_for_selector("input[type='text']", timeout=20000)
+
+
 def run(page: Page) -> None:
     print("=" * 75)
     print("IntelGraph M10.5.1 — Evidence Wording & Provenance Precision Verification")
@@ -60,8 +71,7 @@ def run(page: Page) -> None:
     # PART 1: Verify 'No results' empty-state text on a non-indexed indicator
     # -------------------------------------------------------------------------
     print("\n[PART 1] Verifying indexed-collection empty-state wording...")
-    page.goto(f"{QA_URL}/Threat_Lookup", wait_until="networkidle")
-    page.wait_for_selector("input[type='text']", timeout=20000)
+    goto_threat_lookup(page)
 
     # Use an indicator highly unlikely to be in QA DB
     page.fill("input[type='text']", "definitely-not-in-db.invalid")
@@ -88,8 +98,7 @@ def run(page: Page) -> None:
     # PART 2: Verify 'mhsohan.site' lookup and publication series banner wording
     # -------------------------------------------------------------------------
     print("\n[PART 2] Verifying publication series banner wording...")
-    page.goto(f"{QA_URL}/Threat_Lookup", wait_until="networkidle")
-    page.wait_for_selector("input[type='text']", timeout=20000)
+    goto_threat_lookup(page)
     page.fill("input[type='text']", "mhsohan.site")
     page.keyboard.press("Enter")
     page.wait_for_timeout(4000)
@@ -140,10 +149,7 @@ def run(page: Page) -> None:
         expanders.first.click()
         page.wait_for_timeout(1000)
 
-    find_btn = page.locator(
-        "text=Find searched indicator in this pulse, "
-        "button:has-text('Find searched indicator')"
-    )
+    find_btn = page.locator("text=Find searched indicator in this pulse, button:has-text('Find searched indicator')")
     if find_btn.count() > 0:
         find_btn.first.click()
         page.wait_for_timeout(90000)  # allow full paginated search

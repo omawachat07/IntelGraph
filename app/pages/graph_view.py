@@ -1,10 +1,12 @@
 """
-Relationship Explorer Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M10.3 Premium UI Edition).
-Provides interactive PyVis network exploration, node detail inspection,
-neighbor tracing, and structural path analysis within a dark graphite research workbench aesthetic.
+Relationship Explorer Page - IntelGraph Threat Intelligence & Infrastructure Explorer (M11 Multi-Mode Edition).
+Provides interactive PyVis network exploration across two distinct intelligence modes:
+1. Indexed Infrastructure Graph: Evidence-backed correlations from indexed threat corpus.
+2. OTX Community Pulse Context: Session-scoped co-reporting graph with pulse hub semantics.
 """
 
 import html
+from typing import Any
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -15,32 +17,275 @@ from intelgraph.database.repository import get_active_db_manager
 from intelgraph.logging_config import logger
 
 
+def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
+    """
+    Build a session-scoped star graph with the OTX pulse as the central hub node.
+    Strict semantics: Observable -> reported-in -> Pulse.
+    Co-reporting does NOT imply operational connectivity or common ownership.
+    """
+    intel_graph = IntelligenceGraph()
+    pulse_id = pulse_ctx.get("pulse_id", "pulse-unknown")
+    pulse_name = pulse_ctx.get("pulse_name", "Untitled Threat Pulse")
+    pulse_author = pulse_ctx.get("pulse_author") or "Community Contributor"
+    searched_target = (pulse_ctx.get("searched_indicator") or "").strip().lower()
+
+    pulse_node_id = f"pulse:{pulse_id}"
+    safe_pulse_name = html.escape(pulse_name, quote=True)
+    safe_pulse_author = html.escape(pulse_author, quote=True)
+
+    pulse_tooltip = (
+        f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:5px; padding:10px 12px; line-height:1.4;'>"
+        f"<div style='font-size:10px; text-transform:uppercase; color:#818CF8; font-weight:600;'>OTX COMMUNITY PULSE</div>"
+        f"<div style='font-size:13px; font-weight:700; color:#F0F3FA; margin:3px 0 5px 0;'>{safe_pulse_name}</div>"
+        f"<div style='color:#9BA3B8;'>Author: <span style='color:#F0F3FA;'>{safe_pulse_author}</span></div>"
+        f"<div style='color:#9BA3B8;'>Role: <span style='color:#38BDF8;'>Report Hub (Co-reporting context)</span></div>"
+        f"</div>"
+    )
+
+    # Central pulse node
+    intel_graph.graph.add_node(
+        pulse_node_id,
+        label=f"📋 {pulse_name[:24]}..." if len(pulse_name) > 26 else f"📋 {pulse_name}",
+        value=pulse_name,
+        type="threat_report",
+        color="#818CF8",
+        shape="box",
+        size=26,
+        title=pulse_tooltip,
+    )
+
+    seen_indicators: set[str] = set()
+    observables = pulse_ctx.get("observables", [])
+
+    for obs in observables:
+        raw_val = obs.get("indicator") if isinstance(obs, dict) else getattr(obs, "indicator", str(obs))
+        if not raw_val:
+            continue
+        val = raw_val.strip()
+        if val.lower() in seen_indicators:
+            continue
+        seen_indicators.add(val.lower())
+
+        raw_type = obs.get("type", "domain") if isinstance(obs, dict) else getattr(obs, "type", "domain")
+        ioc_type_str = str(raw_type).lower()
+
+        # Check if this observable matches the searched target
+        is_target = val.lower() == searched_target
+
+        # Style by observable type
+        node_color = "#00E5A3" if is_target else "#38BDF8"
+        node_shape = "dot"
+        if "ip" in ioc_type_str:
+            node_shape = "diamond"
+            if not is_target:
+                node_color = "#38BDF8"
+        elif "url" in ioc_type_str:
+            node_shape = "triangleDown"
+            if not is_target:
+                node_color = "#C084FC"
+        elif any(h in ioc_type_str for h in ("md5", "sha1", "sha256", "hash")):
+            node_shape = "square"
+            if not is_target:
+                node_color = "#E5A83B"
+
+        obs_node_id = f"obs:{val}"
+        safe_val = html.escape(val, quote=True)
+        safe_type = html.escape(ioc_type_str.upper(), quote=True)
+        target_badge = " <b style='color:#00E5A3;'>[Searched Target]</b>" if is_target else ""
+
+        obs_tooltip = (
+            f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:5px; padding:10px 12px; line-height:1.4;'>"
+            f"<div style='font-size:10px; text-transform:uppercase; color:#9BA3B8; font-weight:600;'>{safe_type}{target_badge}</div>"
+            f"<div style='font-family:IBM Plex Mono, monospace; font-size:12px; color:#00E5A3; font-weight:600; margin:3px 0 5px 0;'>{safe_val}</div>"
+            f"<div style='color:#9BA3B8;'>Provenance: <span style='color:#F0F3FA;'>AlienVault OTX Community</span></div>"
+            f"</div>"
+        )
+
+        intel_graph.graph.add_node(
+            obs_node_id,
+            label=val,
+            value=val,
+            type=ioc_type_str,
+            color=node_color,
+            shape=node_shape,
+            size=22 if is_target else 18,
+            title=obs_tooltip,
+        )
+
+        # Directed edge: Observable -> reported in -> Pulse Hub
+        edge_tooltip = (
+            f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:11px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:4px; padding:8px 10px;'>"
+            f"<div style='color:#38BDF8; font-weight:600;'>reported in</div>"
+            f"<div style='color:#9BA3B8;'>Observable documented in community pulse '{safe_pulse_name}'</div>"
+            f"</div>"
+        )
+        intel_graph.graph.add_edge(
+            obs_node_id,
+            pulse_node_id,
+            key=0,
+            relationship_type="reported-in",
+            association_class="DIRECT_EVIDENCE",
+            color="#38BDF8",
+            dashes=False,
+            width=1.8,
+            title=edge_tooltip,
+        )
+
+    return intel_graph
+
+
+def render_otx_pulse_graph_view():
+    """Render session-scoped OTX Community Pulse Context graph."""
+    pulse_ctx = st.session_state.get("otx_pulse_graph_context")
+
+    if not pulse_ctx:
+        with st.container(border=True, key="otx-graph-empty-card"):
+            st.markdown(
+                """
+                <div style="text-align: center; padding: 44px 20px;">
+                    <div style="display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); line-height: 44px; font-size: 20px; color: #38BDF8; margin-bottom: 12px;">
+                        📋
+                    </div>
+                    <h3 style="margin-bottom: 8px; color: #F0F3FA;">No OTX Community Pulse Loaded</h3>
+                    <p style="color: #9BA3B8; max-width: 560px; margin: 0 auto 16px auto; font-size: 0.90rem; line-height: 1.55;">
+                        To visualize community pulse co-reporting relationships in this graph:
+                        <br>1. Navigate to <strong>Threat Lookup</strong> and search an indicator (e.g. <code>mhsohan.site</code>).
+                        <br>2. Open any <strong>AlienVault OTX Community Pulse Report</strong>.
+                        <br>3. Click <strong>Explore in Relationship Graph ☍</strong> to visualize its co-reported observable network.
+                    </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            col_l, col_btn, col_r = st.columns([1.5, 1, 1.5])
+            with col_btn:
+                if st.button("Go to Threat Lookup", type="primary", use_container_width=True, key="otx_goto_lookup"):
+                    st.session_state["nav_page"] = "Threat Lookup"
+                    st.rerun()
+        return
+
+    # Metadata & Provenance Banner
+    pulse_name = pulse_ctx.get("pulse_name", "Untitled Threat Pulse")
+    pulse_id = pulse_ctx.get("pulse_id", "Unknown")
+    pulse_author = pulse_ctx.get("pulse_author") or "Not specified by contributor"
+    pulse_created = pulse_ctx.get("pulse_created") or "Not recorded"
+    pulse_tags = pulse_ctx.get("pulse_tags") or []
+    pulse_web_url = pulse_ctx.get("pulse_web_url")
+    pulse_count = pulse_ctx.get("pulse_indicator_count", 0)
+    target_ind = pulse_ctx.get("searched_indicator", "")
+    observables = pulse_ctx.get("observables", [])
+    tags_display = ", ".join(pulse_tags[:6]) if pulse_tags else "None"
+
+    st.markdown(
+        f"""
+        <div style="background: rgba(129, 140, 248, 0.08); border: 1px solid rgba(129, 140, 248, 0.3); border-radius: 6px; padding: 14px 18px; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
+                <div>
+                    <div style="font-size: 0.76rem; text-transform: uppercase; color: #818CF8; font-weight: 600; letter-spacing: 0.05em;">
+                        OTX Community Pulse Context Mode (Session-Scoped &amp; Read-Only)
+                    </div>
+                    <div style="font-size: 1.18rem; font-weight: 700; color: #F0F3FA; margin-top: 2px;">
+                        📋 {html.escape(pulse_name)}
+                    </div>
+                    <div style="font-size: 0.82rem; color: #9BA3B8; margin-top: 4px;">
+                        <b>Provider:</b> AlienVault OTX &nbsp;|&nbsp; <b>Author:</b> {html.escape(pulse_author)} &nbsp;|&nbsp; <b>Created:</b> {html.escape(pulse_created)} &nbsp;|&nbsp; <b>Tags:</b> {html.escape(tags_display)}
+                    </div>
+                    <div style="font-size: 0.82rem; color: #9BA3B8; margin-top: 2px;">
+                        <b>Sampled in Graph:</b> {len(observables)} observables &nbsp;|&nbsp; <b>Total Reported:</b> {pulse_count:,} &nbsp;|&nbsp; <b>Target:</b> <code style="color:#00E5A3;">{html.escape(target_ind)}</code>
+                    </div>
+                </div>
+                <div>
+                    {'<a href="' + pulse_web_url + '" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; font-size: 0.82rem; font-weight: 500; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); padding: 5px 12px; border-radius: 4px; background: rgba(56, 189, 248, 0.08); display: inline-flex; align-items: center; gap: 4px;">Open on AlienVault OTX ↗</a>' if pulse_web_url else ""}
+                </div>
+            </div>
+            <div style="margin-top: 10px; font-size: 0.80rem; color: #D1D5DB; line-height: 1.5; border-top: 1px solid rgba(129, 140, 248, 0.2); padding-top: 8px;">
+                <strong>Evidence Semantics Note:</strong> This graph models observable co-reporting in community pulse #{html.escape(pulse_id[:8])}...
+                Co-reporting indicates mutual citation in open-source threat reports, <em>not verified operational infrastructure connection</em> (e.g. DNS resolution, common hosting, or command-and-control communication).
+                This context is temporary, session-scoped, read-only, and strictly excluded from the public threat database and STIX 2.1 exports.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Build and visualize star graph
+    otx_graph = build_otx_pulse_graph(pulse_ctx)
+    f_nodes = otx_graph.graph.number_of_nodes()
+    f_edges = otx_graph.graph.number_of_edges()
+
+    col_btn1, col_btn2 = st.columns([1, 4])
+    with col_btn1:
+        if st.button("Clear Pulse Context", key="clear_otx_pulse_btn", use_container_width=True):
+            st.session_state.pop("otx_pulse_graph_context", None)
+            st.session_state["graph_mode"] = "indexed"
+            st.rerun()
+
+    with st.container(border=True, key="otx-graph-canvas-card"):
+        st.caption(
+            f"Displaying {f_nodes} nodes (1 Pulse Hub + {f_nodes - 1} co-reported observables) across {f_edges} evidence edges. Target observable highlighted in Electric Mint."
+        )
+        viz = PyVisVisualizer(height="680px", bgcolor="#0D0F14", font_color="#F0F3FA")
+        html_content = viz.render_to_html(otx_graph)
+        components.html(html_content, height=680, scrolling=False)
+
+
 def render_graph_page():
     st.markdown(
         """
     <div>
         <h2>Relationship Explorer</h2>
         <div class="ig-page-subtitle">
-            Evidence-backed relationship graph mapping C2 infrastructure, resolved domains, payload distributions, and beacon telemetry.
+            Evidence-backed relationship graph mapping C2 infrastructure, resolved domains, payload distributions, and community pulse co-reporting.
         </div>
     </div>
     """,
         unsafe_allow_html=True,
     )
 
+    # Mode Selector: Indexed Infrastructure Graph vs OTX Community Pulse Context
+    initial_mode = st.session_state.get("graph_mode", "indexed")
+    mode_options = ["Indexed Infrastructure Graph", "OTX Community Pulse Context"]
+    default_idx = 1 if initial_mode == "otx_pulse" else 0
+
+    col_m1, col_m2 = st.columns([2.5, 1.5])
+    with col_m1:
+        selected_mode_label = st.radio(
+            "Graph Mode",
+            options=mode_options,
+            index=default_idx,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="graph_mode_selector",
+        )
+
+    # Dispatch to OTX Mode if selected
+    if selected_mode_label == "OTX Community Pulse Context":
+        st.session_state["graph_mode"] = "otx_pulse"
+        render_otx_pulse_graph_view()
+        return
+
+    st.session_state["graph_mode"] = "indexed"
+
+    # MODE A: Indexed Infrastructure Graph
     db = get_active_db_manager()
     is_auth = st.session_state.get("is_authenticated", False)
     current_user = st.session_state.get("authenticated_user") if is_auth else None
 
-    # Hydrate NetworkX graph from database with strict public/private isolation
-    intel_graph = IntelligenceGraph()
-    if is_auth and current_user:
-        intel_graph.build_from_database(db, owner_id=current_user, public_only=False)
-    else:
-        intel_graph.build_from_database(db, public_only=True)
+    # Safely query database
+    try:
+        intel_graph = IntelligenceGraph()
+        if is_auth and current_user:
+            intel_graph.build_from_database(db, owner_id=current_user, public_only=False)
+        else:
+            intel_graph.build_from_database(db, public_only=True)
+        node_count = intel_graph.graph.number_of_nodes()
+        edge_count = intel_graph.graph.number_of_edges()
+    except Exception as db_err:
+        logger.error(f"Failed to query database for relationship graph: {db_err}")
+        st.error("Database query error: Unable to load relationship graph topology. Verify database connectivity.")
+        return
 
-    node_count = intel_graph.graph.number_of_nodes()
-
+    # State 1: Zero public indicators in corpus
     if node_count == 0:
         with st.container(border=True, key="graph-empty-card"):
             st.markdown(
@@ -69,6 +314,24 @@ def render_graph_page():
                     st.session_state["nav_page"] = "Threat Lookup"
                     st.rerun()
         return
+
+    # State 2: Indicators exist, but no explicit relationship edges exist
+    if edge_count == 0:
+        st.markdown(
+            f"""
+            <div class="ig-callout" style="margin-bottom: 14px; border-left: 3px solid #38BDF8; background: #161922; padding: 12px 16px; border-radius: 6px;">
+                <div style="font-weight: 600; color: #38BDF8; font-size: 0.88rem; margin-bottom: 2px;">
+                    Indexed Public Indicators Present (No Explicit Relational Edges Recorded)
+                </div>
+                <div style="font-size: 0.82rem; color: #D1D5DB; line-height: 1.45;">
+                    The intelligence repository currently contains <strong>{node_count}</strong> public observables, but no inter-indicator relationships
+                    (such as domain-to-IP resolution or payload delivery links) have been recorded yet.
+                    Nodes are displayed as individual entities awaiting upstream correlation telemetry.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     # Graph Control Toolbar
     with st.container(border=True, key="graph-controls-card"):
@@ -282,7 +545,9 @@ def render_graph_page():
                 unsafe_allow_html=True,
             )
 
-            if nodes and len(nodes) >= 2:
+            if edge_count == 0:
+                st.info("Path analysis requires at least one relationship edge in the graph topology.")
+            elif nodes and len(nodes) >= 2:
                 c_start, c_end = st.columns(2)
                 with c_start:
                     start_val = st.selectbox("Origin Observable", nodes, index=0, key="graph_path_start")

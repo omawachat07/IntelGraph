@@ -67,7 +67,10 @@ class ThreatFeedIngestionWorker:
 
         try:
             raw_items = self.threatfox_collector.fetch_recent_iocs(days=days, mock_payload=mock_payload)
+            records_received = len(raw_items)
             indicators = self.threatfox_collector.parse_records(raw_items)
+            records_parsed = len(indicators)
+            parsing_rejected = max(0, records_received - records_parsed)
 
             # Persist source provenance
             self.db.save_source(
@@ -85,11 +88,21 @@ class ThreatFeedIngestionWorker:
                 else:
                     logger.debug(f"ThreatFox indicator disqualified: {ind.normalized_value} ({reason})")
 
+            eligibility_rejected = records_parsed - len(eligible_indicators)
+
             # Atomic database persistence
             saved = self.db.save_indicators_batch(
                 eligible_indicators,
                 is_public=True,
                 provider_id=provider_id,
+            )
+
+            final_count = self.db.count_indicators(public_only=True)
+            logger.info(
+                f"Ingestion Quality Report [threatfox]: received={records_received}, "
+                f"parsed={records_parsed}, parsing_rejected={parsing_rejected}, "
+                f"eligibility_disqualified={eligibility_rejected}, new_saved={saved}, "
+                f"final_public_corpus={final_count}"
             )
 
             next_run = utc_now() + timedelta(hours=prov.update_interval_hours if prov else 6)
@@ -125,7 +138,10 @@ class ThreatFeedIngestionWorker:
 
         try:
             raw_items = self.urlhaus_collector.fetch_recent_urls(mock_payload=mock_payload)
+            records_received = len(raw_items)
             indicators, rel_specs = self.urlhaus_collector.parse_records_with_relationships(raw_items)
+            records_parsed = len(indicators)
+            parsing_rejected = max(0, records_received - records_parsed)
 
             # Persist source provenance
             self.db.save_source(
@@ -143,6 +159,8 @@ class ThreatFeedIngestionWorker:
                 else:
                     logger.debug(f"URLhaus indicator disqualified: {ind.normalized_value} ({reason})")
 
+            eligibility_rejected = records_parsed - len(eligible_indicators)
+
             # Atomic database persistence
             saved = self.db.save_indicators_batch(
                 eligible_indicators,
@@ -151,6 +169,7 @@ class ThreatFeedIngestionWorker:
             )
 
             # Persist relationships for successfully saved indicators
+            rels_saved = 0
             for spec in rel_specs:
                 src_ind = self.db.get_indicator_by_value(spec["source_value"], public_only=True)
                 tgt_ind = self.db.get_indicator_by_value(spec["target_value"], public_only=True)
@@ -166,6 +185,15 @@ class ThreatFeedIngestionWorker:
                         is_public=True,
                         provider_id=provider_id,
                     )
+                    rels_saved += 1
+
+            final_count = self.db.count_indicators(public_only=True)
+            logger.info(
+                f"Ingestion Quality Report [urlhaus]: received={records_received}, "
+                f"parsed={records_parsed}, parsing_rejected={parsing_rejected}, "
+                f"eligibility_disqualified={eligibility_rejected}, new_saved={saved}, "
+                f"relationships_persisted={rels_saved}, final_public_corpus={final_count}"
+            )
 
             next_run = utc_now() + timedelta(hours=prov.update_interval_hours if prov else 4)
             self.db.update_feed_sync_status(

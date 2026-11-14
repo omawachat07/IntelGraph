@@ -67,8 +67,10 @@ class URLhausCollector:
                 logger.warning("URLhaus API rate limit exceeded (HTTP 429).")
                 raise RuntimeError("URLhaus API rate limit exceeded (HTTP 429)")
             elif response.status_code == 401:
-                logger.error("URLhaus authentication failed (HTTP 401). Check Auth-Key.")
-                raise RuntimeError("URLhaus authentication failed (HTTP 401)")
+                logger.error(
+                    "URLhaus authentication failed (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch and set INTELGRAPH_URLHAUS_API_KEY in .env"
+                )
+                raise RuntimeError("URLhaus API key required (HTTP 401). Register free at https://auth.abuse.ch")
             else:
                 msg = f"URLhaus API returned HTTP status {response.status_code}"
                 logger.error(msg)
