@@ -8,7 +8,6 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-red.svg)](https://oasis-open.github.io/cti-documentation/stix/intro)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![M11 Release](https://img.shields.io/badge/release-M11%20beta-00E5A3.svg)](https://github.com/omawachat07/IntelGraph)
 
 **IntelGraph** is a cybersecurity threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
@@ -137,6 +136,5 @@ mypy intelgraph
 - **Universal Anonymous Access**: Public exploration requires zero credentials; no fake login popovers or misleading analyst simulation forms.
 - **Fail-Closed Database Architecture**: In hosted mode, requires authoritative PostgreSQL via `DATABASE_URL` and fails closed (`DatabaseIsolationError`) to prevent per-session SQLite split-brain states.
 - **Cryptographic OIDC Authentication**: Standard-compliant OpenID Connect validation via PyJWT (`iss`, `sub`, `aud`, `exp`, and JWKS). Arbitrary or length-based tokens are strictly rejected with HTTP 401.
-- **Public Corpus Quarantine**: Documentation IPs (RFC 5737 TEST-NET-1/2/3, RFC 3849 IPv6), reserved domains (RFC 2606, RFC 6761), private subnets, and manual QA test fixtures are strictly quarantined (`is_public = 0`).
 - **No Uncontrolled Outbound Requests**: Does not initiate unmonitored HTTP/DNS calls to live suspicious assets.
 - **Zero Hardcoded Secrets**: Clean credential hygiene verified against secret scanning rules.
