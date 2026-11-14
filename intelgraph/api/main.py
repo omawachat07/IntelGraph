@@ -16,9 +16,11 @@ from intelgraph.config import config
 from intelgraph.database.repository import DatabaseManager, get_active_db_manager
 from intelgraph.health import check_health
 from intelgraph.indicators.types import detect_and_normalize_ioc
+from intelgraph.logging_config import logger
 from intelgraph.providers.registry import provider_registry
 from intelgraph.scoring.model import confidence_scorer
-from intelgraph.stix.exporter import STIXExporter
+from intelgraph.stix.exporter import STIXExporter, filter_relationships_for_indicator_scope
+from intelgraph.stix.validator import stix_validator
 
 
 def utc_now() -> datetime:
@@ -36,7 +38,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -215,9 +217,20 @@ def get_indicator_sources(
     db: DatabaseManager = Depends(get_db),
 ) -> list[SourceObservationResponse]:
     """Retrieve all provenance observations for an indicator from public sources."""
-    is_valid, normalized, ioc_type, _ = detect_and_normalize_ioc(indicator_value.strip())
-    if not is_valid or not normalized:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid indicator format.")
+    clean_val = indicator_value.strip()
+    is_valid, normalized, ioc_type, err = detect_and_normalize_ioc(clean_val)
+    if not is_valid or not normalized or not ioc_type:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid indicator syntax: {err or 'RFC normalization rejected value.'}",
+        )
+
+    # Enforce type match if specific type passed in route
+    if indicator_type.lower() != "auto" and indicator_type.lower() != ioc_type.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Detected indicator type is '{ioc_type.value}', does not match path parameter '{indicator_type}'.",
+        )
 
     ind = db.get_indicator_by_value(normalized, ioc_type=ioc_type, public_only=True)
     if not ind:
@@ -249,9 +262,20 @@ def get_indicator_relationships(
     db: DatabaseManager = Depends(get_db),
 ) -> list[RelationshipResponse]:
     """Retrieve connected infrastructure relationships for an indicator from public intelligence."""
-    is_valid, normalized, ioc_type, _ = detect_and_normalize_ioc(indicator_value.strip())
-    if not is_valid or not normalized:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid indicator format.")
+    clean_val = indicator_value.strip()
+    is_valid, normalized, ioc_type, err = detect_and_normalize_ioc(clean_val)
+    if not is_valid or not normalized or not ioc_type:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid indicator syntax: {err or 'RFC normalization rejected value.'}",
+        )
+
+    # Enforce type match if specific type passed in route
+    if indicator_type.lower() != "auto" and indicator_type.lower() != ioc_type.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Detected indicator type is '{ioc_type.value}', does not match path parameter '{indicator_type}'.",
+        )
 
     ind = db.get_indicator_by_value(normalized, ioc_type=ioc_type, public_only=True)
     if not ind or not ind.id:
@@ -288,19 +312,41 @@ def get_feed_sync_status(db: DatabaseManager = Depends(get_db)) -> list[dict[str
 
 @app.get("/api/v1/stix/export", tags=["STIX 2.1 Export"])
 def export_stix_bundle(
-    limit: int = Query(default=100, ge=1, le=500),
+    limit: int | None = Query(
+        default=None,
+        ge=1,
+        description="Maximum indicators to export. Defaults to full public corpus.",
+    ),
     db: DatabaseManager = Depends(get_db),
 ) -> dict[str, Any]:
     """Export public threat intelligence in OASIS STIX 2.1 JSON bundle format."""
-    indicators = db.list_indicators(limit=limit, public_only=True, include_synthetic=False)
+    total_public = db.count_indicators(public_only=True)
+    fetch_limit = limit if limit is not None else max(total_public, 1)
+
+    indicators = db.list_indicators(limit=fetch_limit, public_only=True, include_synthetic=False)
     relationships = db.get_relationships(public_only=True, include_synthetic=False)
+
+    scoped_relationships = filter_relationships_for_indicator_scope(indicators, relationships)
 
     exporter = STIXExporter()
     bundle, serialized, _ = exporter.export_indicators(
         indicators=indicators,
-        relationships=relationships,
+        relationships=scoped_relationships,
         bundle_name="api_export.json",
     )
+
+    # Validate STIX 2.1 bundle before returning
+    val_report = stix_validator.validate_bundle(serialized)
+    if not val_report.is_valid:
+        logger.error(f"API STIX export failed validation: {val_report.errors}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "message": "Generated STIX 2.1 bundle failed specification validation.",
+                "errors": val_report.errors,
+            },
+        )
+
     import json
 
     data = json.loads(serialized)

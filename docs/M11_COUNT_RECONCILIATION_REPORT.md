@@ -36,6 +36,6 @@ The current provider cards use database-backed active indicator counts. Historic
 
 ## Verification reported for this snapshot
 
-The M11 local verification report supplied with the repository update recorded **182 pytest tests passed, 0 failed, 1 warning**, Ruff clean, and Playwright browser acceptance exit code 0 across the six public pages on `http://localhost:8504`.
+The M11 local verification report supplied with the repository update recorded **187 pytest tests passed, 0 failed, 1 warning**, Ruff clean, and Playwright browser acceptance exit code 0 across the six public pages on `http://localhost:8504`.
 
 These are snapshot-specific verification results, not a promise about future commits. GitHub Actions is configured to run the test suite on pushes and pull requests to `master` / `main`.

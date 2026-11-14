@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-intelgraph_db}
       POSTGRES_USER: ${POSTGRES_USER:-intelgraph_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Error: POSTGRES_PASSWORD environment variable must be configured for deployment}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -31,13 +31,18 @@ services:
     container_name: intelgraph-ui
     restart: unless-stopped
     ports:
-      - "${PORT:-8502}:8502"
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-8502}:8502"
     environment:
       - PORT=8502
       - HOST=0.0.0.0
       - INTELGRAPH_ENV=production
       - INTELGRAPH_APP_MODE=hosted
-      - INTELGRAPH_DATABASE_URL=postgresql://intelgraph_user:${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - POSTGRES_USER=${POSTGRES_USER:-intelgraph_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-intelgraph_db}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - INTELGRAPH_DATABASE_URL=postgresql://${POSTGRES_USER:-intelgraph_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
       - INTELGRAPH_ABUSECH_API_KEY=${INTELGRAPH_ABUSECH_API_KEY:-}
       - INTELGRAPH_THREATFOX_API_KEY=${INTELGRAPH_THREATFOX_API_KEY:-}
       - INTELGRAPH_URLHAUS_API_KEY=${INTELGRAPH_URLHAUS_API_KEY:-}
@@ -49,9 +54,10 @@ services:
       - intelgraph_exports:/app/data/exports
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8502/_stcore/health || exit 1"]
-      interval: 30s
+      interval: 15s
       timeout: 5s
       retries: 3
+      start_period: 10s
     networks:
       - intelgraph_net
 
@@ -65,11 +71,20 @@ services:
     restart: unless-stopped
     command: ["api", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "${INTELGRAPH_API_PORT:-8000}:8000"
+      - "${BIND_HOST:-127.0.0.1}:${INTELGRAPH_API_PORT:-8000}:8000"
     environment:
       - INTELGRAPH_ENV=production
       - INTELGRAPH_APP_MODE=hosted
-      - INTELGRAPH_DATABASE_URL=postgresql://intelgraph_user:${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - POSTGRES_USER=${POSTGRES_USER:-intelgraph_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-intelgraph_db}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - INTELGRAPH_DATABASE_URL=postgresql://${POSTGRES_USER:-intelgraph_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - INTELGRAPH_ABUSECH_API_KEY=${INTELGRAPH_ABUSECH_API_KEY:-}
+      - INTELGRAPH_THREATFOX_API_KEY=${INTELGRAPH_THREATFOX_API_KEY:-}
+      - INTELGRAPH_URLHAUS_API_KEY=${INTELGRAPH_URLHAUS_API_KEY:-}
+      - INTELGRAPH_OTX_API_KEY=${INTELGRAPH_OTX_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,7 +105,13 @@ services:
     environment:
       - INTELGRAPH_ENV=production
       - INTELGRAPH_APP_MODE=hosted
-      - INTELGRAPH_DATABASE_URL=postgresql://intelgraph_user:${POSTGRES_PASSWORD:-secure_intelgraph_password_change_me}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - POSTGRES_USER=${POSTGRES_USER:-intelgraph_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-intelgraph_db}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - INTELGRAPH_DATABASE_URL=postgresql://${POSTGRES_USER:-intelgraph_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - INTELGRAPH_ABUSECH_API_KEY=${INTELGRAPH_ABUSECH_API_KEY:-}
       - INTELGRAPH_THREATFOX_API_KEY=${INTELGRAPH_THREATFOX_API_KEY:-}
       - INTELGRAPH_URLHAUS_API_KEY=${INTELGRAPH_URLHAUS_API_KEY:-}
       - INTELGRAPH_OTX_API_KEY=${INTELGRAPH_OTX_API_KEY:-}

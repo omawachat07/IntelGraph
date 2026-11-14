@@ -121,7 +121,7 @@ python run.py health
 
 ### 3. Launch Threat Intelligence Dashboard
 ```bash
-python run.py dashboard
+python run.py dashboard --port 8504
 # Or directly via streamlit:
 streamlit run app/main.py --server.port 8504
 ```
@@ -184,6 +184,8 @@ For manual browser acceptance, launch the dashboard at `http://localhost:8504` a
 - [STIX 2.1 Export & Validation](docs/STIX_EXPORT.md)
 - [Portfolio Hosting & Production Deployment](docs/PORTFOLIO_HOSTING.md)
 - [M11 Database Count Reconciliation](docs/M11_COUNT_RECONCILIATION_REPORT.md)
+- [M11 Final GitHub Synchronization Report](docs/M11_FINAL_GITHUB_SYNC_REPORT.md)
+- [M12 Full Project Audit & Verification Report](docs/M12_FULL_PROJECT_AUDIT_REPORT.md)
 - [Known Limitations & Roadmap](docs/KNOWN_LIMITATIONS.md)
 
 ---

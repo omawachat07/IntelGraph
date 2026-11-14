@@ -26,9 +26,28 @@ jobs:
         python -m pip install --upgrade pip setuptools wheel
         python -m pip install -r requirements.txt
 
+    - name: Run Ruff Lint Check
+      run: python -m ruff check .
+
+    - name: Run Ruff Format Check
+      run: python -m ruff format --check .
+
     - name: Seed isolated QA fixtures
       run: python scripts/seed_manual_qa.py
 
     - name: Run pytest
       run: |
         python -m pytest -v
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Validate Docker Compose Configuration
+      env:
+        POSTGRES_PASSWORD: ci_test_postgres_password_123!
+      run: docker compose config
+
+    - name: Build Production Docker Image
+      run: docker build -t intelgraph:ci .

@@ -59,7 +59,12 @@
 | Variable | Type | Default | Description |
 | :--- | :---: | :---: | :--- |
 | `PORT` | Integer | `8502` | TCP port for Streamlit web server. |
-| `HOST` | String | `0.0.0.0` | Network interface to bind. |
+| `INTELGRAPH_API_PORT` | Integer | `8000` | TCP port for FastAPI REST service. |
+| `BIND_HOST` | String | `127.0.0.1` | Host interface to bind exposed ports (keeps services safely behind reverse proxy). |
+| `HOST` | String | `0.0.0.0` | Network interface for internal container servers to listen on. |
+| `POSTGRES_DB` | String | `intelgraph_db` | PostgreSQL database name. |
+| `POSTGRES_USER` | String | `intelgraph_user` | PostgreSQL database username. |
+| `POSTGRES_PASSWORD` | String | *Required in Compose* | PostgreSQL database password (no insecure fallback). |
 | `INTELGRAPH_APP_MODE` | String | `local` | `local` (SQLite or PostgreSQL) or `hosted` (shared PostgreSQL required). |
 | `INTELGRAPH_DATABASE_URL` | String | `None` | PostgreSQL connection URL (e.g. `postgresql+psycopg://user:pass@host:5432/db`). |
 | `INTELGRAPH_AUTH_ENABLED` | Boolean | `false` | Enable genuine OIDC single sign-on authentication. |

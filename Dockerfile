@@ -31,6 +31,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Install runtime dependencies (curl for container health checks)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
 # Create unprivileged service user
 RUN groupadd -r intelgraph && useradd -r -g intelgraph -d /app -s /sbin/nologin intelgraph
 

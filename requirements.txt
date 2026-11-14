@@ -17,8 +17,9 @@ pandas>=2.2.0
 # Configuration & Utilities
 python-dotenv>=1.0.1
 
-# Testing
+# Testing & Quality Assurance
 pytest>=8.0.0
+ruff>=0.4.0
 
 # Automation / Screenshot verification
 playwright>=1.40.0

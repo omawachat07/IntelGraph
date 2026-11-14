@@ -80,6 +80,18 @@ class IntelGraphConfig(BaseSettings):
     server_port: int = 8501
     server_address: str = "localhost"
 
+    # API & CORS Security Configuration
+    cors_origins: list[str] = Field(
+        default=[
+            "http://localhost:8501",
+            "http://localhost:8502",
+            "http://localhost:8504",
+            "http://127.0.0.1:8501",
+            "http://127.0.0.1:8502",
+            "http://127.0.0.1:8504",
+        ]
+    )
+
     model_config = SettingsConfigDict(env_prefix="INTELGRAPH_", env_file=".env", extra="ignore")
 
     def _sanitize_credential(self, val: str | None) -> str | None:
@@ -102,8 +114,38 @@ class IntelGraphConfig(BaseSettings):
                 "('INTELGRAPH_APP_MODE=hosted'). Refusing startup."
             )
 
-        if not self.database_url and os.environ.get("DATABASE_URL"):
-            self.database_url = os.environ.get("DATABASE_URL")
+        # Configurable CORS allowlist parsing
+        env_cors = os.environ.get("INTELGRAPH_CORS_ORIGINS") or os.environ.get("CORS_ORIGINS")
+        if env_cors:
+            cleaned_origins = [o.strip() for o in env_cors.split(",") if o.strip()]
+            if cleaned_origins:
+                self.cors_origins = cleaned_origins
+
+        # Database URL resolution with safe credential quoting
+        if not self.database_url:
+            db_url = os.environ.get("INTELGRAPH_DATABASE_URL") or os.environ.get("DATABASE_URL")
+            if db_url:
+                self.database_url = db_url
+            elif os.environ.get("POSTGRES_PASSWORD"):
+                from sqlalchemy.engine import URL
+
+                pg_user = os.environ.get("POSTGRES_USER", "intelgraph_user")
+                pg_pass = os.environ.get("POSTGRES_PASSWORD")
+                pg_host = os.environ.get("POSTGRES_HOST", "postgres")
+                try:
+                    pg_port = int(os.environ.get("POSTGRES_PORT", "5432"))
+                except ValueError:
+                    pg_port = 5432
+                pg_db = os.environ.get("POSTGRES_DB", "intelgraph_db")
+
+                self.database_url = URL.create(
+                    "postgresql+psycopg",
+                    username=pg_user,
+                    password=pg_pass,
+                    host=pg_host,
+                    port=pg_port,
+                    database=pg_db,
+                ).render_as_string(hide_password=False)
 
         # Resolve abuse.ch credentials with unified cross-service fallback
         self._resolve_abusech_credentials()

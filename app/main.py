@@ -77,6 +77,23 @@ if "is_authenticated" not in st.session_state:
 if "authenticated_user" not in st.session_state:
     st.session_state["authenticated_user"] = None
 
+# Check for incoming OIDC Bearer token via query parameter (e.g. from IdP redirect)
+query_token = st.query_params.get("token")
+if config.auth_enabled and query_token:
+    from intelgraph.auth.oidc import validate_bearer_token
+
+    claims = validate_bearer_token(query_token)
+    if claims and "sub" in claims:
+        st.session_state["is_authenticated"] = True
+        st.session_state["authenticated_user"] = (
+            claims.get("preferred_username") or claims.get("email") or claims["sub"]
+        )
+        st.query_params.clear()
+        st.rerun()
+    else:
+        st.session_state["auth_error"] = "Invalid, expired, or untrusted OIDC token."
+        st.query_params.clear()
+
 # Sidebar Navigation with Genuine Brand Logo
 with st.sidebar:
     st.markdown(
@@ -177,18 +194,47 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
         elif not st.session_state["is_authenticated"]:
-            # Real OIDC configured: Display sign in link/trigger
+            # Real OIDC configured: Display genuine sign in link or bearer validation
             st.markdown(
                 """
                 <div style="font-size: 0.78rem; color: #9BA3B8;">
                     <strong>Access Mode:</strong> <span style="color: #00E5A3;">Public Anonymous</span><br>
-                    <span style="font-size: 0.72rem; color: #656D84;">Search and export public intelligence freely.</span>
+                    <span style="font-size: 0.72rem; color: #656D84;">OIDC SSO is enabled for private workspaces.</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if st.button("OIDC SSO Sign In", use_container_width=True, key="sidebar_oidc_signin"):
-                st.info("Redirecting to configured corporate identity provider...")
+            if st.session_state.get("auth_error"):
+                st.error(st.session_state.pop("auth_error"))
+
+            if config.oidc_issuer:
+                auth_url = f"{config.oidc_issuer.rstrip('/')}/authorize?client_id={config.oidc_client_id or ''}&response_type=token"
+                st.markdown(
+                    f"""
+                    <a href="{auth_url}" target="_blank" style="display: block; text-align: center; background-color: #1E2230; border: 1px solid #252B3D; color: #00E5A3; padding: 6px 12px; border-radius: 4px; font-size: 0.82rem; text-decoration: none; margin: 8px 0;">
+                        Sign In via IdP SSO &rarr;
+                    </a>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+            with st.expander("Analyst Bearer Token", expanded=False):
+                token_input = st.text_input("Paste JWT Token", type="password", key="sidebar_token_input")
+                if st.button("Validate Token", use_container_width=True, key="sidebar_validate_btn"):
+                    if token_input.strip():
+                        from intelgraph.auth.oidc import validate_bearer_token
+
+                        claims = validate_bearer_token(token_input.strip())
+                        if claims and "sub" in claims:
+                            st.session_state["is_authenticated"] = True
+                            st.session_state["authenticated_user"] = (
+                                claims.get("preferred_username") or claims.get("email") or claims["sub"]
+                            )
+                            st.rerun()
+                        else:
+                            st.error("Token verification failed (signature or claims invalid).")
+                    else:
+                        st.warning("Please enter a JWT token.")
         else:
             username = st.session_state["authenticated_user"] or "Analyst"
             st.markdown(

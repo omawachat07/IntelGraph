@@ -143,6 +143,29 @@ class DatabaseManager:
             elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+"):
                 db_url = "postgresql+psycopg://" + db_url[len("postgresql://") :]
 
+            # Ensure safe URL structure when environment credentials are present
+            import os
+
+            if os.environ.get("POSTGRES_PASSWORD"):
+                from sqlalchemy.engine import URL
+
+                pg_user = os.environ.get("POSTGRES_USER", "intelgraph_user")
+                pg_pass = os.environ.get("POSTGRES_PASSWORD")
+                pg_host = os.environ.get("POSTGRES_HOST", "postgres")
+                try:
+                    pg_port = int(os.environ.get("POSTGRES_PORT", "5432"))
+                except ValueError:
+                    pg_port = 5432
+                pg_db = os.environ.get("POSTGRES_DB", "intelgraph_db")
+                db_url = URL.create(
+                    "postgresql+psycopg",
+                    username=pg_user,
+                    password=pg_pass,
+                    host=pg_host,
+                    port=pg_port,
+                    database=pg_db,
+                ).render_as_string(hide_password=False)
+
             import sqlalchemy
 
             self.engine = sqlalchemy.create_engine(
