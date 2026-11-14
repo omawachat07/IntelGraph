@@ -163,8 +163,7 @@ ruff format --check .
 # Verify static typing
 mypy intelgraph
 
-# Run headless Playwright UI verification across Ordinary & QA modes
-python scripts/verify_m10_2.py
+For manual browser acceptance, launch the dashboard at `http://localhost:8504` and verify the six public pages against the current M11 screenshots and release checklist.
 ```
 
 ---
