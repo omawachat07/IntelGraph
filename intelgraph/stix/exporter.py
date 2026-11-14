@@ -70,6 +70,41 @@ def map_relationship_type_to_stix(rel_type: str) -> str:
     return mapping.get(rel_type.lower().strip(), "related-to")
 
 
+def filter_relationships_for_indicator_scope(
+    indicators: list[IndicatorRecord],
+    relationships: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Keep only relationships whose two endpoints are present in the selected indicator set.
+
+    This mirrors the endpoint lookup used during STIX serialization so the UI's
+    displayed relationship scope cannot count edges that the exporter will drop.
+    Both database IDs and normalized values are indexed, matching the exporter.
+    """
+    if not relationships:
+        return []
+
+    included_keys: set[str] = set()
+    for indicator in indicators:
+        if indicator.id:
+            included_keys.add(str(indicator.id))
+        if indicator.normalized_value:
+            included_keys.add(str(indicator.normalized_value))
+
+    scoped_relationships: list[dict[str, Any]] = []
+    for relationship in relationships:
+        source_key = relationship.get("source_indicator_id") or relationship.get("source_value")
+        target_key = relationship.get("target_indicator_id") or relationship.get("target_value")
+        if (
+            source_key
+            and target_key
+            and str(source_key) in included_keys
+            and str(target_key) in included_keys
+        ):
+            scoped_relationships.append(relationship)
+
+    return scoped_relationships
+
+
 class STIXExporter:
     """Exports IntelGraph indicators, relationships, and identities into STIX 2.1 bundles."""
 
@@ -199,7 +234,7 @@ class STIXExporter:
 
         # 3. Generate STIX 2.1 Relationship objects
         if relationships:
-            for rel in relationships:
+            for rel in filter_relationships_for_indicator_scope(indicators, relationships):
                 src_key = rel.get("source_indicator_id") or rel.get("source_value")
                 tgt_key = rel.get("target_indicator_id") or rel.get("target_value")
 
