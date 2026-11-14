@@ -214,6 +214,7 @@ class ProviderRegistry:
                         if p.last_successful_sync
                         else "Not synchronized yet",
                         "indicators_collected": p.active_indicators_count,
+                        "records_count": p.active_indicators_count,
                         "attribution": p.attribution_text,
                         "doc_url": p.doc_url,
                     }

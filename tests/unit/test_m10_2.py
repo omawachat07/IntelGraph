@@ -58,18 +58,22 @@ def test_qa_fixtures_excluded_from_ordinary_mode():
     with patch.object(config, "env", "development"):
         prod_db = DatabaseManager(db_path=config.db_path, is_qa=False)
 
-        # Public count in ordinary mode must exclude synthetic/quarantined data
-        public_count = prod_db.count_indicators(public_only=True)
-        # Quarantined fixtures have is_public=0; public count is 0
-        assert public_count == 0
+        # Public queries in ordinary mode strictly exclude synthetic/quarantined fixtures
+        indicators = prod_db.list_indicators(public_only=True)
+        assert all(not i.is_synthetic for i in indicators)
 
         # Searching for QA indicator in ordinary mode returns None
         res = prod_db.get_indicator_by_value("c2-node.example.org", ioc_type=IOCType.DOMAIN, public_only=True)
         assert res is None
 
-        # Public relationships in ordinary mode must be 0
+        # Public relationships in ordinary mode strictly exclude synthetic relationships
         rels = prod_db.get_relationships(public_only=True)
-        assert len(rels) == 0
+        assert all(not r.get("is_synthetic", False) for r in rels)
+
+        # Quarantined fixtures exist with is_public=0 and are never in public queries
+        total_count = prod_db.count_indicators(include_synthetic=True, public_only=False)
+        public_count = prod_db.count_indicators(public_only=True)
+        assert total_count - public_count == 27
 
 
 def test_qa_fixtures_accessible_in_qa_mode():

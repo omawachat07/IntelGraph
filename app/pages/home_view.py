@@ -152,7 +152,7 @@ def render_home_page():
     db = get_active_db_manager()
     feed_summary = provider_registry.get_public_sources_summary(db=db)
     total_public_indicators = db.count_indicators(public_only=True)
-    public_indicators = db.list_indicators(limit=1000, public_only=True)
+    public_indicators = db.list_indicators(limit=10000, public_only=True)
 
     # Compute actual observable category distribution from database
     dom_count = sum(1 for i in public_indicators if i.type.value == "domain")
@@ -170,7 +170,7 @@ def render_home_page():
         tf_info = next((f for f in feed_summary if f["provider_id"] == "threatfox"), None)
         tf_status = tf_info["sync_status"] if tf_info else "never_run"
         tf_updated = tf_info["last_update"] if tf_info else None
-        tf_count = tf_info.get("records_count", 0) if tf_info else 0
+        tf_count = (tf_info.get("records_count") or tf_info.get("indicators_collected") or 0) if tf_info else 0
         tf_val, tf_sub, b_label, b_class = get_provider_display_status(tf_status, tf_count, tf_updated)
         render_metric_card(
             title="abuse.ch ThreatFox",
@@ -183,7 +183,7 @@ def render_home_page():
         uh_info = next((f for f in feed_summary if f["provider_id"] == "urlhaus"), None)
         uh_status = uh_info["sync_status"] if uh_info else "never_run"
         uh_updated = uh_info["last_update"] if uh_info else None
-        uh_count = uh_info.get("records_count", 0) if uh_info else 0
+        uh_count = (uh_info.get("records_count") or uh_info.get("indicators_collected") or 0) if uh_info else 0
         uh_val, uh_sub, b_label, b_class = get_provider_display_status(uh_status, uh_count, uh_updated)
         render_metric_card(
             title="abuse.ch URLhaus",

@@ -28,8 +28,8 @@ def render_threat_intel_page():
     )
 
     db = get_active_db_manager()
-    indicators = db.list_indicators(limit=1000, public_only=True)
-    total_count = len(indicators)
+    total_count = db.count_indicators(public_only=True)
+    indicators = db.list_indicators(limit=10000, public_only=True)
 
     if total_count == 0:
         with st.container(border=True, key="intel-empty-card"):
