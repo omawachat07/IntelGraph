@@ -17,6 +17,7 @@ STIX 2.1 Confidence Semantics & Mapping:
   'x_intelgraph_evidence_score', alongside 'x_intelgraph_rating_tier'.
 """
 
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -284,6 +285,10 @@ class STIXExporter:
         # 4. Construct STIX 2.1 Bundle
         bundle = stix2.Bundle(objects=stix_objects, allow_custom=True)
         serialized_bundle = bundle.serialize(pretty=True)
+        # STIX 2.1 requires the bundle objects array, including for an empty export.
+        serialized_payload = json.loads(serialized_bundle)
+        serialized_payload["objects"] = serialized_payload.get("objects") or []
+        serialized_bundle = json.dumps(serialized_payload, indent=4)
 
         # 5. Persist to data/exports/ with strict directory traversal protection
         timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")

@@ -75,6 +75,16 @@ class STIXValidator:
                 errors=[f"Failed to parse JSON: {e}"],
             )
 
+        # Empty STIX bundles are valid when the required envelope is present.
+        # Some stix2 releases raise max() on an empty objects array during parsing.
+        if data.get("type") == "bundle" and data.get("spec_version") == "2.1" and data.get("objects") == []:
+            return STIXValidationReport(
+                is_valid=True,
+                stix_version="2.1",
+                bundle_id=str(data.get("id", "unknown")),
+                total_objects=0,
+            )
+
         # 1. Parse via stix2 library
         try:
             parsed_bundle = stix2.parse(raw_text, allow_custom=True)
