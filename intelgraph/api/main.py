@@ -36,7 +36,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[origin.strip() for origin in config.cors_allowed_origins.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -288,11 +288,24 @@ def get_feed_sync_status(db: DatabaseManager = Depends(get_db)) -> list[dict[str
 
 @app.get("/api/v1/stix/export", tags=["STIX 2.1 Export"])
 def export_stix_bundle(
-    limit: int = Query(default=100, ge=1, le=500),
     db: DatabaseManager = Depends(get_db),
 ) -> dict[str, Any]:
     """Export public threat intelligence in OASIS STIX 2.1 JSON bundle format."""
-    indicators = db.list_indicators(limit=limit, public_only=True, include_synthetic=False)
+    # Fetch the full eligible public corpus in bounded pages; never silently truncate.
+    page_size = 500
+    indicators = []
+    offset = 0
+    while True:
+        page = db.list_indicators(
+            limit=page_size,
+            offset=offset,
+            public_only=True,
+            include_synthetic=False,
+        )
+        indicators.extend(page)
+        if len(page) < page_size:
+            break
+        offset += page_size
     relationships = db.get_relationships(public_only=True, include_synthetic=False)
 
     exporter = STIXExporter()
