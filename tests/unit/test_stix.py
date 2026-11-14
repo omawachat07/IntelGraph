@@ -294,3 +294,46 @@ def test_stix_confidence_semantics_and_dynamic_score_override(temp_dir):
     report = validator.validate_bundle(out_path)
     assert report.is_valid is True
     assert report.object_breakdown.get("indicator") == 2
+
+
+def test_export_relationships_are_scoped_to_selected_indicators(temp_dir):
+    """Only relationships whose two endpoints are selected are serialized."""
+    from intelgraph.stix.exporter import filter_relationships_for_indicator_scope
+
+    now = utc_now()
+    indicators = [
+        IndicatorRecord(
+            id="scope-a",
+            raw_value="a.example",
+            normalized_value="a.example",
+            type=IOCType.DOMAIN,
+            first_seen=now,
+            last_seen=now,
+            observations=[],
+        ),
+        IndicatorRecord(
+            id="scope-b",
+            raw_value="b.example",
+            normalized_value="b.example",
+            type=IOCType.DOMAIN,
+            first_seen=now,
+            last_seen=now,
+            observations=[],
+        ),
+    ]
+    relationships = [
+        {"source_indicator_id": "scope-a", "target_indicator_id": "scope-b", "relationship_type": "resolves-to"},
+        {"source_indicator_id": "scope-a", "target_indicator_id": "not-selected", "relationship_type": "related-to"},
+        {"source_indicator_id": "not-selected", "target_indicator_id": "scope-b", "relationship_type": "related-to"},
+    ]
+
+    displayed_scope = filter_relationships_for_indicator_scope(indicators, relationships)
+    bundle, _, _ = STIXExporter(exports_dir=temp_dir).export_indicators(
+        indicators=indicators,
+        relationships=relationships,
+        include_identities=False,
+    )
+    serialized_scope = [obj for obj in bundle.objects if obj.type == "relationship"]
+
+    assert len(displayed_scope) == 1
+    assert len(serialized_scope) == len(displayed_scope)
