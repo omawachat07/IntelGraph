@@ -7,7 +7,7 @@ provenance exploration, STIX 2.1 export, and authenticated private analyst workf
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -329,22 +329,9 @@ def export_stix_bundle(
     if limit is not None:
         indicators = db.list_indicators(limit=limit, public_only=True, include_synthetic=False)
     else:
-        # Fetch the full eligible public corpus in bounded pages; never silently truncate.
-        page_size = 500
-        indicators = []
-        offset = 0
-        while True:
-            page = db.list_indicators(
-                limit=page_size,
-                offset=offset,
-                public_only=True,
-                include_synthetic=False,
-            )
-            indicators.extend(page)
-            if len(page) < page_size:
-                break
-            offset += page_size
-
+        total_public = db.count_indicators(public_only=True)
+        fetch_limit = max(total_public, 1)
+        indicators = db.list_indicators(limit=fetch_limit, public_only=True, include_synthetic=False)
     relationships = db.get_relationships(public_only=True, include_synthetic=False)
 
     scoped_relationships = filter_relationships_for_indicator_scope(indicators, relationships)

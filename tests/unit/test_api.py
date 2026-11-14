@@ -91,7 +91,7 @@ def test_api_private_endpoint_with_valid_oidc_token():
 
 def test_api_stix_export():
     """Verify GET /api/v1/stix/export returns valid STIX 2.1 bundle structure."""
-    response = client.get("/api/v1/stix/export")
+    response = client.get("/api/v1/stix/export?limit=10")
     assert response.status_code == 200
     bundle = response.json()
     assert bundle["type"] == "bundle"

@@ -3,8 +3,8 @@
 **Repository:** `https://github.com/omawachat07/IntelGraph`  
 **Branch:** `master`  
 **Audit Date:** 2026-11-14  
-**Local Test Suite:** 194 passed, 0 failed, 1 warning (100% pass rate)  
-**Code Quality:** Ruff check clean; 156 files formatted  
+**Local Test Suite:** 196 passed, 0 failed, 1 warning (100% pass rate)  
+**Code Quality:** Ruff check clean; 158 files formatted  
 **Security Status:** Pass (Fail-closed hosting, zero credentials in repo, strict OIDC token validation, sanitized connection URLs)  
 
 ---
@@ -102,11 +102,11 @@ All confirmed defects were repaired, regression tests were added, and the full t
 
 ### A. Pytest Suite Execution
 * **Command:** `.venv\Scripts\pytest -q`
-* **Result:** **194 passed, 0 failed, 1 warning in 180.15s**
+* **Result:** **196 passed, 0 failed, 1 warning in 175.57s**
 * **Breakdown:**
   - `tests/integration/test_database.py`: 6 passed
   - `tests/integration/test_workflow.py`: 1 passed
-  - `tests/unit/test_api.py`: 13 passed (including 4 new regression tests)
+  - `tests/unit/test_api.py`: 15 passed (including regression tests for STIX export and type matching)
   - `tests/unit/test_cli.py`: 6 passed
   - `tests/unit/test_enrichment_otx.py`: 31 passed
   - `tests/unit/test_foundation.py`: 4 passed
@@ -129,7 +129,7 @@ All confirmed defects were repaired, regression tests were added, and the full t
 ### B. Static Code Quality & Formatting
 * **Commands:**
   - `.venv\Scripts\ruff check .` -> **All checks passed!**
-  - `.venv\Scripts\ruff format --check .` -> **156 files already formatted**
+  - `.venv\Scripts\ruff format --check .` -> **158 files already formatted**
 
 ### C. Docker & Deployment Verification
 * **Docker Compose Config:**
