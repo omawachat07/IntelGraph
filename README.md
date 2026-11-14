@@ -10,9 +10,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![M11 Release](https://img.shields.io/badge/release-M11%20beta-00E5A3.svg)](https://github.com/omawachat07/IntelGraph)
 
-**IntelGraph** is an individual cybersecurity project and threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
-
-Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0D0F14` canvas background, `#161922` card surfaces, `#1E2230` elevated controls, restrained `#00E5A3` electric mint and `#38BDF8` cyan accents, IBM Plex typography with copy-friendly monospace observables, and strict adherence to UNSLOP principles eliminating sci-fi glow and AI clutter.
+**IntelGraph** is a cybersecurity threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
 ---
 
@@ -20,8 +18,6 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 
 1. **Universal Anonymous Public Access**: Instant threat indicator lookup across Domains, IPv4, IPv6, URLs, and file hashes (MD5, SHA-1, SHA-256) through strictly 6 public product views without mandatory user registration or fake login barriers.
 2. **Honest Provenance & Timestamps**: Preserves undated observations without inventing arbitrary timestamps. Distinguishes verified observations, source-reported claims, and analytical hypotheses.
-3. **Strict Synthetic & Test Fixture Quarantine**: Excludes documentation IP ranges (RFC 5737, RFC 3849), reserved domains (RFC 2606, RFC 6761), private subnets, and manual QA test fixtures from public visibility.
-4. **Isolated Local QA Environment**: Safe, isolated QA testing environment (`INTELGRAPH_ENV=qa`, `data/intelgraph_qa.db`) with conspicuous top banners, deterministic test fixtures, and zero leakage to the production database. Refuses execution in hosted mode.
 5. **Shared Database Architecture & Isolation**: Supports local SQLite and production-grade PostgreSQL via `DATABASE_URL` with fail-closed isolation (`DatabaseIsolationError`) in hosted mode, eliminating per-session split-brain databases.
 6. **Independent Ingestion Worker Daemon**: Standalone background scheduler (`python run.py worker`) fetching from authorized upstream providers (abuse.ch ThreatFox, URLhaus) with checkpointing and backoff.
 7. **Cryptographic OIDC Authentication**: Standard-compliant OpenID Connect Bearer token verification (PyJWT validating `iss`, `sub`, `aud`, `exp`, and JWKS) protecting private analyst workspaces while keeping public browsing unencumbered.
@@ -34,31 +30,8 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 
 ---
 
-## Platform Visuals & Workbench Views (M11 Verified)
-
-The current M11 release contains six public explorer pages. Screenshots below document the live-feed-backed product views and the separate, read-only OTX enrichment workflow.
-
-### 1. Public Home & Feed Health
-![IntelGraph Home](screenshots/m11/01_home_public.png)
-
-### 2. Sources & Feeds
-![Sources and Feeds](screenshots/m11/02_sources_feeds_public.png)
-
-### 3. Threat Intelligence Synthesis
-![Threat Intelligence](screenshots/m11/03_threat_intel_public.png)
-
-### 4. Indexed Relationship Explorer
-![Relationship Explorer](screenshots/m11/05_relationship_explorer_indexed.png)
-
-### 5. Threat Lookup & OTX Community Enrichment
-- Exact IOC lookup: `screenshots/m11/06_threat_lookup_mhsohan.png`
-- OTX pulse details: `screenshots/m11/07_threat_lookup_pulse_expanded.png`
-- Session-scoped pulse graph: `screenshots/m11/08_otx_pulse_graph_rendered.png`
-
-### 6. STIX 2.1 Export
-![STIX Export](screenshots/m11/04_stix_export_public.png)
-
 ## Architecture Overview
+
 
 ```text
 IntelGraph/
@@ -84,14 +57,8 @@ IntelGraph/
 │   ├── samples/              # Realistic synthetic datasets (RFC documentation IPs/domains)
 │   └── exports/              # STIX 2.1 exported JSON bundles
 │
-├── tests/                    # Unit, integration, and security regression tests
-│   ├── unit/                 # Unit tests per subsystem
-│   ├── integration/          # End-to-end investigation workflow tests
-│   └── conftest.py           # Test fixtures
 │
 ├── docs/                     # Full technical & user documentation
-├── screenshots/              # High-resolution platform captures
-├── scripts/                  # Automated headless screenshot capture
 ├── DESIGN.md                 # Design system & intelligence workbench specification
 ├── run.py                    # Unified CLI entrypoint
 └── pyproject.toml            # Project packaging specification
@@ -132,20 +99,6 @@ Open your browser at `http://localhost:8504`.
 python run.py worker --interval 60
 ```
 
-### 5. Local Isolated Manual QA Environment
-```bash
-# 1. Seed deterministic QA fixtures (harmless RFC documentation indicators)
-python scripts/seed_manual_qa.py
-
-# 2. Start dashboard in local QA mode
-# PowerShell:
-$env:INTELGRAPH_ENV="qa"
-python run.py dashboard --port 8504
-
-# 3. Safely reset and delete the isolated QA database when done
-python scripts/reset_manual_qa.py
-```
-
 ---
 
 ## Automated Testing & Verification
@@ -164,29 +117,18 @@ ruff format --check .
 mypy intelgraph
 ```
 
-For manual browser acceptance, launch the dashboard at `http://localhost:8504` and verify the six public pages against the current M11 screenshots and release checklist.
 
 ---
 
-## Documentation Index
+## Documentation
 
-- [Design System Specification (DESIGN.md)](DESIGN.md)
-- [M10.2 Final Acceptance Report](docs/M10_2_FINAL_ACCEPTANCE_REPORT.md)
-- [Manual QA Testing Guide](docs/MANUAL_QA_GUIDE.md)
-- [Manual QA Expected Results Specification](docs/MANUAL_QA_EXPECTED_RESULTS.md)
 - [Security Architecture & Threat Model](docs/SECURITY_MODEL.md)
-- [Deployment & Operational Runbook](docs/DEPLOYMENT.md)
+- [Deployment & Operations](docs/DEPLOYMENT.md)
 - [Data Source & Provenance Policy](docs/DATA_SOURCE_POLICY.md)
-- [Daily Operations Guide](docs/OPERATIONS.md)
 - [Architecture Specification](docs/ARCHITECTURE.md)
-- [Architecture Decision Records (ADRs)](docs/ARCHITECTURE_DECISIONS.md)
 - [Confidence Scoring Model](docs/SCORING_MODEL.md)
 - [STIX 2.1 Export & Validation](docs/STIX_EXPORT.md)
-- [Portfolio Hosting & Production Deployment](docs/PORTFOLIO_HOSTING.md)
-- [M11 Database Count Reconciliation](docs/M11_COUNT_RECONCILIATION_REPORT.md)
-- [M11 Final GitHub Synchronization Report](docs/M11_FINAL_GITHUB_SYNC_REPORT.md)
-- [M12 Full Project Audit & Verification Report](docs/M12_FULL_PROJECT_AUDIT_REPORT.md)
-- [Known Limitations & Roadmap](docs/KNOWN_LIMITATIONS.md)
+- [Known Limitations](docs/KNOWN_LIMITATIONS.md)
 
 ---
 
