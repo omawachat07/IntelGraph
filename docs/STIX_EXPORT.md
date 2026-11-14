@@ -16,6 +16,7 @@ IntelGraph indicators are mapped into standard STIX 2.1 Domain Objects (SDOs) us
 | **MD5** | `[file:hashes.'MD5' = '44d88612fea8a8f36de82e1278abb02f']` | `indicator` |
 | **SHA-1** | `[file:hashes.'SHA-1' = '3395856ce81f2b7382dee72602f798b642f14140']` | `indicator` |
 | **SHA-256** | `[file:hashes.'SHA-256' = '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f']` | `indicator` |
+| **URL** | `[url:value = 'https://example.invalid/path']` | `indicator` |
 
 ---
 
@@ -28,24 +29,36 @@ Each generated `indicator` object preserves:
 - `pattern_type`: Set to `"stix"`.
 - `pattern_version`: Set to `"2.1"`.
 - `valid_from`: UTC timestamp matching the indicator's `first_seen`. If `first_seen` is undated, set to record ingestion creation time with explicit documentation in `description`.
-- `confidence`: Heuristic score integer ($0 - 100$). The description explicitly documents: *"Confidence derived from IntelGraph heuristic assessment; represents evidence consistency and corroboration, not verified adversary attribution."*
+- `confidence`: Populated only when an analyst or creator explicitly asserted a confidence value; IntelGraph's calculated evidence score is not silently mapped to the standard STIX confidence field.
+- `x_intelgraph_evidence_score`: Dynamic evidence corroboration score (0–100), distinct from probability of maliciousness or compromise.
+- `x_intelgraph_rating_tier` and `x_intelgraph_observation_count`: Preserve the platform's evidence rating tier and observation count.
+- `x_intelgraph_synthetic`: Explicitly identifies synthetic records; synthetic records are excluded from public exports.
 - `labels`: Merged classification tags (e.g., `["c2", "rfc2606"]`).
 - `external_references`: Links back to reporting tickets, CVEs, or advisories.
 - `created_by_ref`: References the STIX `identity` object representing the reporting sensor (`system`) or organization (`organization`).
 
 ---
 
-## 3. STIX Relationship Representation
+## 3. Export Scope & Relationship Inclusion
+
+- Public exports load the complete currently eligible public indicator corpus using the database's scoped count rather than a fixed 1,000-indicator UI limit.
+- Authenticated exports use the same count-and-list scope for the current user plus public records.
+- When an indicator type filter is selected, a relationship is included only when both endpoint indicators are present in the selected export set. The displayed relationship scope uses this same rule, so it matches the relationships eligible for serialization.
+- Public exports exclude private, synthetic, revoked, and ineligible records through the database's public-corpus query path.
+- AlienVault OTX enrichment is session-scoped, read-only context. OTX pulse content is not added to the public database or exported into STIX bundles.
+
+## 4. STIX Relationship Representation
 
 Explicit relationships in the IntelGraph intelligence graph are exported as `relationship` SDOs:
 - `source_ref`: Resolves to the source `indicator--<uuid>`.
 - `target_ref`: Resolves to the target `indicator--<uuid>`.
-- `relationship_type`: Mapped to standard STIX vocabularies (`resolves-to`, `drops`, `communicates-with`, `related-to`, `corroborates`).
-- `description`: Contains the explicit forensic evidence string justifying the link.
+- `relationship_type`: Mapped to STIX relationship vocabulary (`resolves-to`, `drops`, `communicates-with`, `related-to`, `corroborates`).
+- `description`: Preserves the available relationship evidence and its limitations.
+- URLhaus `URL-uses-hostname` links are mapped to `related-to` with `x_intelgraph_association_class=DERIVED_METADATA`; their description explains that hostname extraction from a URL string does not prove DNS resolution or hosting.
 
 ---
 
-## 4. Security & Export Safeguards
+## 5. Security & Export Safeguards
 
 1. **Directory Traversal Protection**: Export filenames are strictly sanitized (`Path(name).name`, alphanumeric regex) and verified to resolve exclusively within the configured `data/exports/` directory.
 2. **Automated Re-Parse Validation**:
