@@ -4,6 +4,7 @@ Orchestrates dark graphite design system styling, brand logo identity, public th
 and authenticated analyst workspace separation.
 """
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -76,23 +77,104 @@ if "is_authenticated" not in st.session_state:
     st.session_state["is_authenticated"] = False
 if "authenticated_user" not in st.session_state:
     st.session_state["authenticated_user"] = None
+if "auth_session" not in st.session_state:
+    st.session_state["auth_session"] = None
 
-# Check for incoming OIDC Bearer token via query parameter (e.g. from IdP redirect)
-query_token = st.query_params.get("token")
-if config.auth_enabled and query_token:
-    from intelgraph.auth.oidc import validate_bearer_token
+# Enforce active session expiration
+if config.auth_enabled and st.session_state.get("is_authenticated"):
+    from intelgraph.auth.oidc import is_session_valid
 
-    claims = validate_bearer_token(query_token)
-    if claims and "sub" in claims:
-        st.session_state["is_authenticated"] = True
-        st.session_state["authenticated_user"] = (
-            claims.get("preferred_username") or claims.get("email") or claims["sub"]
-        )
+    if not is_session_valid(st.session_state.get("auth_session")):
+        st.session_state["is_authenticated"] = False
+        st.session_state["authenticated_user"] = None
+        st.session_state["auth_session"] = None
+        st.session_state["auth_error"] = "Analyst session has expired. Please sign in again."
+        st.rerun()
+
+# Handle incoming OIDC callbacks and tokens
+if config.auth_enabled:
+    from intelgraph.auth.oidc import (
+        OIDCAuthenticationError,
+        create_authenticated_session,
+        exchange_code_for_tokens,
+        validate_bearer_token,
+        validate_id_token,
+    )
+
+    # 1. Identity Provider Error callback
+    if "error" in st.query_params:
+        err = st.query_params.get("error")
+        err_desc = st.query_params.get("error_description", err)
+        st.session_state["auth_error"] = f"IdP Authentication Error: {err_desc}"
         st.query_params.clear()
         st.rerun()
-    else:
-        st.session_state["auth_error"] = "Invalid, expired, or untrusted OIDC token."
-        st.query_params.clear()
+
+    # 2. Authorization Code callback (OIDC Authorization Code Flow with PKCE)
+    elif "code" in st.query_params:
+        callback_code = st.query_params.get("code")
+        callback_state = st.query_params.get("state")
+        expected_state = st.session_state.get("oidc_state")
+        expected_nonce = st.session_state.get("oidc_nonce")
+        code_verifier = st.session_state.get("oidc_code_verifier")
+
+        # Strictly validate state to prevent CSRF attacks
+        if not expected_state or callback_state != expected_state:
+            st.session_state["auth_error"] = "Invalid OIDC state parameter (CSRF validation failed)."
+            st.query_params.clear()
+            st.rerun()
+        else:
+            try:
+                redirect_uri = config.oidc_redirect_uri or f"http://localhost:{config.server_port}/"
+                token_resp = exchange_code_for_tokens(
+                    code=callback_code,
+                    code_verifier=code_verifier,
+                    redirect_uri=redirect_uri,
+                )
+                id_token = token_resp.get("id_token")
+                if not id_token:
+                    raise OIDCAuthenticationError("Token response missing required id_token.")
+
+                claims = validate_id_token(id_token, expected_nonce=expected_nonce)
+                if not claims:
+                    raise OIDCAuthenticationError("ID token cryptographic, claim, or nonce verification failed.")
+
+                session = create_authenticated_session(
+                    claims=claims,
+                    id_token=id_token,
+                    max_age_seconds=config.oidc_session_max_age_seconds,
+                )
+                st.session_state["is_authenticated"] = True
+                st.session_state["authenticated_user"] = session["username"]
+                st.session_state["auth_session"] = session
+                st.session_state.pop("oidc_state", None)
+                st.session_state.pop("oidc_nonce", None)
+                st.session_state.pop("oidc_code_verifier", None)
+                st.query_params.clear()
+                st.rerun()
+            except Exception as e:
+                st.session_state["auth_error"] = f"OIDC Authentication failed: {e}"
+                st.query_params.clear()
+                st.rerun()
+
+    # 3. Direct Bearer token query parameter
+    elif "token" in st.query_params:
+        query_token = st.query_params.get("token")
+        claims = validate_bearer_token(query_token)
+        if claims and "sub" in claims:
+            session = create_authenticated_session(
+                claims=claims,
+                id_token=query_token,
+                max_age_seconds=config.oidc_session_max_age_seconds,
+            )
+            st.session_state["is_authenticated"] = True
+            st.session_state["authenticated_user"] = session["username"]
+            st.session_state["auth_session"] = session
+            st.query_params.clear()
+            st.rerun()
+        else:
+            st.session_state["auth_error"] = "Invalid, expired, or untrusted OIDC token."
+            st.query_params.clear()
+            st.rerun()
 
 # Sidebar Navigation with Genuine Brand Logo
 with st.sidebar:
@@ -207,29 +289,56 @@ with st.sidebar:
             if st.session_state.get("auth_error"):
                 st.error(st.session_state.pop("auth_error"))
 
-            if config.oidc_issuer:
-                auth_url = f"{config.oidc_issuer.rstrip('/')}/authorize?client_id={config.oidc_client_id or ''}&response_type=token"
+            from intelgraph.auth.oidc import (
+                build_authorization_url,
+                generate_nonce,
+                generate_pkce_pair,
+                generate_state,
+            )
+
+            # Prepare state, nonce, and PKCE parameters for authorization flow
+            if "oidc_state" not in st.session_state:
+                st.session_state["oidc_state"] = generate_state()
+                st.session_state["oidc_nonce"] = generate_nonce()
+                verifier, challenge = generate_pkce_pair()
+                st.session_state["oidc_code_verifier"] = verifier
+                st.session_state["oidc_code_challenge"] = challenge
+
+            redirect_uri = config.oidc_redirect_uri or f"http://localhost:{config.server_port}/"
+            try:
+                auth_url = build_authorization_url(
+                    state=st.session_state["oidc_state"],
+                    nonce=st.session_state["oidc_nonce"],
+                    code_challenge=st.session_state.get("oidc_code_challenge"),
+                    redirect_uri=redirect_uri,
+                )
                 st.markdown(
                     f"""
-                    <a href="{auth_url}" target="_blank" style="display: block; text-align: center; background-color: #1E2230; border: 1px solid #252B3D; color: #00E5A3; padding: 6px 12px; border-radius: 4px; font-size: 0.82rem; text-decoration: none; margin: 8px 0;">
+                    <a href="{auth_url}" target="_self" style="display: block; text-align: center; background-color: #1E2230; border: 1px solid #252B3D; color: #00E5A3; padding: 6px 12px; border-radius: 4px; font-size: 0.82rem; text-decoration: none; margin: 8px 0; font-weight: 500;">
                         Sign In via IdP SSO &rarr;
                     </a>
                     """,
                     unsafe_allow_html=True,
                 )
+            except Exception as e:
+                st.warning(f"OIDC SSO not configured: {e}")
 
             with st.expander("Analyst Bearer Token", expanded=False):
                 token_input = st.text_input("Paste JWT Token", type="password", key="sidebar_token_input")
                 if st.button("Validate Token", use_container_width=True, key="sidebar_validate_btn"):
                     if token_input.strip():
-                        from intelgraph.auth.oidc import validate_bearer_token
+                        from intelgraph.auth.oidc import create_authenticated_session, validate_bearer_token
 
                         claims = validate_bearer_token(token_input.strip())
                         if claims and "sub" in claims:
-                            st.session_state["is_authenticated"] = True
-                            st.session_state["authenticated_user"] = (
-                                claims.get("preferred_username") or claims.get("email") or claims["sub"]
+                            session = create_authenticated_session(
+                                claims=claims,
+                                id_token=token_input.strip(),
+                                max_age_seconds=config.oidc_session_max_age_seconds,
                             )
+                            st.session_state["is_authenticated"] = True
+                            st.session_state["authenticated_user"] = session["username"]
+                            st.session_state["auth_session"] = session
                             st.rerun()
                         else:
                             st.error("Token verification failed (signature or claims invalid).")
@@ -237,19 +346,33 @@ with st.sidebar:
                         st.warning("Please enter a JWT token.")
         else:
             username = st.session_state["authenticated_user"] or "Analyst"
+            session = st.session_state.get("auth_session") or {}
+            expires_at = session.get("expires_at")
+            expires_str = ""
+            if expires_at:
+                exp_dt = datetime.fromtimestamp(expires_at, tz=timezone.utc).strftime("%H:%M:%S UTC")
+                expires_str = f"<br><span style='font-size: 0.68rem; color: #656D84;'>Expires: {exp_dt}</span>"
+
             st.markdown(
                 f"""
                 <div style="font-size: 0.78rem; color: #9BA3B8;">
-                    <strong>Signed In:</strong> <span style="color: #38BDF8;">{username}</span><br>
+                    <strong>Signed In:</strong> <span style="color: #38BDF8;">{username}</span>{expires_str}<br>
                     <span style="font-size: 0.72rem; color: #656D84;">Private workspace active.</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
             if st.button("Sign Out", use_container_width=True, key="sidebar_signout_btn"):
+                from intelgraph.auth.oidc import build_end_session_url
+
+                id_token = session.get("id_token")
+                logout_url = build_end_session_url(id_token=id_token)
                 st.session_state["is_authenticated"] = False
                 st.session_state["authenticated_user"] = None
+                st.session_state["auth_session"] = None
                 st.session_state["nav_page"] = "Home"
+                if logout_url:
+                    st.markdown(f"<meta http-equiv='refresh' content='0; url={logout_url}'>", unsafe_allow_html=True)
                 st.rerun()
 
 # Conspicuous Local QA Environment Banner (Zero Database Implementation Disclosures)

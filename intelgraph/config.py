@@ -55,8 +55,15 @@ class IntelGraphConfig(BaseSettings):
     auth_enabled: bool = Field(default=False, description="Enable genuine OIDC authentication")
     oidc_issuer: str | None = Field(default=None)
     oidc_client_id: str | None = Field(default=None)
+    oidc_client_secret: str | None = Field(default=None)
+    oidc_redirect_uri: str | None = Field(default=None)
+    oidc_authorization_endpoint: str | None = Field(default=None)
+    oidc_token_endpoint: str | None = Field(default=None)
+    oidc_userinfo_endpoint: str | None = Field(default=None)
+    oidc_end_session_endpoint: str | None = Field(default=None)
     oidc_jwks_uri: str | None = Field(default=None)
     oidc_audience: str | None = Field(default=None)
+    oidc_session_max_age_seconds: int = Field(default=3600, ge=60)
 
     # AlienVault OTX Enrichment Configuration
     otx_api_key: str | None = Field(default=None)
@@ -114,6 +121,18 @@ class IntelGraphConfig(BaseSettings):
                 "QA environment mode ('INTELGRAPH_ENV=qa') is strictly prohibited in hosted deployments "
                 "('INTELGRAPH_APP_MODE=hosted'). Refusing startup."
             )
+
+        # Derive OIDC endpoints if issuer is provided
+        if self.oidc_issuer:
+            clean_issuer = self.oidc_issuer.rstrip("/")
+            if not self.oidc_authorization_endpoint:
+                self.oidc_authorization_endpoint = f"{clean_issuer}/authorize"
+            if not self.oidc_token_endpoint:
+                self.oidc_token_endpoint = f"{clean_issuer}/oauth/token"
+            if not self.oidc_jwks_uri:
+                self.oidc_jwks_uri = f"{clean_issuer}/.well-known/jwks.json"
+            if not self.oidc_end_session_endpoint:
+                self.oidc_end_session_endpoint = f"{clean_issuer}/protocol/openid-connect/logout"
 
         # Configurable CORS allowlist parsing
         env_cors = os.environ.get("INTELGRAPH_CORS_ORIGINS") or os.environ.get("CORS_ORIGINS")

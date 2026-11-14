@@ -77,7 +77,8 @@ class STIXValidator:
 
         # Empty STIX bundles are valid when the required envelope is present.
         # Some stix2 releases raise max() on an empty objects array during parsing.
-        if data.get("type") == "bundle" and data.get("spec_version") == "2.1" and data.get("objects") == []:
+        # In STIX 2.1, bundles omit top-level spec_version while objects carry it.
+        if data.get("type") == "bundle" and data.get("spec_version") in ("2.1", None) and data.get("objects") == []:
             return STIXValidationReport(
                 is_valid=True,
                 stix_version="2.1",
