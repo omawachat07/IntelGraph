@@ -28,7 +28,7 @@ Engineered with a human-crafted **dark graphite & deep charcoal aesthetic**: `#0
 8. **Evidence-Backed Relationship Graph**: NetworkX graph engine categorizing relationships into Direct Evidence (`#00E5A3`), Corroborated (`#38BDF8`), Analytical Hypothesis (`#E5A83B`), and Legacy Unverified (`#656D84`), with XSS-safe tooltips, PyVis canvas height 680px, and structural path analysis.
 9. **Transparent Confidence Scoring**: Explainable 0–100 heuristic scoring based on source reliability (35%), multi-source corroboration (25%), observation recency (25%), and evidence completeness (15%), with explicit Grade F unrated state handling.
 10. **Indicator Aging Engine**: Automated lifecycle classification into `Active`, `Aging`, and `Stale` states based on configurable temporal thresholds without destructive deletion.
-11. **STIX 2.1 Standards-Compliant Export**: Serializes indicators, observables, and relationships into OASIS STIX 2.1 bundles with directory traversal protection and bidirectional re-parse validation.
+11. **STIX 2.1 Standards-Compliant Export**: Exports the complete eligible corpus without a fixed 1,000-indicator cap; includes only relationships whose two endpoints are in the selected export scope, with matching UI counts, directory traversal protection, and bidirectional re-parse validation.
 12. **OTX Community Pulse Enrichment**: Analyst-initiated, read-only, session-scoped pulse lookup with exact-observable matching and a pulse-centered context graph. OTX enrichment is not ingested into the public corpus and is excluded from STIX exports.
 13. **Intelligence Research Design System**: Built on human-centered CTI principles documented in `DESIGN.md`, supporting Desktop (1440×900), Tablet (768×1024), and Mobile (390×844) viewports.
 
@@ -160,11 +160,11 @@ pytest
 ruff check .
 ruff format --check .
 
-# Verify static typing
+# Verify static typing (when mypy is installed)
 mypy intelgraph
+```
 
 For manual browser acceptance, launch the dashboard at `http://localhost:8504` and verify the six public pages against the current M11 screenshots and release checklist.
-```
 
 ---
 
