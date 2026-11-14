@@ -70,6 +70,7 @@ services:
       - INTELGRAPH_ENV=production
       - INTELGRAPH_APP_MODE=hosted
       - INTELGRAPH_DATABASE_URL=postgresql://${POSTGRES_USER:-intelgraph_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}@postgres:5432/${POSTGRES_DB:-intelgraph_db}
+      - INTELGRAPH_CORS_ALLOWED_ORIGINS=${INTELGRAPH_CORS_ALLOWED_ORIGINS:-}
     depends_on:
       postgres:
         condition: service_healthy
