@@ -638,10 +638,78 @@ def test_sources_feeds_never_reports_available_for_zero_records():
     s3, _, _ = get_public_provider_status("success", 0, datetime.now(timezone.utc))
     assert s3 == "Synced (0 Public Records)"
 
+    # Failed with 403 Forbidden
+    s_403, b_403, _ = get_public_provider_status(
+        "failed", 0, None, api_reachable=True, auth_successful=False, error_message="HTTP 403 Forbidden"
+    )
+    assert s_403 == "Access Forbidden (HTTP 403)"
+    assert b_403 == "ig-badge-stale"
+
     # >0 records reports Active & Populated
     s4, b4, _ = get_public_provider_status("success", 42, datetime.now(timezone.utc))
     assert s4 == "Active & Populated"
     assert b4 == "ig-badge-active"
+
+
+def test_config_credential_sanitization_strips_placeholder_prefix():
+    """Config credential sanitizer strips accidental placeholder assignments and quotes."""
+    test_cfg = IntelGraphConfig(abusech_api_key="YOUR_ABUSECH_KEY=abc123def456")
+    clean = test_cfg._sanitize_credential(test_cfg.abusech_api_key)
+    assert clean == "abc123def456"
+
+    # Quotes stripping
+    clean_q = test_cfg._sanitize_credential('"some_key_here"')
+    assert clean_q == "some_key_here"
+
+    # None on bare placeholder
+    assert test_cfg._sanitize_credential("YOUR_KEY_HERE") is None
+    assert test_cfg._sanitize_credential("") is None
+
+
+def test_count_indicators_by_provider_isolation(tmp_path: Path):
+    """Database count_indicators_by_provider queries only genuine public records for the provider."""
+    db_file = tmp_path / "test_provider_count.db"
+    db = DatabaseManager(db_path=db_file)
+
+    obs = Observation(
+        source_name="abuse.ch ThreatFox",
+        source_ref="TF-1",
+        is_synthetic=False,
+        is_public=True,
+        provider_id="threatfox",
+    )
+    rec1 = IndicatorRecord(
+        raw_value="198.51.200.11",
+        normalized_value="198.51.200.11",
+        type=IOCType.IPV4,
+        is_synthetic=False,
+        is_public=True,
+        provider_id="threatfox",
+        observations=[obs],
+    )
+    rec2 = IndicatorRecord(
+        raw_value="198.51.200.22",
+        normalized_value="198.51.200.22",
+        type=IOCType.IPV4,
+        is_synthetic=False,
+        is_public=True,
+        provider_id="urlhaus",
+        observations=[],
+    )
+    rec3_synth = IndicatorRecord(
+        raw_value="198.51.200.33",
+        normalized_value="198.51.200.33",
+        type=IOCType.IPV4,
+        is_synthetic=True,
+        is_public=False,
+        provider_id="threatfox",
+        observations=[],
+    )
+    db.save_indicators_batch([rec1, rec2, rec3_synth])
+
+    assert db.count_indicators_by_provider("threatfox", public_only=True) == 1
+    assert db.count_indicators_by_provider("urlhaus", public_only=True) == 1
+    assert db.count_indicators_by_provider("nonexistent", public_only=True) == 0
 
 
 # ===========================================================================

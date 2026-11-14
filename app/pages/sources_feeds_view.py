@@ -60,17 +60,17 @@ def get_public_provider_status(
         elif s in ("failed", "error"):
             if not err:
                 return "No data received yet", "ig-badge-stale", "No verified public records received yet."
-            elif "401" in err or "key required" in err or "unauthorized" in err:
-                return (
-                    "Auth Key Required (HTTP 401)",
-                    "ig-badge-stale",
-                    "Authentication key required. Register free at auth.abuse.ch.",
-                )
             elif "403" in err or "forbidden" in err:
                 return (
                     "Access Forbidden (HTTP 403)",
                     "ig-badge-stale",
                     "Upstream access forbidden. Verify account permissions at auth.abuse.ch.",
+                )
+            elif "401" in err or "key required" in err or "unauthorized" in err:
+                return (
+                    "Auth Key Required (HTTP 401)",
+                    "ig-badge-stale",
+                    "Authentication key required. Register free at auth.abuse.ch.",
                 )
             elif "429" in err or "rate limit" in err:
                 return "Rate Limited (HTTP 429)", "ig-badge-aging", "Upstream API rate limit reached. Backing off."
@@ -148,7 +148,7 @@ def render_provider_card(prov: Any) -> None:
             unsafe_allow_html=True,
         )
 
-        p1, p2, p3 = st.columns(3)
+        p1, p2, p3, p4 = st.columns(4)
         with p1:
             st.markdown(f"**Availability Status:** {status_text}")
             st.caption(status_note)
@@ -156,8 +156,11 @@ def render_provider_card(prov: Any) -> None:
             st.markdown(f"**Last Data Ingest:** {sync_display}")
             st.caption("Latest verified upstream ingest")
         with p3:
-            st.markdown(f"**Indexed Observables:** {prov.active_indicators_count:,}")
-            st.caption("Verified public records")
+            st.markdown(f"**Indexed in Database:** {prov.active_indicators_count:,}")
+            st.caption("Verified public records in DB")
+        with p4:
+            st.markdown(f"**Historical Telemetry:** {getattr(prov, 'historical_ingested_count', 0):,}")
+            st.caption("Cumulative sync counter")
 
         # Telemetry detail row if sync has been attempted
         has_telemetry = (
@@ -191,11 +194,11 @@ def render_provider_card(prov: Any) -> None:
             elif getattr(prov, "auth_successful", False):
                 auth_str = "Authenticated"
                 auth_color = "#00E5A3"
-            elif "401" in p_err or "key required" in p_err or "unauthorized" in p_err:
-                auth_str = "Key Required (401)"
-                auth_color = "#EF4444"
             elif "403" in p_err or "forbidden" in p_err:
                 auth_str = "Forbidden (403)"
+                auth_color = "#EF4444"
+            elif "401" in p_err or "key required" in p_err or "unauthorized" in p_err:
+                auth_str = "Key Required (401)"
                 auth_color = "#EF4444"
             elif "429" in p_err or "rate limit" in p_err:
                 auth_str = "Rate Limited (429)"
@@ -292,12 +295,31 @@ def render_sources_feeds_page():
             badge_class="ig-badge-domain",
         )
     with c2:
+        if authenticated_count > 0:
+            auth_badge_text = "Auth Verified"
+            auth_badge_cls = "ig-badge-active"
+        elif any(
+            "403" in (p.error_message or "").lower() or "forbidden" in (p.error_message or "").lower()
+            for p in providers
+        ):
+            auth_badge_text = "Access Forbidden (403)"
+            auth_badge_cls = "ig-badge-stale"
+        elif any(
+            "401" in (p.error_message or "").lower() or "unauthorized" in (p.error_message or "").lower()
+            for p in providers
+        ):
+            auth_badge_text = "Key Required (401)"
+            auth_badge_cls = "ig-badge-stale"
+        else:
+            auth_badge_text = "Auth Required"
+            auth_badge_cls = "ig-badge-stale"
+
         render_metric_card(
             title="API & Auth Reachability",
             value=f"{authenticated_count} / {cataloged_count}",
             subtitle=f"{reachable_count} of {cataloged_count} endpoints reachable",
-            badge_text="Auth Verified" if authenticated_count > 0 else "Auth Required",
-            badge_class="ig-badge-active" if authenticated_count > 0 else "ig-badge-stale",
+            badge_text=auth_badge_text,
+            badge_class=auth_badge_cls,
         )
     with c3:
         render_metric_card(
@@ -375,8 +397,10 @@ def render_sources_feeds_page():
                     else:
                         st.info("ThreatFox: Synchronization successful (0 new records received).")
                 st.rerun()
-            if "401" in tf_error.lower() or "key required" in tf_error.lower():
-                st.caption("⚠ API key required — register free at auth.abuse.ch")
+            if "403" in tf_error.lower() or "forbidden" in tf_error.lower():
+                st.caption("⚠ Access forbidden (HTTP 403) — verify permissions at auth.abuse.ch")
+            elif "401" in tf_error.lower() or "key required" in tf_error.lower() or "unauthorized" in tf_error.lower():
+                st.caption("⚠ API key required (HTTP 401) — register free at auth.abuse.ch")
             elif tf_error:
                 st.caption(f"⚠ Latest sync notice: {tf_error[:65]}...")
 
@@ -401,8 +425,10 @@ def render_sources_feeds_page():
                     else:
                         st.info("URLhaus: Synchronization successful (0 new records received).")
                 st.rerun()
-            if "401" in uh_error.lower() or "key required" in uh_error.lower():
-                st.caption("⚠ API key required — register free at auth.abuse.ch")
+            if "403" in uh_error.lower() or "forbidden" in uh_error.lower():
+                st.caption("⚠ Access forbidden (HTTP 403) — verify permissions at auth.abuse.ch")
+            elif "401" in uh_error.lower() or "key required" in uh_error.lower() or "unauthorized" in uh_error.lower():
+                st.caption("⚠ API key required (HTTP 401) — register free at auth.abuse.ch")
             elif uh_error:
                 st.caption(f"⚠ Latest sync notice: {uh_error[:65]}...")
 

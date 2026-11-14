@@ -775,6 +775,24 @@ class DatabaseManager:
                 return 0
             return row[0]
 
+    def count_indicators_by_provider(
+        self,
+        provider_id: str,
+        public_only: bool = True,
+    ) -> int:
+        """Count indicators currently in database attributed to a specific provider."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            query = "SELECT COUNT(*) FROM indicators WHERE provider_id = ?"
+            params: list[Any] = [provider_id]
+            if not self.is_qa and public_only:
+                query += " AND is_synthetic = 0"
+            if public_only:
+                query += " AND is_public = 1 AND (revocation_status = 'active' OR revocation_status IS NULL)"
+            cursor.execute(query, params)
+            row = cursor.fetchone()
+            return row[0] if row else 0
+
     def delete_indicator(self, indicator_id: str, owner_id: str | None = None) -> bool:
         """Delete an indicator and cascade its observations and relationships (enforces ownership if specified)."""
         with self.get_connection() as conn:

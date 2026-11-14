@@ -34,7 +34,8 @@ class ProviderMetadata(BaseModel):
     revocation_support: bool = True
     last_successful_sync: datetime | None = None
     next_scheduled_sync: datetime | None = None
-    active_indicators_count: int = 0
+    active_indicators_count: int = 0  # Indicators currently active/indexed in the database
+    historical_ingested_count: int = 0  # Historical cumulative ingestion counter from feed telemetry
     sync_status: str = "never_run"  # 'never_run', 'success', 'failed', 'running'
     error_message: str | None = None
     api_reachable: bool = False
@@ -152,11 +153,13 @@ class ProviderRegistry:
         result: list[ProviderMetadata] = []
         for pid, prov in self._providers.items():
             copy_prov = prov.model_copy()
+            # Query actual currently indexed public indicators in database
+            copy_prov.active_indicators_count = active_db.count_indicators_by_provider(pid, public_only=True)
             if pid in sync_records:
                 sr = sync_records[pid]
                 copy_prov.sync_status = sr.get("last_sync_status", "never_run")
                 copy_prov.error_message = sr.get("last_error_message")
-                copy_prov.active_indicators_count = sr.get("total_indicators_ingested", 0)
+                copy_prov.historical_ingested_count = sr.get("total_indicators_ingested", 0)
                 copy_prov.api_reachable = bool(sr.get("api_reachable", 0))
                 copy_prov.auth_successful = bool(sr.get("auth_successful", 0))
                 copy_prov.records_received = sr.get("records_received", 0)

@@ -82,6 +82,17 @@ class IntelGraphConfig(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="INTELGRAPH_", env_file=".env", extra="ignore")
 
+    def _sanitize_credential(self, val: str | None) -> str | None:
+        """Sanitize an API credential by stripping whitespace, quotes, and accidental placeholder prefixes."""
+        if not val:
+            return None
+        cleaned = val.strip().strip("'\"")
+        if "=" in cleaned:
+            cleaned = cleaned.split("=")[-1].strip().strip("'\"")
+        if not cleaned or cleaned.lower().startswith("your_"):
+            return None
+        return cleaned
+
     def model_post_init(self, __context: Any) -> None:
         import os
 
@@ -100,7 +111,7 @@ class IntelGraphConfig(BaseSettings):
         if not self.otx_api_key and os.environ.get("OTX_API_KEY"):
             self.otx_api_key = os.environ.get("OTX_API_KEY")
         if self.otx_api_key:
-            self.otx_api_key = self.otx_api_key.strip() or None
+            self.otx_api_key = self._sanitize_credential(self.otx_api_key)
 
     def _resolve_abusech_credentials(self) -> None:
         import os
@@ -118,7 +129,7 @@ class IntelGraphConfig(BaseSettings):
             for alias in abuse_aliases:
                 val = os.environ.get(alias)
                 if val and val.strip():
-                    self.abusech_api_key = val.strip()
+                    self.abusech_api_key = self._sanitize_credential(val)
                     break
 
         if not self.threatfox_api_key and os.environ.get("THREATFOX_API_KEY"):
@@ -126,23 +137,20 @@ class IntelGraphConfig(BaseSettings):
         if not self.urlhaus_api_key and os.environ.get("URLHAUS_API_KEY"):
             self.urlhaus_api_key = os.environ.get("URLHAUS_API_KEY")
 
-        # Clean empty strings
-        if self.threatfox_api_key:
-            self.threatfox_api_key = self.threatfox_api_key.strip() or None
-        if self.urlhaus_api_key:
-            self.urlhaus_api_key = self.urlhaus_api_key.strip() or None
-        if self.abusech_api_key:
-            self.abusech_api_key = self.abusech_api_key.strip() or None
+        # Clean credentials
+        self.threatfox_api_key = self._sanitize_credential(self.threatfox_api_key)
+        self.urlhaus_api_key = self._sanitize_credential(self.urlhaus_api_key)
+        self.abusech_api_key = self._sanitize_credential(self.abusech_api_key)
 
     def get_threatfox_api_key(self) -> str | None:
         """Resolve effective ThreatFox API key, falling back to shared abuse.ch credential."""
         key = self.threatfox_api_key or self.abusech_api_key or self.urlhaus_api_key
-        return key.strip() if key and key.strip() else None
+        return self._sanitize_credential(key)
 
     def get_urlhaus_api_key(self) -> str | None:
         """Resolve effective URLhaus API key, falling back to shared abuse.ch credential."""
         key = self.urlhaus_api_key or self.abusech_api_key or self.threatfox_api_key
-        return key.strip() if key and key.strip() else None
+        return self._sanitize_credential(key)
 
     def has_abusech_auth(self, provider_id: str | None = None) -> bool:
         """Check whether valid abuse.ch authentication is configured."""
@@ -169,7 +177,7 @@ class IntelGraphConfig(BaseSettings):
         self.otx_api_key = os.environ.get("INTELGRAPH_OTX_API_KEY") or os.environ.get("OTX_API_KEY")
         self._resolve_abusech_credentials()
         if self.otx_api_key:
-            self.otx_api_key = self.otx_api_key.strip() or None
+            self.otx_api_key = self._sanitize_credential(self.otx_api_key)
 
     def ensure_directories(self) -> None:
         """Ensure necessary runtime directories exist."""
