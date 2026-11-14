@@ -175,5 +175,5 @@ def test_sources_feeds_honest_presentation():
     from datetime import datetime, timezone
 
     status_text, badge_cls, note = get_public_provider_status("success", 150, datetime.now(timezone.utc))
-    assert status_text == "Available"
+    assert status_text in ("Available", "Active & Populated")
     assert badge_cls == "ig-badge-active"

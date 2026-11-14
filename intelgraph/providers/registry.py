@@ -37,6 +37,15 @@ class ProviderMetadata(BaseModel):
     active_indicators_count: int = 0
     sync_status: str = "never_run"  # 'never_run', 'success', 'failed', 'running'
     error_message: str | None = None
+    api_reachable: bool = False
+    auth_successful: bool = False
+    records_received: int = 0
+    records_parsed: int = 0
+    records_eligible: int = 0
+    records_duplicates: int = 0
+    records_inserted: int = 0
+    records_rejected: int = 0
+    sync_telemetry: dict[str, Any] | None = None
 
 
 class ProviderRegistry:
@@ -148,11 +157,30 @@ class ProviderRegistry:
                 copy_prov.sync_status = sr.get("last_sync_status", "never_run")
                 copy_prov.error_message = sr.get("last_error_message")
                 copy_prov.active_indicators_count = sr.get("total_indicators_ingested", 0)
-                if sr.get("last_sync_timestamp"):
+                copy_prov.api_reachable = bool(sr.get("api_reachable", 0))
+                copy_prov.auth_successful = bool(sr.get("auth_successful", 0))
+                copy_prov.records_received = sr.get("records_received", 0)
+                copy_prov.records_parsed = sr.get("records_parsed", 0)
+                copy_prov.records_eligible = sr.get("records_eligible", 0)
+                copy_prov.records_duplicates = sr.get("records_duplicates", 0)
+                copy_prov.records_inserted = sr.get("records_inserted", 0)
+                copy_prov.records_rejected = sr.get("records_rejected", 0)
+                # Parse sync_telemetry if present
+                if sr.get("sync_telemetry"):
                     try:
-                        copy_prov.last_successful_sync = datetime.fromisoformat(sr["last_sync_timestamp"])
+                        import json
+
+                        copy_prov.sync_telemetry = json.loads(sr["sync_telemetry"])
                     except Exception:
                         pass
+                # Strict: only populate last_successful_sync from last_successful_sync_timestamp!
+                if sr.get("last_successful_sync_timestamp"):
+                    try:
+                        copy_prov.last_successful_sync = datetime.fromisoformat(sr["last_successful_sync_timestamp"])
+                    except Exception:
+                        copy_prov.last_successful_sync = None
+                else:
+                    copy_prov.last_successful_sync = None
                 if sr.get("next_scheduled_run"):
                     try:
                         copy_prov.next_scheduled_sync = datetime.fromisoformat(sr["next_scheduled_run"])

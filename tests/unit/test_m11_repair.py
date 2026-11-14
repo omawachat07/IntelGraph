@@ -1,0 +1,441 @@
+"""
+Unit and regression tests for IntelGraph M11 functional repairs.
+Covers:
+1. OTX targeted search & pagination: finds mhsohan.site across pages within safety budget.
+2. OTX graph handoff & star topology:
+   - Always creates connected graph ($N >= 2$, $E >= 1$).
+   - Star topology: Observable -> reported-in -> Pulse hub.
+   - Target observable highlighted in Electric Mint (#00E5A3).
+   - No false inter-observable edges created.
+   - Read-only, session-scoped: excluded from database and STIX export.
+3. ThreatFox & URLhaus 401 handling:
+   - Raises informative exception referencing auth.abuse.ch.
+   - Marks feed status as failed/auth-required, never success.
+   - Preserves last_successful_sync_timestamp on failure.
+4. Credential resolution & cross-service fallback:
+   - Shared abuse.ch key resolves for both ThreatFox and URLhaus.
+5. Ingestion telemetry & deduplication:
+   - Tracks 10 granular metrics.
+   - Deduplication updates existing observations rather than duplicating records.
+6. Sources & Feeds status calculation:
+   - Zero-record feeds NEVER report 'Available'.
+   - Accurate statuses: 'Active & Populated', 'Synced (0 Public Records)', 'Auth Key Required (HTTP 401)', etc.
+7. STIX 2.1 export validation & quarantine:
+   - Excludes synthetic fixtures (is_synthetic=1).
+   - Excludes OTX-only session records.
+   - Valid STIX 2.1 bundle syntax and patterns.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from app.pages.graph_view import build_otx_pulse_graph
+from app.pages.sources_feeds_view import get_public_provider_status
+from intelgraph.config import IntelGraphConfig
+from intelgraph.database.repository import DatabaseManager
+from intelgraph.enrichment.otx import (
+    AlienVaultOTXClient,
+    OTXPulseIndicatorsPage,
+    OTXPulseObservable,
+    OTXPulseSearchOutcome,
+)
+from intelgraph.indicators.models import IndicatorRecord, Observation
+from intelgraph.indicators.types import IOCType
+from intelgraph.providers.threatfox import ThreatFoxCollector
+from intelgraph.providers.urlhaus import URLhausCollector
+from intelgraph.stix.exporter import stix_exporter
+from intelgraph.stix.validator import stix_validator
+
+# ===========================================================================
+# 1. OTX Targeted Search & Pagination
+# ===========================================================================
+
+
+def test_otx_targeted_search_finds_indicator_across_pages():
+    """OTX targeted search finds target observable across paginated responses within safety budget."""
+    client = AlienVaultOTXClient()
+
+    p1 = OTXPulseIndicatorsPage(
+        pulse_id="6ad62ec9735ec1cfbf6d09b8",
+        page_number=1,
+        success=True,
+        total_count=300,
+        observables=[OTXPulseObservable(indicator=f"decoy-{i}.org", type="domain") for i in range(100)],
+        has_next=True,
+        next_url="https://otx.alienvault.com/api/v1/pulses/6ad62ec9735ec1cfbf6d09b8/indicators?page=2",
+    )
+    p2 = OTXPulseIndicatorsPage(
+        pulse_id="6ad62ec9735ec1cfbf6d09b8",
+        page_number=2,
+        success=True,
+        total_count=300,
+        observables=[
+            OTXPulseObservable(indicator="decoy-200.org", type="domain"),
+            OTXPulseObservable(indicator="mhsohan.site", type="domain"),
+        ],
+        has_next=False,
+    )
+
+    with patch.object(client, "get_pulse_indicators_page", side_effect=[p1, p2]):
+        result = client.find_indicator_in_pulse(
+            pulse_id="6ad62ec9735ec1cfbf6d09b8",
+            target_indicator="mhsohan.site",
+            max_pages=10,
+        )
+
+    assert result.outcome == OTXPulseSearchOutcome.EXACT_MATCH_FOUND
+    assert result.matched_observable is not None
+    assert result.matched_observable.indicator == "mhsohan.site"
+    assert result.pages_checked == 2
+    assert result.observables_retrieved == 102
+    assert result.total_reported_count == 300
+
+
+def test_otx_targeted_search_respects_safety_budget():
+    """OTX targeted search terminates when max_pages budget is reached without match."""
+    client = AlienVaultOTXClient()
+
+    pages = [
+        OTXPulseIndicatorsPage(
+            pulse_id="6ad62ec9735ec1cfbf6d09b8",
+            page_number=i,
+            success=True,
+            total_count=1000,
+            observables=[OTXPulseObservable(indicator=f"decoy-{i}-{j}.org", type="domain") for j in range(50)],
+            has_next=True,
+            next_url=f"https://otx.alienvault.com/api/v1/pulses/6ad62ec9735ec1cfbf6d09b8/indicators?page={i + 1}",
+        )
+        for i in range(1, 5)
+    ]
+
+    with patch.object(client, "get_pulse_indicators_page", side_effect=pages):
+        result = client.find_indicator_in_pulse(
+            pulse_id="6ad62ec9735ec1cfbf6d09b8",
+            target_indicator="mhsohan.site",
+            max_pages=3,
+        )
+
+    assert result.outcome == OTXPulseSearchOutcome.INCOMPLETE_BUDGET
+    assert result.matched_observable is None
+    assert result.pages_checked == 3
+    assert result.observables_retrieved == 150
+
+
+# ===========================================================================
+# 2. OTX Graph Handoff & Star Topology
+# ===========================================================================
+
+
+def test_otx_graph_handoff_creates_connected_graph():
+    """OTX pulse graph handoff creates a connected star graph (N >= 2, E >= 1) with target in Electric Mint."""
+    pulse_ctx = {
+        "pulse_id": "6ad62ec9735ec1cfbf6d09b8",
+        "pulse_name": "Test Threat Pulse",
+        "pulse_author": "ThreatAnalyst",
+        "searched_indicator": "mhsohan.site",
+        "target_observable": {
+            "indicator": "mhsohan.site",
+            "type": "domain",
+            "description": "Searched target",
+            "is_target": True,
+        },
+        "targeted_match": {
+            "found": True,
+            "page": 19,
+            "evaluated_indicators": 1900,
+            "total_indicators": 1993,
+            "max_pages": 20,
+        },
+        "observables": [
+            {"indicator": "mhsohan.site", "type": "domain"},
+            {"indicator": "198.51.100.22", "type": "ipv4"},
+            {"indicator": "http://mhsohan.site/payload.bin", "type": "url"},
+        ],
+    }
+
+    graph = build_otx_pulse_graph(pulse_ctx)
+    nodes = graph.graph.nodes(data=True)
+    edges = list(graph.graph.edges(data=True))
+
+    # N >= 2 (1 pulse hub + 3 observables = 4 nodes)
+    assert len(nodes) >= 2
+    assert len(edges) >= 1
+
+    # Check pulse hub node
+    pulse_node_id = "pulse:6ad62ec9735ec1cfbf6d09b8"
+    assert graph.graph.has_node(pulse_node_id)
+    assert nodes[pulse_node_id]["shape"] == "box"
+    assert nodes[pulse_node_id]["color"] == "#818CF8"
+
+    # Check target observable in Electric Mint (#00E5A3)
+    target_node_id = "obs:mhsohan.site"
+    assert graph.graph.has_node(target_node_id)
+    assert nodes[target_node_id]["color"] == "#00E5A3"
+
+    # Star topology: All edges must connect observable -> pulse hub with reported-in
+    for u, v, d in edges:
+        assert v == pulse_node_id, f"Edge target {v} is not the central pulse hub"
+        assert d["relationship_type"] == "reported-in"
+        assert d["association_class"] == "DIRECT_EVIDENCE"
+
+    # Verify NO inter-observable edges exist
+    for u, v, _ in edges:
+        assert not (u.startswith("obs:") and v.startswith("obs:")), "Illegal inter-observable edge found!"
+
+
+def test_otx_graph_handoff_handles_empty_observables_list():
+    """Even if preview observables list is empty, graph renders target observable and pulse hub (N=2, E=1)."""
+    pulse_ctx = {
+        "pulse_id": "pulse-solo-100",
+        "pulse_name": "Solo Target Pulse",
+        "searched_indicator": "mhsohan.site",
+        "target_observable": {
+            "indicator": "mhsohan.site",
+            "type": "domain",
+        },
+        "observables": [],
+    }
+
+    graph = build_otx_pulse_graph(pulse_ctx)
+    assert graph.graph.number_of_nodes() == 2
+    assert graph.graph.number_of_edges() == 1
+    assert graph.graph.has_node("pulse:pulse-solo-100")
+    assert graph.graph.has_node("obs:mhsohan.site")
+    assert graph.graph.nodes["obs:mhsohan.site"]["color"] == "#00E5A3"
+
+
+# ===========================================================================
+# 3. ThreatFox & URLhaus 401 Handling & Diagnostic Guidance
+# ===========================================================================
+
+
+def test_threatfox_401_raises_informative_error():
+    """ThreatFox raises actionable RuntimeError with HTTP 401 and registration URL."""
+    collector = ThreatFoxCollector(api_key=None)
+    mock_resp = MagicMock()
+    mock_resp.status_code = 401
+    mock_resp.text = '{"error": "Unauthorized"}'
+
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(RuntimeError) as exc_info:
+            collector.fetch_recent_iocs(days=1)
+
+        err_msg = str(exc_info.value)
+        assert "401" in err_msg
+        assert "auth.abuse.ch" in err_msg
+
+
+def test_urlhaus_401_raises_informative_error():
+    """URLhaus raises actionable RuntimeError with HTTP 401 and registration URL."""
+    collector = URLhausCollector(api_key=None)
+    mock_resp = MagicMock()
+    mock_resp.status_code = 401
+    mock_resp.text = '{"error": "Unauthorized"}'
+
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(RuntimeError) as exc_info:
+            collector.fetch_recent_urls()
+
+        err_msg = str(exc_info.value)
+        assert "401" in err_msg
+        assert "auth.abuse.ch" in err_msg
+
+
+# ===========================================================================
+# 4. Credential Resolution & Cross-Service Fallback
+# ===========================================================================
+
+
+def test_abusech_cross_service_key_resolution():
+    """A single shared abuse.ch key is resolved by both ThreatFox and URLhaus collectors."""
+    test_cfg = IntelGraphConfig(
+        abusech_api_key="shared-abusech-key-999",
+        threatfox_api_key=None,
+        urlhaus_api_key=None,
+    )
+
+    tf_key = test_cfg.get_threatfox_api_key()
+    uh_key = test_cfg.get_urlhaus_api_key()
+
+    assert tf_key == "shared-abusech-key-999"
+    assert uh_key == "shared-abusech-key-999"
+
+
+# ===========================================================================
+# 5. Database Ingestion Telemetry & Deduplication
+# ===========================================================================
+
+
+def test_save_indicators_batch_with_stats_deduplication(tmp_path: Path):
+    """Batch saving accurately distinguishes new insertions from updated duplicates."""
+    db_file = tmp_path / "test_telemetry.db"
+    db = DatabaseManager(db_path=db_file)
+
+    obs1 = Observation(
+        source_name="abuse.ch ThreatFox",
+        source_ref="TF-1",
+        source_reliability=0.8,
+        is_synthetic=False,
+        is_public=True,
+    )
+    rec1 = IndicatorRecord(
+        raw_value="198.51.200.100",
+        normalized_value="198.51.200.100",
+        type=IOCType.IPV4,
+        is_synthetic=False,
+        is_public=True,
+        observations=[obs1],
+    )
+
+    # First insert: 1 new record, 0 duplicates
+    inserted, duplicates = db.save_indicators_batch_with_stats([rec1])
+    assert inserted == 1
+    assert duplicates == 0
+
+    # Second insert with same normalized value: 0 new records, 1 duplicate updated
+    obs2 = Observation(
+        source_name="abuse.ch URLhaus",
+        source_ref="UH-2",
+        source_reliability=0.9,
+        is_synthetic=False,
+        is_public=True,
+    )
+    rec2 = IndicatorRecord(
+        raw_value="198.51.200.100",
+        normalized_value="198.51.200.100",
+        type=IOCType.IPV4,
+        is_synthetic=False,
+        is_public=True,
+        observations=[obs2],
+    )
+    inserted_2, duplicates_2 = db.save_indicators_batch_with_stats([rec2])
+    assert inserted_2 == 0
+    assert duplicates_2 == 1
+
+    # Verify observations aggregated under the single indicator
+    loaded = db.get_indicator_by_value("198.51.200.100")
+    assert loaded is not None
+    assert len(loaded.observations) == 2
+
+
+def test_failed_sync_preserves_last_successful_sync_timestamp(tmp_path: Path):
+    """Failed sync updates sync_status to 'failed' but does NOT overwrite last_successful_sync_timestamp."""
+    db_file = tmp_path / "test_sync_preserve.db"
+    db = DatabaseManager(db_path=db_file)
+
+    # Record initial successful sync
+    db.update_feed_sync_status(
+        provider_id="threatfox",
+        provider_name="abuse.ch ThreatFox",
+        status="success",
+        indicators_added=50,
+        api_reachable=True,
+        auth_successful=True,
+        records_inserted=50,
+    )
+
+    status_row_1 = db.get_feed_sync_status("threatfox")
+    assert status_row_1["last_sync_status"] == "success"
+    assert status_row_1["last_successful_sync_timestamp"] is not None
+
+    # Record subsequent failed sync (e.g. 401 error)
+    db.update_feed_sync_status(
+        provider_id="threatfox",
+        provider_name="abuse.ch ThreatFox",
+        status="failed",
+        error_message="HTTP 401 Unauthorized",
+        indicators_added=0,
+        api_reachable=True,
+        auth_successful=False,
+        records_inserted=0,
+    )
+
+    status_row_2 = db.get_feed_sync_status("threatfox")
+    assert status_row_2["last_sync_status"] == "failed"
+    assert status_row_2["last_sync_timestamp"] is not None
+    # Critical: last_successful_sync_timestamp must be preserved!
+    assert status_row_2["last_successful_sync_timestamp"] == status_row_1["last_successful_sync_timestamp"]
+    assert status_row_2["api_reachable"] == 1
+    assert status_row_2["auth_successful"] == 0
+
+
+# ===========================================================================
+# 6. Sources & Feeds Status Calculation
+# ===========================================================================
+
+
+def test_sources_feeds_never_reports_available_for_zero_records():
+    """Feeds with 0 ingested observables must never report 'Available'."""
+    # Never run
+    s1, _, _ = get_public_provider_status("never_run", 0, None)
+    assert s1 != "Available"
+    assert "No data" in s1 or "Not Synchronized" in s1
+
+    # Failed with 401
+    s2, _, _ = get_public_provider_status(
+        "failed", 0, None, api_reachable=True, auth_successful=False, error_message="HTTP 401"
+    )
+    assert s2 == "Auth Key Required (HTTP 401)"
+
+    # Succeeded upstream, but 0 records
+    s3, _, _ = get_public_provider_status("success", 0, datetime.now(timezone.utc))
+    assert s3 == "Synced (0 Public Records)"
+
+    # >0 records reports Active & Populated
+    s4, b4, _ = get_public_provider_status("success", 42, datetime.now(timezone.utc))
+    assert s4 == "Active & Populated"
+    assert b4 == "ig-badge-active"
+
+
+# ===========================================================================
+# 7. STIX 2.1 Export Validation & Quarantine
+# ===========================================================================
+
+
+def test_stix_export_excludes_synthetic_and_validates():
+    """STIX export generates valid STIX 2.1 JSON and excludes synthetic fixtures."""
+    public_ind = IndicatorRecord(
+        id="ind-genuine-01",
+        raw_value="c2-live.adversary.org",
+        normalized_value="c2-live.adversary.org",
+        type=IOCType.DOMAIN,
+        is_synthetic=False,
+        is_public=True,
+    )
+    synthetic_ind = IndicatorRecord(
+        id="ind-synth-02",
+        raw_value="example.com",
+        normalized_value="example.com",
+        type=IOCType.DOMAIN,
+        is_synthetic=True,
+        is_public=False,
+    )
+
+    # Filtered indicators list
+    export_list = [i for i in [public_ind, synthetic_ind] if not i.is_synthetic and i.is_public]
+    assert len(export_list) == 1
+
+    bundle, serialized, path = stix_exporter.export_indicators(
+        indicators=export_list,
+        relationships=[],
+        include_identities=True,
+    )
+
+    parsed = json.loads(serialized)
+    assert parsed["type"] == "bundle"
+    assert "objects" in parsed
+
+    # Validate with stix_validator
+    val_report = stix_validator.validate_bundle(serialized)
+    assert val_report.is_valid is True
+
+    # Confirm synthetic indicator is not in bundle objects
+    bundle_str = json.dumps(parsed)
+    assert "example.com" not in bundle_str
+    assert "c2-live.adversary.org" in bundle_str

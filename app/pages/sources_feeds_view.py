@@ -13,43 +13,90 @@ from typing import Any
 import streamlit as st
 
 from app.components.ui_cards import render_metric_card
+from intelgraph.config import config
 from intelgraph.database.repository import get_active_db_manager
 from intelgraph.providers.registry import provider_registry
 
 
-def get_public_provider_status(sync_status: str, count: int, last_sync: datetime | None) -> tuple[str, str, str]:
+def get_public_provider_status(
+    sync_status: str,
+    count: int,
+    last_sync: datetime | None,
+    api_reachable: bool = False,
+    auth_successful: bool = False,
+    error_message: str | None = None,
+) -> tuple[str, str, str]:
     """
-    Calculate understandable public provider status, badge class, and status note.
-    Clear statuses:
-      - Available
-      - Updating
-      - Temporarily unavailable
-      - No data received yet
-      - Freshness unknown
+    Calculate public provider status, badge class, and status note.
+    Strictly distinguishes:
+      - Active & Populated (when records > 0)
+      - Synced (0 Public Records) (when sync succeeded upstream but 0 eligible public records qualified)
+      - Auth Key Required (HTTP 401)
+      - Rate Limited (HTTP 429)
+      - Access Forbidden (HTTP 403)
+      - Unreachable / Network Failure
+      - Degraded / Ingestion Error
+      - Not Synchronized
     """
     s = (sync_status or "never_run").lower()
+    err = (error_message or "").lower()
+
     if count > 0:
         if s in ("running", "syncing"):
             return "Updating", "ig-badge-domain", "Intelligence updates in progress."
         elif s in ("failed", "error"):
-            return "Temporarily unavailable", "ig-badge-aging", "Feed connection temporarily delayed."
+            return (
+                "Degraded (Cached Available)",
+                "ig-badge-aging",
+                f"Latest update failed, serving {count:,} cached records.",
+            )
         else:
-            return "Available", "ig-badge-active", "Intelligence active and available."
+            return "Active & Populated", "ig-badge-active", f"{count:,} verified public records indexed."
     else:
         if s in ("running", "syncing"):
-            return "Updating", "ig-badge-domain", "Initial synchronization in progress."
-        elif s in ("failed", "error", "never_run"):
-            return "No data received yet", "ig-badge-stale", "No verified public records received yet."
-        elif s in ("success", "completed", "ok") and last_sync:
-            return "Available", "ig-badge-active", "Intelligence active and available."
+            return "Updating", "ig-badge-domain", "Initial feed synchronization in progress."
+        elif s in ("failed", "error"):
+            if "401" in err or "key required" in err or (api_reachable and not auth_successful):
+                return (
+                    "Auth Key Required (HTTP 401)",
+                    "ig-badge-stale",
+                    "Authentication key required. Register free at auth.abuse.ch.",
+                )
+            elif "429" in err or "rate limit" in err:
+                return "Rate Limited (HTTP 429)", "ig-badge-aging", "Upstream API rate limit reached. Backing off."
+            elif "403" in err or "forbidden" in err:
+                return (
+                    "Access Forbidden (HTTP 403)",
+                    "ig-badge-stale",
+                    "Upstream access forbidden. Verify account permissions.",
+                )
+            elif not api_reachable and err:
+                return "Unreachable", "ig-badge-stale", "Upstream endpoint could not be reached."
+            else:
+                return (
+                    "No data received yet",
+                    "ig-badge-stale",
+                    "Synchronization failed or no verified public records received yet.",
+                )
+        elif s in ("success", "completed", "ok"):
+            return (
+                "Synced (0 Public Records)",
+                "ig-badge-hash",
+                "Sync succeeded upstream, but 0 eligible public records were received/qualified.",
+            )
         else:
-            return "Freshness unknown", "ig-badge-hash", "Freshness currently unconfirmed."
+            return "No data received yet", "ig-badge-stale", "No synchronization cycle has been run yet."
 
 
 def render_provider_card(prov: Any) -> None:
     """Render a single standardized provider specification card."""
     status_text, status_cls, status_note = get_public_provider_status(
-        prov.sync_status, prov.active_indicators_count, prov.last_successful_sync
+        prov.sync_status,
+        prov.active_indicators_count,
+        prov.last_successful_sync,
+        api_reachable=getattr(prov, "api_reachable", False),
+        auth_successful=getattr(prov, "auth_successful", False),
+        error_message=prov.error_message,
     )
 
     redist_badge = (
@@ -61,7 +108,7 @@ def render_provider_card(prov: Any) -> None:
     sync_display = (
         prov.last_successful_sync.strftime("%Y-%m-%d %H:%M UTC")
         if prov.last_successful_sync
-        else "No data received yet"
+        else "No successful sync yet"
     )
 
     with st.container(border=True, key=f"prov-card-{prov.provider_id}"):
@@ -86,17 +133,55 @@ def render_provider_card(prov: Any) -> None:
             st.markdown(f"**Availability Status:** {status_text}")
             st.caption(status_note)
         with p2:
-            st.markdown(f"**Last Data Update:** {sync_display}")
+            st.markdown(f"**Last Data Ingest:** {sync_display}")
             st.caption("Latest verified upstream ingest")
         with p3:
             st.markdown(f"**Indexed Observables:** {prov.active_indicators_count:,}")
             st.caption("Verified public records")
 
+        # Telemetry detail row if sync has been attempted
+        has_telemetry = (
+            getattr(prov, "records_received", 0) > 0
+            or getattr(prov, "api_reachable", False)
+            or prov.sync_status != "never_run"
+        )
+        if has_telemetry:
+            r_rec = getattr(prov, "records_received", 0)
+            r_pars = getattr(prov, "records_parsed", 0)
+            r_elig = getattr(prov, "records_eligible", 0)
+            r_dups = getattr(prov, "records_duplicates", 0)
+            r_ins = getattr(prov, "records_inserted", 0)
+            r_rej = getattr(prov, "records_rejected", 0)
+            api_reach_str = "Reachable" if getattr(prov, "api_reachable", False) else "Unverified"
+            auth_str = "Authenticated" if getattr(prov, "auth_successful", False) else "Key Required (401)"
+
+            st.markdown(
+                f"""
+                <div style="margin-top: 10px; padding: 10px 14px; background: #0E1118; border-radius: 6px; border: 1px solid #1E2333; font-size: 0.78rem;">
+                    <div style="font-weight: 600; color: #9BA3B8; margin-bottom: 6px; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em;">
+                        Sync Telemetry &amp; Ingestion Quality
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; color: #D1D5DB;">
+                        <div>API Probe: <b style="color: #F0F3FA;">{api_reach_str}</b></div>
+                        <div>Auth State: <b style="color: {"#00E5A3" if getattr(prov, "auth_successful", False) else "#EF4444"};">{auth_str}</b></div>
+                        <div>Records Received: <b style="color: #F0F3FA;">{r_rec:,}</b></div>
+                        <div>Records Parsed: <b style="color: #F0F3FA;">{r_pars:,}</b></div>
+                        <div>Eligible Indicators: <b style="color: #00E5A3;">{r_elig:,}</b></div>
+                        <div>Duplicates Handled: <b style="color: #38BDF8;">{r_dups:,}</b></div>
+                        <div>Records Committed: <b style="color: #00E5A3;">{r_ins:,}</b></div>
+                        <div>Rejected / Disqualified: <b style="color: #EF4444;">{r_rej:,}</b></div>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
         if prov.error_message and prov.sync_status == "failed":
             st.markdown(
                 f"""
-                <div style="margin-top: 8px; padding: 8px 12px; background: rgba(239, 68, 68, 0.08); border-left: 3px solid #EF4444; border-radius: 4px; font-size: 0.78rem; color: #FCA5A5;">
-                    <b>Sync Diagnostic:</b> {prov.error_message}
+                <div style="margin-top: 8px; padding: 10px 14px; background: rgba(239, 68, 68, 0.08); border-left: 3px solid #EF4444; border-radius: 4px; font-size: 0.80rem; color: #FCA5A5; line-height: 1.5;">
+                    <div style="font-weight: 600; margin-bottom: 2px;">Provider Diagnostics:</div>
+                    {prov.error_message}
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -129,35 +214,51 @@ def render_sources_feeds_page():
     db = get_active_db_manager()
     providers = provider_registry.list_providers(db=db)
 
-    total_indicators = sum(p.active_indicators_count for p in providers)
-    available_providers = sum(1 for p in providers if p.active_indicators_count > 0)
-    redist_count = sum(1 for p in providers if p.redistribution_permitted)
+    total_public_indicators = db.count_indicators(public_only=True)
+    cataloged_count = len(providers)
+    reachable_count = sum(
+        1 for p in providers if getattr(p, "api_reachable", False) or p.provider_id == "alienvault_otx"
+    )
+    authenticated_count = sum(
+        1
+        for p in providers
+        if getattr(p, "auth_successful", False) or (p.provider_id == "alienvault_otx" and config.otx_api_key)
+    )
+    supplying_data_count = sum(1 for p in providers if p.active_indicators_count > 0)
 
     # Overview Cards
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     with c1:
         render_metric_card(
-            title="Cataloged Providers",
-            value=str(len(providers)),
-            subtitle="Authoritative upstream feeds",
+            title="Cataloged Feeds",
+            value=str(cataloged_count),
+            subtitle="Configured threat providers",
             badge_text="Catalog",
             badge_class="ig-badge-domain",
         )
     with c2:
         render_metric_card(
-            title="Available Observables",
-            value=f"{total_indicators:,}",
-            subtitle=f"{available_providers} of {len(providers)} providers supplying data",
-            badge_text="Available" if total_indicators > 0 else "Initializing",
-            badge_class="ig-badge-active" if total_indicators > 0 else "ig-badge-stale",
+            title="API & Auth Reachability",
+            value=f"{authenticated_count} / {cataloged_count}",
+            subtitle=f"{reachable_count} of {cataloged_count} endpoints reachable",
+            badge_text="Auth Verified" if authenticated_count > 0 else "Auth Required",
+            badge_class="ig-badge-active" if authenticated_count > 0 else "ig-badge-stale",
         )
     with c3:
         render_metric_card(
-            title="Open Redistribution",
-            value=f"{redist_count} Providers",
-            subtitle="Creative Commons CC0 Public Domain",
-            badge_text="CC0 License",
-            badge_class="ig-badge-active",
+            title="Feeds Supplying Data",
+            value=f"{supplying_data_count} Feeds",
+            subtitle=f"{supplying_data_count} of {cataloged_count} providers populated",
+            badge_text="Active Feeds" if supplying_data_count > 0 else "0 Populated",
+            badge_class="ig-badge-active" if supplying_data_count > 0 else "ig-badge-stale",
+        )
+    with c4:
+        render_metric_card(
+            title="Genuine Public Corpus",
+            value=f"{total_public_indicators:,}",
+            subtitle="Verified indicators in database",
+            badge_text="Indexed Corpus",
+            badge_class="ig-badge-active" if total_public_indicators > 0 else "ig-badge-stale",
         )
 
     # CATEGORY 1: Authorized Public Ingestion Sources (abuse.ch)

@@ -23,7 +23,7 @@ class ThreatFoxCollector:
     SOURCE_NAME = "abuse.ch ThreatFox"
 
     def __init__(self, api_key: str | None = None, timeout: float = 10.0):
-        self.api_key = api_key
+        self.api_key = (api_key or config.get_threatfox_api_key() or "").strip() or None
         self.timeout = timeout
 
     def fetch_recent_iocs(self, days: int = 1, mock_payload: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -38,8 +38,9 @@ class ThreatFoxCollector:
             "Accept": "application/json",
             "User-Agent": f"IntelGraph-Threat-Collector/{config.app_version}",
         }
-        if self.api_key:
-            headers["Auth-Key"] = self.api_key.strip()
+        eff_key = (self.api_key or config.get_threatfox_api_key() or "").strip() or None
+        if eff_key:
+            headers["Auth-Key"] = eff_key
 
         payload: dict[str, Any] = {"query": "get_iocs", "days": max(1, min(days, 7))}
 
@@ -68,12 +69,19 @@ class ThreatFoxCollector:
                     return []
             elif response.status_code == 429:
                 logger.warning("ThreatFox API rate limit exceeded (HTTP 429). Backing off.")
-                raise RuntimeError("ThreatFox API rate limit exceeded (HTTP 429)")
+                raise RuntimeError("ThreatFox API rate limit exceeded (HTTP 429). Please back off before retrying.")
             elif response.status_code == 401:
                 logger.error(
-                    "ThreatFox authentication failed (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch and set INTELGRAPH_THREATFOX_API_KEY in .env"
+                    "ThreatFox authentication key required (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch/ and configure INTELGRAPH_THREATFOX_API_KEY in .env"
                 )
-                raise RuntimeError("ThreatFox API key required (HTTP 401). Register free at https://auth.abuse.ch")
+                raise RuntimeError(
+                    "ThreatFox authentication key required (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch/ and configure INTELGRAPH_THREATFOX_API_KEY (or shared INTELGRAPH_ABUSECH_API_KEY) in .env"
+                )
+            elif response.status_code == 403:
+                logger.error("ThreatFox access forbidden (HTTP 403).")
+                raise RuntimeError(
+                    "ThreatFox access forbidden (HTTP 403). Verify account permissions at https://auth.abuse.ch/"
+                )
             else:
                 msg = f"ThreatFox API returned HTTP status {response.status_code}"
                 logger.error(msg)

@@ -27,7 +27,8 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
     pulse_id = pulse_ctx.get("pulse_id", "pulse-unknown")
     pulse_name = pulse_ctx.get("pulse_name", "Untitled Threat Pulse")
     pulse_author = pulse_ctx.get("pulse_author") or "Community Contributor"
-    searched_target = (pulse_ctx.get("searched_indicator") or "").strip().lower()
+    searched_target = (pulse_ctx.get("searched_indicator") or "").strip()
+    searched_target_lower = searched_target.lower()
 
     pulse_node_id = f"pulse:{pulse_id}"
     safe_pulse_name = html.escape(pulse_name, quote=True)
@@ -55,6 +56,65 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
     )
 
     seen_indicators: set[str] = set()
+
+    # 1. ALWAYS add the primary target observable if specified
+    target_obs_dict = pulse_ctx.get("target_observable") or {}
+    target_val = target_obs_dict.get("indicator") or searched_target
+    if target_val:
+        t_clean = target_val.strip()
+        seen_indicators.add(t_clean.lower())
+        t_type = str(target_obs_dict.get("type") or "domain").lower()
+        t_node_id = f"obs:{t_clean}"
+        safe_t_val = html.escape(t_clean, quote=True)
+        safe_t_type = html.escape(t_type.upper(), quote=True)
+
+        t_shape = "dot"
+        if "ip" in t_type:
+            t_shape = "diamond"
+        elif "url" in t_type:
+            t_shape = "triangleDown"
+        elif any(h in t_type for h in ("md5", "sha1", "sha256", "hash")):
+            t_shape = "square"
+
+        t_tooltip = (
+            f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:5px; padding:10px 12px; line-height:1.4;'>"
+            f"<div style='font-size:10px; text-transform:uppercase; color:#00E5A3; font-weight:700;'>{safe_t_type} &bull; TARGET IOC</div>"
+            f"<div style='font-family:IBM Plex Mono, monospace; font-size:13px; color:#00E5A3; font-weight:700; margin:3px 0 5px 0;'>{safe_t_val}</div>"
+            f"<div style='color:#9BA3B8;'>Provenance: <span style='color:#F0F3FA;'>AlienVault OTX Community Pulse #{html.escape(pulse_id[:8])}</span></div>"
+            f"<div style='color:#9BA3B8;'>Status: <span style='color:#00E5A3; font-weight:600;'>Exact Target Match</span></div>"
+            f"</div>"
+        )
+
+        intel_graph.graph.add_node(
+            t_node_id,
+            label=f"★ {t_clean}",
+            value=t_clean,
+            type=t_type,
+            color="#00E5A3",  # Electric Mint
+            shape=t_shape,
+            size=26,
+            title=t_tooltip,
+        )
+
+        t_edge_tooltip = (
+            f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:11px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:4px; padding:8px 10px;'>"
+            f"<div style='color:#00E5A3; font-weight:700;'>reported in (Exact Match)</div>"
+            f"<div style='color:#9BA3B8;'>Target observable documented in community pulse '{safe_pulse_name}'</div>"
+            f"</div>"
+        )
+        intel_graph.graph.add_edge(
+            t_node_id,
+            pulse_node_id,
+            key=0,
+            relationship_type="reported-in",
+            association_class="DIRECT_EVIDENCE",
+            color="#00E5A3",
+            dashes=False,
+            width=2.5,
+            title=t_edge_tooltip,
+        )
+
+    # 2. Add sampled co-reported observables from pulse preview
     observables = pulse_ctx.get("observables", [])
 
     for obs in observables:
@@ -70,7 +130,7 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
         ioc_type_str = str(raw_type).lower()
 
         # Check if this observable matches the searched target
-        is_target = val.lower() == searched_target
+        is_target = val.lower() == searched_target_lower
 
         # Style by observable type
         node_color = "#00E5A3" if is_target else "#38BDF8"
@@ -96,8 +156,8 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
         obs_tooltip = (
             f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:5px; padding:10px 12px; line-height:1.4;'>"
             f"<div style='font-size:10px; text-transform:uppercase; color:#9BA3B8; font-weight:600;'>{safe_type}{target_badge}</div>"
-            f"<div style='font-family:IBM Plex Mono, monospace; font-size:12px; color:#00E5A3; font-weight:600; margin:3px 0 5px 0;'>{safe_val}</div>"
-            f"<div style='color:#9BA3B8;'>Provenance: <span style='color:#F0F3FA;'>AlienVault OTX Community</span></div>"
+            f"<div style='font-family:IBM Plex Mono, monospace; font-size:12px; color:{node_color}; font-weight:600; margin:3px 0 5px 0;'>{safe_val}</div>"
+            f"<div style='color:#9BA3B8;'>Provenance: <span style='color:#F0F3FA;'>AlienVault OTX Community Pulse</span></div>"
             f"</div>"
         )
 
@@ -108,7 +168,7 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
             type=ioc_type_str,
             color=node_color,
             shape=node_shape,
-            size=22 if is_target else 18,
+            size=22 if is_target else 16,
             title=obs_tooltip,
         )
 
@@ -127,7 +187,7 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
             association_class="DIRECT_EVIDENCE",
             color="#38BDF8",
             dashes=False,
-            width=1.8,
+            width=1.6,
             title=edge_tooltip,
         )
 
@@ -173,8 +233,39 @@ def render_otx_pulse_graph_view():
     pulse_web_url = pulse_ctx.get("pulse_web_url")
     pulse_count = pulse_ctx.get("pulse_indicator_count", 0)
     target_ind = pulse_ctx.get("searched_indicator", "")
-    observables = pulse_ctx.get("observables", [])
     tags_display = ", ".join(pulse_tags[:6]) if pulse_tags else "None"
+
+    # Build star graph first to obtain precise node and observable counts
+    otx_graph = build_otx_pulse_graph(pulse_ctx)
+    f_nodes = otx_graph.graph.number_of_nodes()
+    f_edges = otx_graph.graph.number_of_edges()
+    loaded_obs_count = max(0, f_nodes - 1)  # Subtract 1 for pulse hub
+
+    # Exact match evidence banner (if targeted search confirmed)
+    t_match = pulse_ctx.get("targeted_match") or {}
+    if t_match.get("found"):
+        page_found = t_match.get("page", 1)
+        eval_ind = t_match.get("evaluated_indicators", 0)
+        max_pages = t_match.get("max_pages", 20)
+        pages_searched = t_match.get("pages_searched", page_found)
+        st.markdown(
+            f"""
+            <div style="background: rgba(0, 229, 163, 0.08); border: 1px solid rgba(0, 229, 163, 0.35); border-radius: 6px; padding: 12px 16px; margin-bottom: 14px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="color: #00E5A3; font-size: 1.1rem; font-weight: 700;">✓</span>
+                    <span style="color: #00E5A3; font-weight: 700; font-size: 0.92rem;">Exact IOC Match Confirmed in OTX Community Pulse</span>
+                </div>
+                <div style="margin-top: 6px; font-size: 0.84rem; color: #D1D5DB; line-height: 1.5;">
+                    Target observable <code style="color:#00E5A3; font-weight: 600;">{html.escape(target_ind)}</code> was confirmed in this pulse on <strong>page {page_found}</strong>.
+                    Search evaluated <strong>{eval_ind:,} of {pulse_count:,}</strong> observables ({pages_searched} pages evaluated out of the {max_pages}-page safety budget).
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    # Sampling state label
+    sampling_label = "Sampled" if loaded_obs_count < pulse_count else "Complete"
 
     st.markdown(
         f"""
@@ -191,7 +282,7 @@ def render_otx_pulse_graph_view():
                         <b>Provider:</b> AlienVault OTX &nbsp;|&nbsp; <b>Author:</b> {html.escape(pulse_author)} &nbsp;|&nbsp; <b>Created:</b> {html.escape(pulse_created)} &nbsp;|&nbsp; <b>Tags:</b> {html.escape(tags_display)}
                     </div>
                     <div style="font-size: 0.82rem; color: #9BA3B8; margin-top: 2px;">
-                        <b>Sampled in Graph:</b> {len(observables)} observables &nbsp;|&nbsp; <b>Total Reported:</b> {pulse_count:,} &nbsp;|&nbsp; <b>Target:</b> <code style="color:#00E5A3;">{html.escape(target_ind)}</code>
+                        <b>Pulse Observables Loaded:</b> Loaded {loaded_obs_count} of {pulse_count:,} pulse indicators ({sampling_label}) &nbsp;|&nbsp; <b>Target IOC:</b> <code style="color:#00E5A3;">{html.escape(target_ind)}</code>
                     </div>
                 </div>
                 <div>
@@ -201,17 +292,12 @@ def render_otx_pulse_graph_view():
             <div style="margin-top: 10px; font-size: 0.80rem; color: #D1D5DB; line-height: 1.5; border-top: 1px solid rgba(129, 140, 248, 0.2); padding-top: 8px;">
                 <strong>Evidence Semantics Note:</strong> This graph models observable co-reporting in community pulse #{html.escape(pulse_id[:8])}...
                 Co-reporting indicates mutual citation in open-source threat reports, <em>not verified operational infrastructure connection</em> (e.g. DNS resolution, common hosting, or command-and-control communication).
-                This context is temporary, session-scoped, read-only, and strictly excluded from the public threat database and STIX 2.1 exports.
+                Never manufacture relationships between observables. This context is temporary, session-scoped, read-only, and strictly excluded from the public threat database and STIX 2.1 exports.
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-
-    # Build and visualize star graph
-    otx_graph = build_otx_pulse_graph(pulse_ctx)
-    f_nodes = otx_graph.graph.number_of_nodes()
-    f_edges = otx_graph.graph.number_of_edges()
 
     col_btn1, col_btn2 = st.columns([1, 4])
     with col_btn1:
@@ -222,7 +308,7 @@ def render_otx_pulse_graph_view():
 
     with st.container(border=True, key="otx-graph-canvas-card"):
         st.caption(
-            f"Displaying {f_nodes} nodes (1 Pulse Hub + {f_nodes - 1} co-reported observables) across {f_edges} evidence edges. Target observable highlighted in Electric Mint."
+            f"Displaying {f_nodes} nodes (1 Pulse Hub + {loaded_obs_count} co-reported observables) across {f_edges} evidence edges. Target observable highlighted in Electric Mint (#00E5A3)."
         )
         viz = PyVisVisualizer(height="680px", bgcolor="#0D0F14", font_color="#F0F3FA")
         html_content = viz.render_to_html(otx_graph)

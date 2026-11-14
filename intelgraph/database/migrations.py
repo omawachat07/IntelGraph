@@ -132,12 +132,23 @@ def apply_schema_migrations(conn: sqlite3.Connection) -> None:
         """
     )
     feed_cols = get_existing_columns(conn, "feed_sync_status")
-    if "last_successful_sync_timestamp" not in feed_cols:
-        cursor.execute("ALTER TABLE feed_sync_status ADD COLUMN last_successful_sync_timestamp TEXT")
-    if "last_attempt_timestamp" not in feed_cols:
-        cursor.execute("ALTER TABLE feed_sync_status ADD COLUMN last_attempt_timestamp TEXT")
-    if "last_attempt_status" not in feed_cols:
-        cursor.execute("ALTER TABLE feed_sync_status ADD COLUMN last_attempt_status TEXT")
+    new_cols = [
+        ("last_successful_sync_timestamp", "TEXT"),
+        ("last_attempt_timestamp", "TEXT"),
+        ("last_attempt_status", "TEXT"),
+        ("api_reachable", "INTEGER DEFAULT 0"),
+        ("auth_successful", "INTEGER DEFAULT 0"),
+        ("records_received", "INTEGER DEFAULT 0"),
+        ("records_parsed", "INTEGER DEFAULT 0"),
+        ("records_eligible", "INTEGER DEFAULT 0"),
+        ("records_duplicates", "INTEGER DEFAULT 0"),
+        ("records_inserted", "INTEGER DEFAULT 0"),
+        ("records_rejected", "INTEGER DEFAULT 0"),
+        ("sync_telemetry", "TEXT"),
+    ]
+    for col_name, col_type in new_cols:
+        if col_name not in feed_cols:
+            cursor.execute(f"ALTER TABLE feed_sync_status ADD COLUMN {col_name} {col_type}")
 
     # 7. Create performance & security isolation indices
     indices = [

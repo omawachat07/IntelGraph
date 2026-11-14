@@ -30,12 +30,13 @@ class ThreatFeedIngestionWorker:
     def __init__(self, db: DatabaseManager | None = None) -> None:
         self.db = db or get_active_db_manager()
         self._lock = threading.Lock()
+        config.reload_env()
         self.threatfox_collector = ThreatFoxCollector(
-            api_key=config.threatfox_api_key,
+            api_key=config.get_threatfox_api_key(),
             timeout=config.provider_timeout_seconds,
         )
         self.urlhaus_collector = URLhausCollector(
-            api_key=config.urlhaus_api_key,
+            api_key=config.get_urlhaus_api_key(),
             timeout=config.provider_timeout_seconds,
         )
 
@@ -46,11 +47,11 @@ class ThreatFeedIngestionWorker:
             return False
 
         status = self.db.get_feed_sync_status(provider_id)
-        if not status or not status.get("last_sync_timestamp"):
+        if not status or not status.get("last_successful_sync_timestamp"):
             return True
 
         try:
-            last_dt = datetime.fromisoformat(status["last_sync_timestamp"])
+            last_dt = datetime.fromisoformat(status["last_successful_sync_timestamp"])
             interval = timedelta(hours=prov.update_interval_hours)
             return utc_now() >= (last_dt + interval)
         except Exception:
@@ -62,11 +63,27 @@ class ThreatFeedIngestionWorker:
         prov = provider_registry.get_provider(provider_id)
         name = prov.name if prov else "abuse.ch ThreatFox"
 
+        # Reload configuration to capture runtime .env updates
+        config.reload_env()
+        self.threatfox_collector.api_key = config.get_threatfox_api_key()
+
         logger.info(f"Starting sync cycle for provider: {name}")
         self.db.update_feed_sync_status(provider_id=provider_id, provider_name=name, status="running")
 
+        start_time = utc_now()
+        api_reachable = False
+        auth_successful = False
+        records_received = 0
+        records_parsed = 0
+        records_eligible = 0
+        records_duplicates = 0
+        records_inserted = 0
+        records_rejected = 0
+
         try:
             raw_items = self.threatfox_collector.fetch_recent_iocs(days=days, mock_payload=mock_payload)
+            api_reachable = True
+            auth_successful = True
             records_received = len(raw_items)
             indicators = self.threatfox_collector.parse_records(raw_items)
             records_parsed = len(indicators)
@@ -88,42 +105,96 @@ class ThreatFeedIngestionWorker:
                 else:
                     logger.debug(f"ThreatFox indicator disqualified: {ind.normalized_value} ({reason})")
 
-            eligibility_rejected = records_parsed - len(eligible_indicators)
+            records_eligible = len(eligible_indicators)
+            eligibility_rejected = records_parsed - records_eligible
+            records_rejected = parsing_rejected + eligibility_rejected
 
-            # Atomic database persistence
-            saved = self.db.save_indicators_batch(
+            # Atomic database persistence tracking new vs duplicate updates
+            inserted, duplicates = self.db.save_indicators_batch_with_stats(
                 eligible_indicators,
                 is_public=True,
                 provider_id=provider_id,
             )
+            records_inserted = inserted
+            records_duplicates = duplicates
 
             final_count = self.db.count_indicators(public_only=True)
             logger.info(
-                f"Ingestion Quality Report [threatfox]: received={records_received}, "
-                f"parsed={records_parsed}, parsing_rejected={parsing_rejected}, "
-                f"eligibility_disqualified={eligibility_rejected}, new_saved={saved}, "
-                f"final_public_corpus={final_count}"
+                f"Ingestion Quality Report [threatfox]: reachable={api_reachable}, auth={auth_successful}, "
+                f"received={records_received}, parsed={records_parsed}, eligible={records_eligible}, "
+                f"duplicates_skipped={records_duplicates}, inserted={records_inserted}, "
+                f"rejected={records_rejected}, final_public_corpus={final_count}"
             )
+
+            sync_telemetry = {
+                "api_reachable": api_reachable,
+                "auth_successful": auth_successful,
+                "records_received": records_received,
+                "records_parsed": records_parsed,
+                "records_eligible": records_eligible,
+                "records_duplicates": records_duplicates,
+                "records_inserted": records_inserted,
+                "records_rejected": records_rejected,
+                "start_time": start_time.isoformat(),
+                "completed_time": utc_now().isoformat(),
+                "error": None,
+            }
 
             next_run = utc_now() + timedelta(hours=prov.update_interval_hours if prov else 6)
             self.db.update_feed_sync_status(
                 provider_id=provider_id,
                 provider_name=name,
                 status="success",
-                indicators_added=saved,
+                indicators_added=records_inserted,
                 next_run=next_run,
+                api_reachable=api_reachable,
+                auth_successful=auth_successful,
+                records_received=records_received,
+                records_parsed=records_parsed,
+                records_eligible=records_eligible,
+                records_duplicates=records_duplicates,
+                records_inserted=records_inserted,
+                records_rejected=records_rejected,
+                sync_telemetry=sync_telemetry,
             )
-            logger.info(f"ThreatFox sync completed successfully: {saved} indicators committed.")
-            return saved
+            logger.info(f"ThreatFox sync completed successfully: {records_inserted} indicators committed.")
+            return records_inserted
         except Exception as e:
             error_msg = f"ThreatFox synchronization error: {str(e)}"
             logger.error(error_msg, exc_info=True)
+            is_401 = "401" in str(e) or "key required" in str(e).lower()
+            api_reachable = True if is_401 or "rate limit" in str(e).lower() or "403" in str(e) else False
+            auth_successful = False
+
+            sync_telemetry = {
+                "api_reachable": api_reachable,
+                "auth_successful": auth_successful,
+                "records_received": records_received,
+                "records_parsed": records_parsed,
+                "records_eligible": records_eligible,
+                "records_duplicates": records_duplicates,
+                "records_inserted": records_inserted,
+                "records_rejected": records_rejected,
+                "start_time": start_time.isoformat(),
+                "completed_time": utc_now().isoformat(),
+                "error": error_msg,
+            }
+
             self.db.update_feed_sync_status(
                 provider_id=provider_id,
                 provider_name=name,
                 status="failed",
                 indicators_added=0,
                 error_message=error_msg,
+                api_reachable=api_reachable,
+                auth_successful=auth_successful,
+                records_received=records_received,
+                records_parsed=records_parsed,
+                records_eligible=records_eligible,
+                records_duplicates=records_duplicates,
+                records_inserted=0,
+                records_rejected=records_rejected,
+                sync_telemetry=sync_telemetry,
             )
             return 0
 
@@ -133,11 +204,27 @@ class ThreatFeedIngestionWorker:
         prov = provider_registry.get_provider(provider_id)
         name = prov.name if prov else "abuse.ch URLhaus"
 
+        # Reload configuration to capture runtime .env updates
+        config.reload_env()
+        self.urlhaus_collector.api_key = config.get_urlhaus_api_key()
+
         logger.info(f"Starting sync cycle for provider: {name}")
         self.db.update_feed_sync_status(provider_id=provider_id, provider_name=name, status="running")
 
+        start_time = utc_now()
+        api_reachable = False
+        auth_successful = False
+        records_received = 0
+        records_parsed = 0
+        records_eligible = 0
+        records_duplicates = 0
+        records_inserted = 0
+        records_rejected = 0
+
         try:
             raw_items = self.urlhaus_collector.fetch_recent_urls(mock_payload=mock_payload)
+            api_reachable = True
+            auth_successful = True
             records_received = len(raw_items)
             indicators, rel_specs = self.urlhaus_collector.parse_records_with_relationships(raw_items)
             records_parsed = len(indicators)
@@ -159,14 +246,18 @@ class ThreatFeedIngestionWorker:
                 else:
                     logger.debug(f"URLhaus indicator disqualified: {ind.normalized_value} ({reason})")
 
-            eligibility_rejected = records_parsed - len(eligible_indicators)
+            records_eligible = len(eligible_indicators)
+            eligibility_rejected = records_parsed - records_eligible
+            records_rejected = parsing_rejected + eligibility_rejected
 
-            # Atomic database persistence
-            saved = self.db.save_indicators_batch(
+            # Atomic database persistence tracking new vs duplicate updates
+            inserted, duplicates = self.db.save_indicators_batch_with_stats(
                 eligible_indicators,
                 is_public=True,
                 provider_id=provider_id,
             )
+            records_inserted = inserted
+            records_duplicates = duplicates
 
             # Persist relationships for successfully saved indicators
             rels_saved = 0
@@ -189,31 +280,82 @@ class ThreatFeedIngestionWorker:
 
             final_count = self.db.count_indicators(public_only=True)
             logger.info(
-                f"Ingestion Quality Report [urlhaus]: received={records_received}, "
-                f"parsed={records_parsed}, parsing_rejected={parsing_rejected}, "
-                f"eligibility_disqualified={eligibility_rejected}, new_saved={saved}, "
-                f"relationships_persisted={rels_saved}, final_public_corpus={final_count}"
+                f"Ingestion Quality Report [urlhaus]: reachable={api_reachable}, auth={auth_successful}, "
+                f"received={records_received}, parsed={records_parsed}, eligible={records_eligible}, "
+                f"duplicates_skipped={records_duplicates}, inserted={records_inserted}, "
+                f"rejected={records_rejected}, relationships_persisted={rels_saved}, final_public_corpus={final_count}"
             )
+
+            sync_telemetry = {
+                "api_reachable": api_reachable,
+                "auth_successful": auth_successful,
+                "records_received": records_received,
+                "records_parsed": records_parsed,
+                "records_eligible": records_eligible,
+                "records_duplicates": records_duplicates,
+                "records_inserted": records_inserted,
+                "records_rejected": records_rejected,
+                "relationships_persisted": rels_saved,
+                "start_time": start_time.isoformat(),
+                "completed_time": utc_now().isoformat(),
+                "error": None,
+            }
 
             next_run = utc_now() + timedelta(hours=prov.update_interval_hours if prov else 4)
             self.db.update_feed_sync_status(
                 provider_id=provider_id,
                 provider_name=name,
                 status="success",
-                indicators_added=saved,
+                indicators_added=records_inserted,
                 next_run=next_run,
+                api_reachable=api_reachable,
+                auth_successful=auth_successful,
+                records_received=records_received,
+                records_parsed=records_parsed,
+                records_eligible=records_eligible,
+                records_duplicates=records_duplicates,
+                records_inserted=records_inserted,
+                records_rejected=records_rejected,
+                sync_telemetry=sync_telemetry,
             )
-            logger.info(f"URLhaus sync completed successfully: {saved} indicators committed.")
-            return saved
+            logger.info(f"URLhaus sync completed successfully: {records_inserted} indicators committed.")
+            return records_inserted
         except Exception as e:
             error_msg = f"URLhaus synchronization error: {str(e)}"
             logger.error(error_msg, exc_info=True)
+            is_401 = "401" in str(e) or "key required" in str(e).lower()
+            api_reachable = True if is_401 or "rate limit" in str(e).lower() or "403" in str(e) else False
+            auth_successful = False
+
+            sync_telemetry = {
+                "api_reachable": api_reachable,
+                "auth_successful": auth_successful,
+                "records_received": records_received,
+                "records_parsed": records_parsed,
+                "records_eligible": records_eligible,
+                "records_duplicates": records_duplicates,
+                "records_inserted": records_inserted,
+                "records_rejected": records_rejected,
+                "start_time": start_time.isoformat(),
+                "completed_time": utc_now().isoformat(),
+                "error": error_msg,
+            }
+
             self.db.update_feed_sync_status(
                 provider_id=provider_id,
                 provider_name=name,
                 status="failed",
                 indicators_added=0,
                 error_message=error_msg,
+                api_reachable=api_reachable,
+                auth_successful=auth_successful,
+                records_received=records_received,
+                records_parsed=records_parsed,
+                records_eligible=records_eligible,
+                records_duplicates=records_duplicates,
+                records_inserted=0,
+                records_rejected=records_rejected,
+                sync_telemetry=sync_telemetry,
             )
             return 0
 

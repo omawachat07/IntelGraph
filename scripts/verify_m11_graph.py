@@ -4,8 +4,8 @@ Verification script for M11 Relationship Explorer Graph rendering:
 2. OTX Pulse Context Mode: End-to-end transition from Threat Lookup to Relationship Explorer star-hub graph.
 """
 
-import time
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -13,6 +13,7 @@ SCREENSHOTS_DIR = ROOT_DIR / "screenshots" / "m11"
 SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 QA_URL = "http://127.0.0.1:8505"
+
 
 def main() -> None:
     print("=" * 75)
@@ -95,6 +96,7 @@ def main() -> None:
         browser.close()
 
     print("\nGraph verification finished successfully!")
+
 
 if __name__ == "__main__":
     main()

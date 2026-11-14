@@ -24,7 +24,7 @@ class URLhausCollector:
     SOURCE_NAME = "abuse.ch URLhaus"
 
     def __init__(self, api_key: str | None = None, timeout: float = 10.0):
-        self.api_key = api_key
+        self.api_key = (api_key or config.get_urlhaus_api_key() or "").strip() or None
         self.timeout = timeout
 
     def fetch_recent_urls(self, mock_payload: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -39,8 +39,9 @@ class URLhausCollector:
             "Accept": "application/json",
             "User-Agent": f"IntelGraph-URL-Collector/{config.app_version}",
         }
-        if self.api_key:
-            headers["Auth-Key"] = self.api_key.strip()
+        eff_key = (self.api_key or config.get_urlhaus_api_key() or "").strip() or None
+        if eff_key:
+            headers["Auth-Key"] = eff_key
 
         try:
             logger.info("Querying URLhaus API for recent malware URLs...")
@@ -65,12 +66,19 @@ class URLhausCollector:
                     return []
             elif response.status_code == 429:
                 logger.warning("URLhaus API rate limit exceeded (HTTP 429).")
-                raise RuntimeError("URLhaus API rate limit exceeded (HTTP 429)")
+                raise RuntimeError("URLhaus API rate limit exceeded (HTTP 429). Please back off before retrying.")
             elif response.status_code == 401:
                 logger.error(
-                    "URLhaus authentication failed (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch and set INTELGRAPH_URLHAUS_API_KEY in .env"
+                    "URLhaus authentication key required (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch/ and configure INTELGRAPH_URLHAUS_API_KEY in .env"
                 )
-                raise RuntimeError("URLhaus API key required (HTTP 401). Register free at https://auth.abuse.ch")
+                raise RuntimeError(
+                    "URLhaus authentication key required (HTTP 401). Register a free Auth-Key at https://auth.abuse.ch/ and configure INTELGRAPH_URLHAUS_API_KEY (or shared INTELGRAPH_ABUSECH_API_KEY) in .env"
+                )
+            elif response.status_code == 403:
+                logger.error("URLhaus access forbidden (HTTP 403).")
+                raise RuntimeError(
+                    "URLhaus access forbidden (HTTP 403). Verify account permissions at https://auth.abuse.ch/"
+                )
             else:
                 msg = f"URLhaus API returned HTTP status {response.status_code}"
                 logger.error(msg)

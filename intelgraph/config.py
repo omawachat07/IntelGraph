@@ -40,6 +40,7 @@ class IntelGraphConfig(BaseSettings):
     # Threat Intelligence Feed Providers
     threatfox_api_key: str | None = Field(default=None)
     urlhaus_api_key: str | None = Field(default=None)
+    abusech_api_key: str | None = Field(default=None)
     provider_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
     provider_max_response_bytes: int = Field(default=10485760, ge=1024)
     provider_rate_limit_per_minute: int = Field(default=60, ge=1)
@@ -92,12 +93,83 @@ class IntelGraphConfig(BaseSettings):
 
         if not self.database_url and os.environ.get("DATABASE_URL"):
             self.database_url = os.environ.get("DATABASE_URL")
+
+        # Resolve abuse.ch credentials with unified cross-service fallback
+        self._resolve_abusech_credentials()
+
+        if not self.otx_api_key and os.environ.get("OTX_API_KEY"):
+            self.otx_api_key = os.environ.get("OTX_API_KEY")
+        if self.otx_api_key:
+            self.otx_api_key = self.otx_api_key.strip() or None
+
+    def _resolve_abusech_credentials(self) -> None:
+        import os
+
+        # Check all possible alias names for abuse.ch credentials
+        abuse_aliases = [
+            "INTELGRAPH_ABUSECH_API_KEY",
+            "INTELGRAPH_ABUSE_CH_API_KEY",
+            "ABUSECH_API_KEY",
+            "ABUSE_CH_API_KEY",
+            "INTELGRAPH_AUTH_KEY",
+            "AUTH_KEY",
+        ]
+        if not self.abusech_api_key:
+            for alias in abuse_aliases:
+                val = os.environ.get(alias)
+                if val and val.strip():
+                    self.abusech_api_key = val.strip()
+                    break
+
         if not self.threatfox_api_key and os.environ.get("THREATFOX_API_KEY"):
             self.threatfox_api_key = os.environ.get("THREATFOX_API_KEY")
         if not self.urlhaus_api_key and os.environ.get("URLHAUS_API_KEY"):
             self.urlhaus_api_key = os.environ.get("URLHAUS_API_KEY")
-        if not self.otx_api_key and os.environ.get("OTX_API_KEY"):
-            self.otx_api_key = os.environ.get("OTX_API_KEY")
+
+        # Clean empty strings
+        if self.threatfox_api_key:
+            self.threatfox_api_key = self.threatfox_api_key.strip() or None
+        if self.urlhaus_api_key:
+            self.urlhaus_api_key = self.urlhaus_api_key.strip() or None
+        if self.abusech_api_key:
+            self.abusech_api_key = self.abusech_api_key.strip() or None
+
+    def get_threatfox_api_key(self) -> str | None:
+        """Resolve effective ThreatFox API key, falling back to shared abuse.ch credential."""
+        key = self.threatfox_api_key or self.abusech_api_key or self.urlhaus_api_key
+        return key.strip() if key and key.strip() else None
+
+    def get_urlhaus_api_key(self) -> str | None:
+        """Resolve effective URLhaus API key, falling back to shared abuse.ch credential."""
+        key = self.urlhaus_api_key or self.abusech_api_key or self.threatfox_api_key
+        return key.strip() if key and key.strip() else None
+
+    def has_abusech_auth(self, provider_id: str | None = None) -> bool:
+        """Check whether valid abuse.ch authentication is configured."""
+        if provider_id == "threatfox":
+            return self.get_threatfox_api_key() is not None
+        elif provider_id == "urlhaus":
+            return self.get_urlhaus_api_key() is not None
+        return (self.get_threatfox_api_key() is not None) or (self.get_urlhaus_api_key() is not None)
+
+    def reload_env(self) -> None:
+        """Reload configuration from disk / .env to pick up runtime credential updates."""
+        import os
+
+        from dotenv import load_dotenv
+
+        load_dotenv(override=True)
+        self.threatfox_api_key = os.environ.get("INTELGRAPH_THREATFOX_API_KEY") or os.environ.get("THREATFOX_API_KEY")
+        self.urlhaus_api_key = os.environ.get("INTELGRAPH_URLHAUS_API_KEY") or os.environ.get("URLHAUS_API_KEY")
+        self.abusech_api_key = (
+            os.environ.get("INTELGRAPH_ABUSECH_API_KEY")
+            or os.environ.get("ABUSECH_API_KEY")
+            or os.environ.get("INTELGRAPH_AUTH_KEY")
+        )
+        self.otx_api_key = os.environ.get("INTELGRAPH_OTX_API_KEY") or os.environ.get("OTX_API_KEY")
+        self._resolve_abusech_credentials()
+        if self.otx_api_key:
+            self.otx_api_key = self.otx_api_key.strip() or None
 
     def ensure_directories(self) -> None:
         """Ensure necessary runtime directories exist."""

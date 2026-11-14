@@ -157,6 +157,8 @@ class DatabaseManager:
             self.is_postgres = False
             if db_path:
                 self.db_path = Path(db_path)
+            elif self.database_url and self.database_url.startswith("sqlite:///"):
+                self.db_path = Path(self.database_url[len("sqlite:///") :])
             elif is_qa:
                 self.db_path = config.qa_db_path
             else:
@@ -515,11 +517,42 @@ class DatabaseManager:
         provider_id: str | None = None,
     ) -> int:
         """Save a batch of indicators in a single atomic transaction."""
-        saved_count = 0
-        for ind in indicators:
-            self.save_indicator(ind, is_public=is_public, owner_id=owner_id, provider_id=provider_id)
-            saved_count += 1
-        return saved_count
+        inserted, _ = self.save_indicators_batch_with_stats(
+            indicators, is_public=is_public, owner_id=owner_id, provider_id=provider_id
+        )
+        return inserted
+
+    def save_indicators_batch_with_stats(
+        self,
+        indicators: list[IndicatorRecord],
+        is_public: bool | None = None,
+        owner_id: str | None = None,
+        provider_id: str | None = None,
+    ) -> tuple[int, int]:
+        """Save a batch of indicators, returning (inserted_count, updated_duplicate_count)."""
+        inserted_count = 0
+        duplicate_count = 0
+        eff_public = is_public if is_public is not None else True
+        eff_owner = owner_id
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            for ind in indicators:
+                if eff_public:
+                    cursor.execute(
+                        "SELECT id FROM indicators WHERE normalized_value = ? AND type = ? AND is_public = 1",
+                        (ind.normalized_value, ind.type.value),
+                    )
+                else:
+                    cursor.execute(
+                        "SELECT id FROM indicators WHERE normalized_value = ? AND type = ? AND owner_id = ?",
+                        (ind.normalized_value, ind.type.value, eff_owner),
+                    )
+                if cursor.fetchone():
+                    duplicate_count += 1
+                else:
+                    inserted_count += 1
+                self.save_indicator(ind, is_public=is_public, owner_id=owner_id, provider_id=provider_id)
+        return inserted_count, duplicate_count
 
     def get_indicator_by_id(self, indicator_id: str) -> IndicatorRecord | None:
         """Retrieve single indicator by its ID, including all attached observations."""
@@ -1019,6 +1052,15 @@ class DatabaseManager:
         indicators_added: int = 0,
         error_message: str | None = None,
         next_run: datetime | None = None,
+        api_reachable: bool = False,
+        auth_successful: bool = False,
+        records_received: int = 0,
+        records_parsed: int = 0,
+        records_eligible: int = 0,
+        records_duplicates: int = 0,
+        records_inserted: int = 0,
+        records_rejected: int = 0,
+        sync_telemetry: dict[str, Any] | None = None,
     ) -> None:
         """Update or record synchronization checkpoint for an authorized threat provider."""
         with self.get_connection() as conn:
@@ -1027,6 +1069,7 @@ class DatabaseManager:
             next_str = next_run.isoformat() if next_run else None
             is_success = status.lower() in ("success", "completed", "ok")
             last_success_str = now_str if is_success else None
+            telemetry_str = json.dumps(sync_telemetry) if sync_telemetry else None
 
             cursor.execute(
                 """
@@ -1034,8 +1077,10 @@ class DatabaseManager:
                     provider_id, provider_name, last_sync_timestamp, last_successful_sync_timestamp,
                     last_sync_status, last_attempt_timestamp, last_attempt_status,
                     last_error_message, total_indicators_ingested, last_batch_count,
-                    next_scheduled_run, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    next_scheduled_run, api_reachable, auth_successful, records_received,
+                    records_parsed, records_eligible, records_duplicates, records_inserted,
+                    records_rejected, sync_telemetry, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(provider_id) DO UPDATE SET
                     last_sync_timestamp = excluded.last_sync_timestamp,
                     last_successful_sync_timestamp = COALESCE(excluded.last_successful_sync_timestamp, feed_sync_status.last_successful_sync_timestamp),
@@ -1043,9 +1088,18 @@ class DatabaseManager:
                     last_attempt_timestamp = excluded.last_attempt_timestamp,
                     last_attempt_status = excluded.last_attempt_status,
                     last_error_message = excluded.last_error_message,
-                    total_indicators_ingested = feed_sync_status.total_indicators_ingested + excluded.last_batch_count,
+                    total_indicators_ingested = feed_sync_status.total_indicators_ingested + excluded.records_inserted,
                     last_batch_count = excluded.last_batch_count,
                     next_scheduled_run = excluded.next_scheduled_run,
+                    api_reachable = excluded.api_reachable,
+                    auth_successful = excluded.auth_successful,
+                    records_received = excluded.records_received,
+                    records_parsed = excluded.records_parsed,
+                    records_eligible = excluded.records_eligible,
+                    records_duplicates = excluded.records_duplicates,
+                    records_inserted = excluded.records_inserted,
+                    records_rejected = excluded.records_rejected,
+                    sync_telemetry = excluded.sync_telemetry,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -1057,9 +1111,18 @@ class DatabaseManager:
                     now_str,
                     status,
                     error_message,
-                    indicators_added,
-                    indicators_added,
+                    records_inserted or indicators_added,
+                    records_inserted or indicators_added,
                     next_str,
+                    1 if api_reachable else 0,
+                    1 if auth_successful else 0,
+                    records_received,
+                    records_parsed,
+                    records_eligible,
+                    records_duplicates,
+                    records_inserted or indicators_added,
+                    records_rejected,
+                    telemetry_str,
                     now_str,
                 ),
             )

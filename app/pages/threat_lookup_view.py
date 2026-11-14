@@ -7,6 +7,7 @@ Floating UI copy tooltips, and provides honest no-result states without falsely 
 
 import html
 from datetime import datetime, timezone
+from typing import Any
 
 import streamlit as st
 
@@ -115,7 +116,7 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                     f"""
                     <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 12px 16px; margin: 12px 0;">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-                            <span class="ig-badge ig-badge-ipv4">Publication Series Detected</span>
+                            <span class="ig-badge ig-badge-domain">Repeated Reporting Pattern</span>
                             <span style="font-weight: 600; color: #38BDF8; font-size: 0.88rem;">Repeated Reporting Pattern Detected</span>
                         </div>
                         <div style="font-size: 0.80rem; color: #D1D5DB; line-height: 1.55;">
@@ -152,12 +153,80 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                             use_container_width=True,
                         ):
                             st.session_state["graph_mode"] = "otx_pulse"
-                            pulse_obs = []
-                            if pulse.id and pulse.id in st.session_state.get(f"{key_prefix}_pulse_obs_cache", {}):
-                                cached_page = st.session_state[f"{key_prefix}_pulse_obs_cache"][pulse.id]
-                                pulse_obs = cached_page.observables
+
+                            # Harvest targeted search match context
+                            search_key = f"pulse_search_{pulse.id}_{normalized}"
+                            s_res = st.session_state.get(search_key)
+
+                            # Harvest bulk preview cache
+                            pulse_obs_key = f"pulse_obs_{pulse.id}"
+                            bulk_res = st.session_state.get(pulse_obs_key)
+
+                            preview_observables = []
+                            if (
+                                bulk_res
+                                and getattr(bulk_res, "success", False)
+                                and getattr(bulk_res, "observables", None)
+                            ):
+                                preview_observables = bulk_res.observables
                             elif pulse.indicators:
-                                pulse_obs = pulse.indicators
+                                preview_observables = pulse.indicators
+
+                            # Assemble observables list with the exact searched target ALWAYS included
+                            obs_list: list[dict[str, Any]] = []
+                            seen_ind: set[str] = set()
+
+                            target_type_str = ioc_type.value if hasattr(ioc_type, "value") else str(ioc_type)
+                            target_desc = ""
+                            if s_res and getattr(s_res, "matched_observable", None):
+                                target_type_str = (
+                                    getattr(s_res.matched_observable, "type", target_type_str) or target_type_str
+                                )
+                                target_desc = getattr(s_res.matched_observable, "description", "") or ""
+
+                            obs_list.append(
+                                {
+                                    "indicator": normalized,
+                                    "type": target_type_str,
+                                    "description": target_desc,
+                                    "is_target": True,
+                                }
+                            )
+                            seen_ind.add(normalized.strip().lower())
+
+                            # Add bounded sample of co-reported observables from preview
+                            SAMPLE_CAP = 50
+                            sample_count = 0
+                            for o in preview_observables:
+                                raw_i = getattr(o, "indicator", None) or (
+                                    o.get("indicator") if isinstance(o, dict) else str(o)
+                                )
+                                if not raw_i or raw_i.strip().lower() in seen_ind:
+                                    continue
+                                seen_ind.add(raw_i.strip().lower())
+                                o_type = getattr(o, "type", "domain") or (
+                                    o.get("type", "domain") if isinstance(o, dict) else "domain"
+                                )
+                                o_desc = getattr(o, "description", "") or (
+                                    o.get("description", "") if isinstance(o, dict) else ""
+                                )
+                                obs_list.append(
+                                    {
+                                        "indicator": raw_i.strip(),
+                                        "type": str(o_type),
+                                        "description": str(o_desc),
+                                        "is_target": False,
+                                    }
+                                )
+                                sample_count += 1
+                                if sample_count >= SAMPLE_CAP - 1:
+                                    break
+
+                            total_reported = pulse.indicator_count or (
+                                getattr(s_res, "total_reported_count", 0) if s_res else len(obs_list)
+                            )
+                            if bulk_res and getattr(bulk_res, "total_reported_count", 0) > 0:
+                                total_reported = bulk_res.total_reported_count
 
                             st.session_state["otx_pulse_graph_context"] = {
                                 "pulse_id": pulse.id or f"pulse-{idx}",
@@ -166,12 +235,33 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                                 "pulse_created": pulse.created or "Not recorded",
                                 "pulse_tags": pulse.tags or [],
                                 "pulse_web_url": pulse.web_url,
-                                "pulse_indicator_count": pulse.indicator_count or len(pulse_obs),
+                                "pulse_indicator_count": total_reported,
                                 "searched_indicator": normalized,
-                                "observables": [
-                                    {"indicator": obs.indicator, "type": obs.type, "description": obs.description}
-                                    for obs in pulse_obs
-                                ],
+                                "searched_type": target_type_str,
+                                "targeted_match": {
+                                    "found": bool(
+                                        s_res
+                                        and getattr(s_res, "outcome", None) == OTXPulseSearchOutcome.EXACT_MATCH_FOUND
+                                    ),
+                                    "page": getattr(s_res, "pages_checked", None) if s_res else None,
+                                    "observables_evaluated": getattr(s_res, "observables_retrieved", None)
+                                    if s_res
+                                    else None,
+                                    "total_reported": getattr(s_res, "total_reported_count", total_reported)
+                                    if s_res
+                                    else total_reported,
+                                    "matched_type": getattr(s_res.matched_observable, "type", target_type_str)
+                                    if (s_res and getattr(s_res, "matched_observable", None))
+                                    else target_type_str,
+                                    "matched_description": getattr(s_res.matched_observable, "description", "")
+                                    if (s_res and getattr(s_res, "matched_observable", None))
+                                    else "",
+                                }
+                                if s_res
+                                else None,
+                                "observables": obs_list,
+                                "sample_limit": SAMPLE_CAP,
+                                "total_preview_loaded": len(preview_observables),
                             }
                             st.session_state["nav_page"] = "Relationship Explorer"
                             st.rerun()
@@ -206,9 +296,9 @@ def render_otx_enrichment_section(ioc_type, normalized: str, key_prefix: str = "
                         if pulse.id and pulse.id in pulse_to_series:
                             series_meta_html = f"""
                             <div style="font-size: 0.82rem; margin-bottom: 6px;">
-                                <b style="color: #9BA3B8;">Publication Series:</b>
+                                <b style="color: #9BA3B8;">Reporting Pattern:</b>
                                 <span style="color: #38BDF8; font-weight: 500;">{html.escape(pulse_to_series[pulse.id])}</span>
-                                <span style="color: #656D84; font-size: 0.74rem; font-style: italic; margin-left: 4px;">(Recurring tracking)</span>
+                                <span style="color: #656D84; font-size: 0.74rem; font-style: italic; margin-left: 4px;">(Recurring metadata grouping)</span>
                             </div>
                             """
                         st.markdown(

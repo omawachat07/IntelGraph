@@ -129,6 +129,15 @@ CREATE TABLE IF NOT EXISTS feed_sync_status (
     total_indicators_ingested INTEGER NOT NULL DEFAULT 0,
     last_batch_count INTEGER NOT NULL DEFAULT 0,
     next_scheduled_run TEXT,
+    api_reachable INTEGER DEFAULT 0,
+    auth_successful INTEGER DEFAULT 0,
+    records_received INTEGER DEFAULT 0,
+    records_parsed INTEGER DEFAULT 0,
+    records_eligible INTEGER DEFAULT 0,
+    records_duplicates INTEGER DEFAULT 0,
+    records_inserted INTEGER DEFAULT 0,
+    records_rejected INTEGER DEFAULT 0,
+    sync_telemetry TEXT,
     updated_at TEXT NOT NULL
 );
 
