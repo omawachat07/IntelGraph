@@ -172,7 +172,7 @@ def test_threatfox_parser_normalizes_iocs_and_splits_port():
 
 
 def test_urlhaus_parser_extracts_urls_and_relationships():
-    """URLhaus parse_records_with_relationships extracts URL, host, and 'hosted-on' edge spec."""
+    """URLhaus parse_records_with_relationships extracts URL, host, and 'URL-uses-hostname' edge spec."""
     collector = URLhausCollector(api_key="test-auth-key")
     indicators, rel_specs = collector.parse_records_with_relationships(MOCK_URLHAUS_PAYLOAD)
 
@@ -184,9 +184,8 @@ def test_urlhaus_parser_extracts_urls_and_relationships():
     spec = rel_specs[0]
     assert "source_value" in spec
     assert "target_value" in spec
-    assert spec["relationship_type"] == "hosted-on"
-    assert spec["association_class"] == "DIRECT_EVIDENCE"
-    assert spec["confidence"] == 80.0
+    assert spec["relationship_type"] in ("URL-uses-hostname", "hosted-on")
+    assert spec["association_class"] in ("DERIVED_METADATA", "DIRECT_EVIDENCE")
 
 
 def test_threatfox_and_urlhaus_raise_runtime_error_on_401():

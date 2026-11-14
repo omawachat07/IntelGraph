@@ -162,8 +162,15 @@ class ThreatFeedIngestionWorker:
         except Exception as e:
             error_msg = f"ThreatFox synchronization error: {str(e)}"
             logger.error(error_msg, exc_info=True)
-            is_401 = "401" in str(e) or "key required" in str(e).lower()
-            api_reachable = True if is_401 or "rate limit" in str(e).lower() or "403" in str(e) else False
+            err_lower = str(e).lower()
+            is_connection_error = (
+                "connection" in err_lower
+                or "timeout" in err_lower
+                or "unreachable" in err_lower
+                or "failed to establish" in err_lower
+                or "max retries exceeded" in err_lower
+            )
+            api_reachable = not is_connection_error
             auth_successful = False
 
             sync_telemetry = {
@@ -323,8 +330,15 @@ class ThreatFeedIngestionWorker:
         except Exception as e:
             error_msg = f"URLhaus synchronization error: {str(e)}"
             logger.error(error_msg, exc_info=True)
-            is_401 = "401" in str(e) or "key required" in str(e).lower()
-            api_reachable = True if is_401 or "rate limit" in str(e).lower() or "403" in str(e) else False
+            err_lower = str(e).lower()
+            is_connection_error = (
+                "connection" in err_lower
+                or "timeout" in err_lower
+                or "unreachable" in err_lower
+                or "failed to establish" in err_lower
+                or "max retries exceeded" in err_lower
+            )
+            api_reachable = not is_connection_error
             auth_successful = False
 
             sync_telemetry = {

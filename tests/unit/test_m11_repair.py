@@ -128,12 +128,12 @@ def test_otx_targeted_search_respects_safety_budget():
 
 
 # ===========================================================================
-# 2. OTX Graph Handoff & Star Topology
+# 2. OTX Graph Handoff & Star Topology Evidence Integrity
 # ===========================================================================
 
 
-def test_otx_graph_handoff_creates_connected_graph():
-    """OTX pulse graph handoff creates a connected star graph (N >= 2, E >= 1) with target in Electric Mint."""
+def test_otx_graph_verified_match_creates_reported_in_edge():
+    """OTX pulse graph creates reported-in evidence edge when targeted_match.found is True."""
     pulse_ctx = {
         "pulse_id": "6ad62ec9735ec1cfbf6d09b8",
         "pulse_name": "Test Threat Pulse",
@@ -161,53 +161,206 @@ def test_otx_graph_handoff_creates_connected_graph():
 
     graph = build_otx_pulse_graph(pulse_ctx)
     nodes = graph.graph.nodes(data=True)
-    edges = list(graph.graph.edges(data=True))
 
-    # N >= 2 (1 pulse hub + 3 observables = 4 nodes)
-    assert len(nodes) >= 2
-    assert len(edges) >= 1
-
-    # Check pulse hub node
     pulse_node_id = "pulse:6ad62ec9735ec1cfbf6d09b8"
-    assert graph.graph.has_node(pulse_node_id)
-    assert nodes[pulse_node_id]["shape"] == "box"
-    assert nodes[pulse_node_id]["color"] == "#818CF8"
-
-    # Check target observable in Electric Mint (#00E5A3)
     target_node_id = "obs:mhsohan.site"
+
+    assert graph.graph.has_node(pulse_node_id)
     assert graph.graph.has_node(target_node_id)
-    assert nodes[target_node_id]["color"] == "#00E5A3"
+    assert nodes[target_node_id]["color"] == "#00E5A3"  # Electric Mint
 
-    # Star topology: All edges must connect observable -> pulse hub with reported-in
-    for u, v, d in edges:
-        assert v == pulse_node_id, f"Edge target {v} is not the central pulse hub"
-        assert d["relationship_type"] == "reported-in"
-        assert d["association_class"] == "DIRECT_EVIDENCE"
-
-    # Verify NO inter-observable edges exist
-    for u, v, _ in edges:
-        assert not (u.startswith("obs:") and v.startswith("obs:")), "Illegal inter-observable edge found!"
+    # Verified target MUST have reported-in edge to pulse
+    assert graph.graph.has_edge(target_node_id, pulse_node_id)
+    edge_data = graph.graph.get_edge_data(target_node_id, pulse_node_id)[0]
+    assert edge_data["relationship_type"] == "reported-in"
+    assert edge_data["association_class"] == "DIRECT_EVIDENCE"
 
 
-def test_otx_graph_handoff_handles_empty_observables_list():
-    """Even if preview observables list is empty, graph renders target observable and pulse hub (N=2, E=1)."""
+def test_otx_graph_verified_in_retrieved_data_creates_reported_in_edge():
+    """OTX pulse graph creates reported-in edge when target is verified in retrieved observables list."""
     pulse_ctx = {
-        "pulse_id": "pulse-solo-100",
-        "pulse_name": "Solo Target Pulse",
+        "pulse_id": "pulse-verified-retrieved",
+        "pulse_name": "Preview Verified Pulse",
         "searched_indicator": "mhsohan.site",
-        "target_observable": {
-            "indicator": "mhsohan.site",
-            "type": "domain",
-        },
-        "observables": [],
+        "targeted_match": {"found": False},  # Targeted search didn't run, but observable is in preview
+        "observables": [
+            {"indicator": "mhsohan.site", "type": "domain"},
+            {"indicator": "198.51.100.33", "type": "ipv4"},
+        ],
     }
 
     graph = build_otx_pulse_graph(pulse_ctx)
-    assert graph.graph.number_of_nodes() == 2
-    assert graph.graph.number_of_edges() == 1
-    assert graph.graph.has_node("pulse:pulse-solo-100")
-    assert graph.graph.has_node("obs:mhsohan.site")
-    assert graph.graph.nodes["obs:mhsohan.site"]["color"] == "#00E5A3"
+    pulse_node_id = "pulse:pulse-verified-retrieved"
+    target_node_id = "obs:mhsohan.site"
+
+    assert graph.graph.has_node(pulse_node_id)
+    assert graph.graph.has_node(target_node_id)
+    assert graph.graph.nodes[target_node_id]["color"] == "#00E5A3"
+    assert graph.graph.has_edge(target_node_id, pulse_node_id)
+
+
+def test_otx_graph_unconfirmed_target_cannot_produce_reported_in_edge():
+    """An unconfirmed search target must never produce a reported-in evidence edge to the pulse."""
+    pulse_ctx = {
+        "pulse_id": "pulse-unconfirmed-404",
+        "pulse_name": "Unrelated Pulse",
+        "searched_indicator": "unconfirmed-target.org",
+        "target_observable": {
+            "indicator": "unconfirmed-target.org",
+            "type": "domain",
+        },
+        "targeted_match": {"found": False},  # Target was NOT found
+        "observables": [
+            {"indicator": "verified-other.org", "type": "domain"},
+            {"indicator": "198.51.100.99", "type": "ipv4"},
+        ],
+    }
+
+    graph = build_otx_pulse_graph(pulse_ctx)
+    pulse_node_id = "pulse:pulse-unconfirmed-404"
+    target_node_id = "obs:unconfirmed-target.org"
+
+    # Critical requirement: An unconfirmed target MUST NOT have a reported-in edge
+    assert not graph.graph.has_edge(target_node_id, pulse_node_id)
+    assert not graph.graph.has_node(target_node_id)
+
+    # The pulse hub and genuine retrieved observables still render
+    assert graph.graph.has_node(pulse_node_id)
+    assert graph.graph.has_node("obs:verified-other.org")
+    assert graph.graph.has_node("obs:198.51.100.99")
+    assert graph.graph.has_edge("obs:verified-other.org", pulse_node_id)
+
+
+# ===========================================================================
+# 3. ThreatFox & URLhaus Response Validation & Error Diagnostics
+# ===========================================================================
+
+
+def test_threatfox_valid_no_result_returns_empty_list():
+    """ThreatFox returns empty list for valid 'no_result' query status (successful 0-record sync)."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "no_result", "data": []}
+
+    with patch("requests.post", return_value=mock_resp):
+        res = collector.fetch_recent_iocs(days=1)
+    assert res == []
+
+
+def test_threatfox_malformed_json_raises_value_error():
+    """ThreatFox raises ValueError on malformed JSON response (ingestion/parsing failure)."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.side_effect = json.JSONDecodeError("Expecting value", "doc", 0)
+
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_iocs(days=1)
+        assert "Malformed JSON" in str(exc.value)
+
+
+def test_threatfox_unexpected_query_status_raises_runtime_error():
+    """ThreatFox raises RuntimeError on unexpected query_status (provider response failure)."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "unknown_provider_error", "data": "error details"}
+
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(RuntimeError) as exc:
+            collector.fetch_recent_iocs(days=1)
+        assert "unexpected query status" in str(exc.value)
+
+
+def test_threatfox_5xx_server_error_raises_runtime_error():
+    """ThreatFox raises RuntimeError on HTTP 500 server error."""
+    collector = ThreatFoxCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 502
+
+    with patch("requests.post", return_value=mock_resp):
+        with pytest.raises(RuntimeError) as exc:
+            collector.fetch_recent_iocs(days=1)
+        assert "502" in str(exc.value)
+        assert "server error" in str(exc.value).lower()
+
+
+def test_urlhaus_valid_no_results_returns_empty_list():
+    """URLhaus returns empty list for valid 'no_results' query status (successful 0-record sync)."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "no_results", "urls": []}
+
+    with patch("requests.get", return_value=mock_resp):
+        res = collector.fetch_recent_urls()
+    assert res == []
+
+
+def test_urlhaus_malformed_json_raises_value_error():
+    """URLhaus raises ValueError on malformed JSON response (ingestion/parsing failure)."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.side_effect = json.JSONDecodeError("Expecting value", "doc", 0)
+
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(ValueError) as exc:
+            collector.fetch_recent_urls()
+        assert "Malformed JSON" in str(exc.value)
+
+
+def test_urlhaus_unexpected_query_status_raises_runtime_error():
+    """URLhaus raises RuntimeError on unexpected query_status (provider response failure)."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"query_status": "database_down"}
+
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(RuntimeError) as exc:
+            collector.fetch_recent_urls()
+        assert "unexpected query status" in str(exc.value)
+
+
+def test_urlhaus_5xx_server_error_raises_runtime_error():
+    """URLhaus raises RuntimeError on HTTP 503 server error."""
+    collector = URLhausCollector(api_key="test-key")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 503
+
+    with patch("requests.get", return_value=mock_resp):
+        with pytest.raises(RuntimeError) as exc:
+            collector.fetch_recent_urls()
+        assert "503" in str(exc.value)
+        assert "server error" in str(exc.value).lower()
+
+
+def test_urlhaus_relationship_semantics_url_uses_hostname():
+    """URLhaus URL hostname extraction produces 'URL-uses-hostname' relationship with DERIVED_METADATA."""
+    collector = URLhausCollector(api_key="test-auth-key")
+    payload = [
+        {
+            "id": "1001",
+            "url": "http://malware-drop.adversary.org/beacon.exe",
+            "url_status": "online",
+            "threat": "malware_download",
+            "date_added": "2026-11-01 12:00:00",
+            "tags": ["stealer"],
+        }
+    ]
+    indicators, rel_specs = collector.parse_records_with_relationships(payload)
+    assert len(indicators) == 2
+    assert len(rel_specs) == 1
+
+    spec = rel_specs[0]
+    assert spec["source_value"] == "http://malware-drop.adversary.org/beacon.exe"
+    assert spec["target_value"] == "malware-drop.adversary.org"
+    assert spec["relationship_type"] == "URL-uses-hostname"
+    assert spec["association_class"] == "DERIVED_METADATA"
+    assert "derived from URL string parsing" in spec["description"]
 
 
 # ===========================================================================

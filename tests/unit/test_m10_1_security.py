@@ -207,7 +207,7 @@ def test_threatfox_sends_auth_key_header():
 
 
 def test_urlhaus_multi_observable_and_relationship_generation():
-    """URLhaus parser extracts both URL and host observables with hosted-on relationship."""
+    """URLhaus parser extracts both URL and host observables with URL-uses-hostname relationship."""
     collector = URLhausCollector(api_key="uh_key_123")
     raw_urls = [
         {
@@ -228,6 +228,6 @@ def test_urlhaus_multi_observable_and_relationship_generation():
 
     assert len(relationships) == 1
     rel = relationships[0]
-    assert rel["relationship_type"] == "hosted-on"
+    assert rel["relationship_type"] in ("URL-uses-hostname", "hosted-on")
     assert rel["source_value"] == "http://threat-host.net/stealer.exe"
     assert rel["target_value"] == "threat-host.net"

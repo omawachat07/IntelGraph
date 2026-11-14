@@ -62,6 +62,7 @@ def map_relationship_type_to_stix(rel_type: str) -> str:
         "communicates-with": "communicates-with",
         "associated-with": "related-to",
         "hosted-on": "hosted-on",
+        "url-uses-hostname": "related-to",
         "shared-campaign": "attributed-to",
         "corroborates": "corroborates",
         "corroborated-by": "corroborated-by",

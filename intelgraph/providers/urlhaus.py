@@ -54,16 +54,34 @@ class URLhausCollector:
                 try:
                     data = response.json()
                 except Exception as je:
-                    logger.error(f"Failed to decode URLhaus response JSON: {je}")
-                    return []
+                    msg = f"Malformed JSON response from URLhaus: {je}"
+                    logger.error(msg)
+                    raise ValueError(msg) from je
 
-                if data.get("query_status") == "ok":
-                    return data.get("urls", [])
-                elif data.get("query_status") == "no_results":
+                if not isinstance(data, dict):
+                    msg = "URLhaus response schema error: expected JSON object"
+                    logger.error(msg)
+                    raise ValueError(msg)
+
+                query_status = data.get("query_status")
+                if query_status == "ok":
+                    raw_urls = data.get("urls")
+                    if raw_urls is None:
+                        return []
+                    if not isinstance(raw_urls, list):
+                        msg = (
+                            f"URLhaus response schema error: 'urls' field must be a list, got {type(raw_urls).__name__}"
+                        )
+                        logger.error(msg)
+                        raise ValueError(msg)
+                    return raw_urls
+                elif query_status == "no_results":
+                    logger.info("URLhaus returned valid no_results status (0 active URLs in queried window).")
                     return []
                 else:
-                    logger.warning(f"URLhaus returned unexpected query status: {data.get('query_status')}")
-                    return []
+                    msg = f"URLhaus returned unexpected query status '{query_status}': {data}"
+                    logger.warning(msg)
+                    raise RuntimeError(msg)
             elif response.status_code == 429:
                 logger.warning("URLhaus API rate limit exceeded (HTTP 429).")
                 raise RuntimeError("URLhaus API rate limit exceeded (HTTP 429). Please back off before retrying.")
@@ -79,8 +97,12 @@ class URLhausCollector:
                 raise RuntimeError(
                     "URLhaus access forbidden (HTTP 403). Verify account permissions at https://auth.abuse.ch/"
                 )
+            elif 500 <= response.status_code < 600:
+                msg = f"URLhaus upstream server error (HTTP {response.status_code}). Server temporarily unavailable."
+                logger.error(msg)
+                raise RuntimeError(msg)
             else:
-                msg = f"URLhaus API returned HTTP status {response.status_code}"
+                msg = f"URLhaus API returned unexpected HTTP status {response.status_code}"
                 logger.error(msg)
                 raise RuntimeError(msg)
         except Exception as e:
@@ -99,8 +121,9 @@ class URLhausCollector:
         self, raw_items: list[dict[str, Any]]
     ) -> tuple[list[IndicatorRecord], list[dict[str, Any]]]:
         """
-        Extract both URL observables and hosting domain/IP observables,
-        generating 'hosted-on' relational correlation structures.
+        Extract both URL observables and parsed hostname observables,
+        generating 'URL-uses-hostname' relationship specifications.
+        Hostname is derived purely from URL string parsing, not DNS resolution or verified hosting.
         """
         indicators: list[IndicatorRecord] = []
         relationships: list[dict[str, Any]] = []
@@ -204,10 +227,10 @@ class URLhausCollector:
                         "source_type": url_type.value,
                         "target_value": normalized_host,
                         "target_type": host_type.value,
-                        "relationship_type": "hosted-on",
-                        "association_class": "DIRECT_EVIDENCE",
-                        "description": f"URL is hosted on infrastructure {normalized_host}",
-                        "confidence": 80.0,
+                        "relationship_type": "URL-uses-hostname",
+                        "association_class": "DERIVED_METADATA",
+                        "description": f"URL structure references hostname {normalized_host} (derived from URL string parsing; does not establish verified operational DNS resolution or infrastructure hosting)",
+                        "confidence": 75.0,
                         "source_ref": f"URLhaus ID: {item.get('id', 'N/A')}",
                     }
                 )

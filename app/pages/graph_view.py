@@ -21,6 +21,8 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
     """
     Build a session-scoped star graph with the OTX pulse as the central hub node.
     Strict semantics: Observable -> reported-in -> Pulse.
+    Evidence rule: A reported-in edge is created ONLY when targeted_match.found is True
+    or the exact observable is independently verified in the pulse's retrieved observable data.
     Co-reporting does NOT imply operational connectivity or common ownership.
     """
     intel_graph = IntelligenceGraph()
@@ -56,12 +58,29 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
     )
 
     seen_indicators: set[str] = set()
+    observables = pulse_ctx.get("observables", [])
 
-    # 1. ALWAYS add the primary target observable if specified
+    # Verify if target observable is confirmed
     target_obs_dict = pulse_ctx.get("target_observable") or {}
-    target_val = target_obs_dict.get("indicator") or searched_target
+    target_val = (target_obs_dict.get("indicator") or searched_target).strip()
+
+    t_match = pulse_ctx.get("targeted_match") or {}
+    is_targeted_match = bool(t_match.get("found"))
+
+    is_in_retrieved = False
     if target_val:
-        t_clean = target_val.strip()
+        t_lower = target_val.lower()
+        for obs in observables:
+            raw_val = obs.get("indicator") if isinstance(obs, dict) else getattr(obs, "indicator", str(obs))
+            if raw_val and raw_val.strip().lower() == t_lower:
+                is_in_retrieved = True
+                break
+
+    is_verified_target = is_targeted_match or is_in_retrieved
+
+    # 1. Add verified target observable with prominent Electric Mint styling and reported-in evidence edge
+    if target_val and is_verified_target:
+        t_clean = target_val
         seen_indicators.add(t_clean.lower())
         t_type = str(target_obs_dict.get("type") or "domain").lower()
         t_node_id = f"obs:{t_clean}"
@@ -78,10 +97,10 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
 
         t_tooltip = (
             f"<div style='font-family:IBM Plex Sans, sans-serif; font-size:12px; color:#F0F3FA; background:#161922; border:1px solid #252B3D; border-radius:5px; padding:10px 12px; line-height:1.4;'>"
-            f"<div style='font-size:10px; text-transform:uppercase; color:#00E5A3; font-weight:700;'>{safe_t_type} &bull; TARGET IOC</div>"
+            f"<div style='font-size:10px; text-transform:uppercase; color:#00E5A3; font-weight:700;'>{safe_t_type} &bull; VERIFIED TARGET IOC</div>"
             f"<div style='font-family:IBM Plex Mono, monospace; font-size:13px; color:#00E5A3; font-weight:700; margin:3px 0 5px 0;'>{safe_t_val}</div>"
             f"<div style='color:#9BA3B8;'>Provenance: <span style='color:#F0F3FA;'>AlienVault OTX Community Pulse #{html.escape(pulse_id[:8])}</span></div>"
-            f"<div style='color:#9BA3B8;'>Status: <span style='color:#00E5A3; font-weight:600;'>Exact Target Match</span></div>"
+            f"<div style='color:#9BA3B8;'>Status: <span style='color:#00E5A3; font-weight:600;'>Exact Target Match Confirmed</span></div>"
             f"</div>"
         )
 
@@ -115,8 +134,6 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
         )
 
     # 2. Add sampled co-reported observables from pulse preview
-    observables = pulse_ctx.get("observables", [])
-
     for obs in observables:
         raw_val = obs.get("indicator") if isinstance(obs, dict) else getattr(obs, "indicator", str(obs))
         if not raw_val:
@@ -130,7 +147,7 @@ def build_otx_pulse_graph(pulse_ctx: dict[str, Any]) -> IntelligenceGraph:
         ioc_type_str = str(raw_type).lower()
 
         # Check if this observable matches the searched target
-        is_target = val.lower() == searched_target_lower
+        is_target = (val.lower() == searched_target_lower) and is_verified_target
 
         # Style by observable type
         node_color = "#00E5A3" if is_target else "#38BDF8"
@@ -243,6 +260,15 @@ def render_otx_pulse_graph_view():
 
     # Exact match evidence banner (if targeted search confirmed)
     t_match = pulse_ctx.get("targeted_match") or {}
+    target_clean = (target_ind or "").strip()
+    is_in_retrieved = False
+    if target_clean:
+        for obs in pulse_ctx.get("observables", []):
+            raw_val = obs.get("indicator") if isinstance(obs, dict) else getattr(obs, "indicator", str(obs))
+            if raw_val and raw_val.strip().lower() == target_clean.lower():
+                is_in_retrieved = True
+                break
+
     if t_match.get("found"):
         page_found = t_match.get("page", 1)
         eval_ind = t_match.get("evaluated_indicators", 0)
@@ -258,6 +284,37 @@ def render_otx_pulse_graph_view():
                 <div style="margin-top: 6px; font-size: 0.84rem; color: #D1D5DB; line-height: 1.5;">
                     Target observable <code style="color:#00E5A3; font-weight: 600;">{html.escape(target_ind)}</code> was confirmed in this pulse on <strong>page {page_found}</strong>.
                     Search evaluated <strong>{eval_ind:,} of {pulse_count:,}</strong> observables ({pages_searched} pages evaluated out of the {max_pages}-page safety budget).
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    elif is_in_retrieved:
+        st.markdown(
+            f"""
+            <div style="background: rgba(0, 229, 163, 0.08); border: 1px solid rgba(0, 229, 163, 0.35); border-radius: 6px; padding: 12px 16px; margin-bottom: 14px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="color: #00E5A3; font-size: 1.1rem; font-weight: 700;">✓</span>
+                    <span style="color: #00E5A3; font-weight: 700; font-size: 0.92rem;">Exact IOC Match Verified in Retrieved Pulse Data</span>
+                </div>
+                <div style="margin-top: 6px; font-size: 0.84rem; color: #D1D5DB; line-height: 1.5;">
+                    Target observable <code style="color:#00E5A3; font-weight: 600;">{html.escape(target_ind)}</code> is verified present in the retrieved records of this pulse.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    elif target_clean:
+        st.markdown(
+            f"""
+            <div style="background: rgba(229, 168, 59, 0.08); border: 1px solid rgba(229, 168, 59, 0.35); border-radius: 6px; padding: 12px 16px; margin-bottom: 14px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="color: #E5A83B; font-size: 1.1rem; font-weight: 700;">⚠</span>
+                    <span style="color: #E5A83B; font-weight: 700; font-size: 0.92rem;">Unconfirmed Search Target (Not Verified in Pulse)</span>
+                </div>
+                <div style="margin-top: 6px; font-size: 0.84rem; color: #D1D5DB; line-height: 1.5;">
+                    The searched observable <code style="color:#E5A83B; font-weight: 600;">{html.escape(target_ind)}</code> was not confirmed as an exact match in this community pulse.
+                    It is strictly omitted from the evidence graph, and no <code>reported-in</code> evidence edges are established.
                 </div>
             </div>
             """,

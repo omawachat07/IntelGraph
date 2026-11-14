@@ -56,17 +56,32 @@ class ThreatFoxCollector:
                 try:
                     data = response.json()
                 except Exception as je:
-                    logger.error(f"Failed to decode ThreatFox response JSON: {je}")
-                    return []
+                    msg = f"Malformed JSON response from ThreatFox: {je}"
+                    logger.error(msg)
+                    raise ValueError(msg) from je
 
-                if data.get("query_status") == "ok":
-                    return data.get("data", [])
-                elif data.get("query_status") == "no_result":
-                    logger.info("ThreatFox returned zero indicators for the queried window.")
+                if not isinstance(data, dict):
+                    msg = "ThreatFox response schema error: expected JSON object"
+                    logger.error(msg)
+                    raise ValueError(msg)
+
+                query_status = data.get("query_status")
+                if query_status == "ok":
+                    raw_data = data.get("data")
+                    if raw_data is None:
+                        return []
+                    if not isinstance(raw_data, list):
+                        msg = f"ThreatFox response schema error: 'data' field must be a list, got {type(raw_data).__name__}"
+                        logger.error(msg)
+                        raise ValueError(msg)
+                    return raw_data
+                elif query_status == "no_result":
+                    logger.info("ThreatFox returned valid no_result status (0 indicators in queried window).")
                     return []
                 else:
-                    logger.warning(f"ThreatFox returned unexpected query status: {data.get('query_status')}")
-                    return []
+                    msg = f"ThreatFox returned unexpected query status '{query_status}': {data.get('data') or data}"
+                    logger.warning(msg)
+                    raise RuntimeError(msg)
             elif response.status_code == 429:
                 logger.warning("ThreatFox API rate limit exceeded (HTTP 429). Backing off.")
                 raise RuntimeError("ThreatFox API rate limit exceeded (HTTP 429). Please back off before retrying.")
@@ -82,8 +97,12 @@ class ThreatFoxCollector:
                 raise RuntimeError(
                     "ThreatFox access forbidden (HTTP 403). Verify account permissions at https://auth.abuse.ch/"
                 )
+            elif 500 <= response.status_code < 600:
+                msg = f"ThreatFox upstream server error (HTTP {response.status_code}). Server temporarily unavailable."
+                logger.error(msg)
+                raise RuntimeError(msg)
             else:
-                msg = f"ThreatFox API returned HTTP status {response.status_code}"
+                msg = f"ThreatFox API returned unexpected HTTP status {response.status_code}"
                 logger.error(msg)
                 raise RuntimeError(msg)
         except Exception as e:

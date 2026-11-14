@@ -32,11 +32,13 @@ def get_public_provider_status(
       - Active & Populated (when records > 0)
       - Synced (0 Public Records) (when sync succeeded upstream but 0 eligible public records qualified)
       - Auth Key Required (HTTP 401)
-      - Rate Limited (HTTP 429)
       - Access Forbidden (HTTP 403)
+      - Rate Limited (HTTP 429)
+      - Upstream Server Error (HTTP 5xx)
+      - Response Parse Error
       - Unreachable / Network Failure
-      - Degraded / Ingestion Error
-      - Not Synchronized
+      - Sync Failed (generic error)
+      - No data received yet (never run / unverified)
     """
     s = (sync_status or "never_run").lower()
     err = (error_message or "").lower()
@@ -56,27 +58,45 @@ def get_public_provider_status(
         if s in ("running", "syncing"):
             return "Updating", "ig-badge-domain", "Initial feed synchronization in progress."
         elif s in ("failed", "error"):
-            if "401" in err or "key required" in err or (api_reachable and not auth_successful):
+            if not err:
+                return "No data received yet", "ig-badge-stale", "No verified public records received yet."
+            elif "401" in err or "key required" in err or "unauthorized" in err:
                 return (
                     "Auth Key Required (HTTP 401)",
                     "ig-badge-stale",
                     "Authentication key required. Register free at auth.abuse.ch.",
                 )
-            elif "429" in err or "rate limit" in err:
-                return "Rate Limited (HTTP 429)", "ig-badge-aging", "Upstream API rate limit reached. Backing off."
             elif "403" in err or "forbidden" in err:
                 return (
                     "Access Forbidden (HTTP 403)",
                     "ig-badge-stale",
-                    "Upstream access forbidden. Verify account permissions.",
+                    "Upstream access forbidden. Verify account permissions at auth.abuse.ch.",
                 )
-            elif not api_reachable and err:
-                return "Unreachable", "ig-badge-stale", "Upstream endpoint could not be reached."
+            elif "429" in err or "rate limit" in err:
+                return "Rate Limited (HTTP 429)", "ig-badge-aging", "Upstream API rate limit reached. Backing off."
+            elif any(f"http {c}" in err or f"status {c}" in err for c in range(500, 600)) or "server error" in err:
+                return (
+                    "Upstream Server Error (HTTP 5xx)",
+                    "ig-badge-stale",
+                    "Upstream provider returned a server error. Server temporarily unavailable.",
+                )
+            elif "json" in err or "schema" in err or "malformed" in err:
+                return (
+                    "Response Parse Error",
+                    "ig-badge-stale",
+                    "Upstream provider returned malformed or unexpected data schema.",
+                )
+            elif not api_reachable or "connection" in err or "timeout" in err or "unreachable" in err:
+                return (
+                    "Unreachable",
+                    "ig-badge-stale",
+                    "Upstream endpoint could not be reached (connection failure / timeout).",
+                )
             else:
                 return (
-                    "No data received yet",
+                    "Sync Failed",
                     "ig-badge-stale",
-                    "Synchronization failed or no verified public records received yet.",
+                    f"Synchronization failed: {error_message}",
                 )
         elif s in ("success", "completed", "ok"):
             return (
@@ -152,8 +172,43 @@ def render_provider_card(prov: Any) -> None:
             r_dups = getattr(prov, "records_duplicates", 0)
             r_ins = getattr(prov, "records_inserted", 0)
             r_rej = getattr(prov, "records_rejected", 0)
-            api_reach_str = "Reachable" if getattr(prov, "api_reachable", False) else "Unverified"
-            auth_str = "Authenticated" if getattr(prov, "auth_successful", False) else "Key Required (401)"
+            # API Probe Reachability
+            if prov.sync_status == "never_run":
+                api_reach_str = "Not Checked"
+            elif getattr(prov, "api_reachable", False):
+                api_reach_str = "Reachable"
+            else:
+                api_reach_str = "Unreachable"
+
+            # Auth State:
+            # - Display Unknown / Not Verified before an authentication attempt
+            # - Display Authentication Failed only when there is evidence of an authentication failure
+            # - Distinguish HTTP 401, HTTP 403, HTTP 429
+            p_err = (prov.error_message or "").lower()
+            if prov.sync_status == "never_run":
+                auth_str = "Unknown / Not Verified"
+                auth_color = "#9BA3B8"
+            elif getattr(prov, "auth_successful", False):
+                auth_str = "Authenticated"
+                auth_color = "#00E5A3"
+            elif "401" in p_err or "key required" in p_err or "unauthorized" in p_err:
+                auth_str = "Key Required (401)"
+                auth_color = "#EF4444"
+            elif "403" in p_err or "forbidden" in p_err:
+                auth_str = "Forbidden (403)"
+                auth_color = "#EF4444"
+            elif "429" in p_err or "rate limit" in p_err:
+                auth_str = "Rate Limited (429)"
+                auth_color = "#E5A83B"
+            elif not getattr(prov, "api_reachable", False):
+                auth_str = "Unreachable (No Probe)"
+                auth_color = "#9BA3B8"
+            elif prov.sync_status == "failed":
+                auth_str = "Auth / Request Failed"
+                auth_color = "#EF4444"
+            else:
+                auth_str = "Unknown / Not Verified"
+                auth_color = "#9BA3B8"
 
             st.markdown(
                 f"""
@@ -163,7 +218,7 @@ def render_provider_card(prov: Any) -> None:
                     </div>
                     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; color: #D1D5DB;">
                         <div>API Probe: <b style="color: #F0F3FA;">{api_reach_str}</b></div>
-                        <div>Auth State: <b style="color: {"#00E5A3" if getattr(prov, "auth_successful", False) else "#EF4444"};">{auth_str}</b></div>
+                        <div>Auth State: <b style="color: {auth_color};">{auth_str}</b></div>
                         <div>Records Received: <b style="color: #F0F3FA;">{r_rec:,}</b></div>
                         <div>Records Parsed: <b style="color: #F0F3FA;">{r_pars:,}</b></div>
                         <div>Eligible Indicators: <b style="color: #00E5A3;">{r_elig:,}</b></div>
@@ -301,8 +356,7 @@ def render_sources_feeds_page():
         col_tf, col_uh, col_spacer = st.columns([1.2, 1.2, 1.6])
         with col_tf:
             tf_status = db.get_feed_sync_status("threatfox") or {}
-            tf_error = str(tf_status.get("error_message", ""))
-            tf_missing_key = "401" in tf_error or "key required" in tf_error.lower()
+            tf_error = str(tf_status.get("last_error_message") or tf_status.get("error_message") or "")
             tf_btn_label = "Sync ThreatFox" if not sync_running else "Sync Running..."
             if st.button(tf_btn_label, disabled=sync_running, use_container_width=True, key="btn_sync_tf"):
                 from intelgraph.ingestion.worker import ThreatFeedIngestionWorker
@@ -314,20 +368,21 @@ def render_sources_feeds_page():
                     st.success(f"ThreatFox: {added:,} new indicators indexed.")
                 else:
                     tf_new_status = db.get_feed_sync_status("threatfox") or {}
-                    if tf_new_status.get("sync_status") == "failed":
-                        st.error(
-                            "ThreatFox sync failed: API key required (HTTP 401). Register free at https://auth.abuse.ch and configure INTELGRAPH_THREATFOX_API_KEY in .env"
-                        )
+                    sync_st = tf_new_status.get("last_sync_status") or tf_new_status.get("sync_status")
+                    if sync_st == "failed":
+                        actual_err = tf_new_status.get("last_error_message") or "Provider synchronization failed."
+                        st.error(f"ThreatFox sync failed: {actual_err}")
                     else:
-                        st.info("ThreatFox: No new indicators since last sync.")
+                        st.info("ThreatFox: Synchronization successful (0 new records received).")
                 st.rerun()
-            if tf_missing_key:
+            if "401" in tf_error.lower() or "key required" in tf_error.lower():
                 st.caption("⚠ API key required — register free at auth.abuse.ch")
+            elif tf_error:
+                st.caption(f"⚠ Latest sync notice: {tf_error[:65]}...")
 
         with col_uh:
             uh_status = db.get_feed_sync_status("urlhaus") or {}
-            uh_error = str(uh_status.get("error_message", ""))
-            uh_missing_key = "401" in uh_error or "key required" in uh_error.lower()
+            uh_error = str(uh_status.get("last_error_message") or uh_status.get("error_message") or "")
             uh_btn_label = "Sync URLhaus" if not sync_running else "Sync Running..."
             if st.button(uh_btn_label, disabled=sync_running, use_container_width=True, key="btn_sync_uh"):
                 from intelgraph.ingestion.worker import ThreatFeedIngestionWorker
@@ -339,15 +394,17 @@ def render_sources_feeds_page():
                     st.success(f"URLhaus: {added:,} new indicators indexed.")
                 else:
                     uh_new_status = db.get_feed_sync_status("urlhaus") or {}
-                    if uh_new_status.get("sync_status") == "failed":
-                        st.error(
-                            "URLhaus sync failed: API key required (HTTP 401). Register free at https://auth.abuse.ch and configure INTELGRAPH_URLHAUS_API_KEY in .env"
-                        )
+                    sync_st = uh_new_status.get("last_sync_status") or uh_new_status.get("sync_status")
+                    if sync_st == "failed":
+                        actual_err = uh_new_status.get("last_error_message") or "Provider synchronization failed."
+                        st.error(f"URLhaus sync failed: {actual_err}")
                     else:
-                        st.info("URLhaus: No new indicators since last sync.")
+                        st.info("URLhaus: Synchronization successful (0 new records received).")
                 st.rerun()
-            if uh_missing_key:
+            if "401" in uh_error.lower() or "key required" in uh_error.lower():
                 st.caption("⚠ API key required — register free at auth.abuse.ch")
+            elif uh_error:
+                st.caption(f"⚠ Latest sync notice: {uh_error[:65]}...")
 
     # CATEGORY 2: On-Demand OSINT Enrichment (AlienVault OTX)
     st.markdown(
