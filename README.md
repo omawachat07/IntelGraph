@@ -7,7 +7,7 @@
 [![CI](https://github.com/omawachat07/IntelGraph/actions/workflows/ci.yml/badge.svg)](https://github.com/omawachat07/IntelGraph/actions)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![STIX 2.1](https://img.shields.io/badge/STIX-2.1-red.svg)](https://oasis-open.github.io/cti-documentation/stix/intro)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![License: Proprietary](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 
 **IntelGraph** is a cybersecurity threat intelligence workbench (in active beta development). It provides automated multi-type IOC ingestion, defanging, RFC-compliant normalization, evidence-backed relational graph correlation, explainable 4-pillar confidence scoring, temporal lifecycle aging, interactive PyVis network exploration, and OASIS STIX 2.1 intelligence exports.
 
@@ -140,3 +140,7 @@ mypy intelgraph
 - **Cryptographic OIDC Authentication**: Standard-compliant OpenID Connect validation via PyJWT (`iss`, `sub`, `aud`, `exp`, and JWKS). Arbitrary or length-based tokens are strictly rejected with HTTP 401.
 - **No Uncontrolled Outbound Requests**: Does not initiate unmonitored HTTP/DNS calls to live suspicious assets.
 - **Zero Hardcoded Secrets**: Clean credential hygiene verified against secret scanning rules.
+
+## License
+
+This project is proprietary. All rights are reserved by Om Awachat. Copying, redistribution, modification, reuse, commercial use, and creating or publishing derivative projects require prior express written permission from the copyright owner. Third-party components remain subject to their own licenses. See [LICENSE](LICENSE) for details.
