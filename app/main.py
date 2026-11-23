@@ -4,8 +4,14 @@ Orchestrates dark graphite design system styling, brand logo identity, public th
 and authenticated analyst workspace separation.
 """
 
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Ensure repository root is on sys.path regardless of execution context or working directory
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 import streamlit as st
 
